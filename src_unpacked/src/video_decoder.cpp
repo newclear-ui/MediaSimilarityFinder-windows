@@ -31,30 +31,61 @@ extern "C" {
 namespace msf {
 #ifdef MSF_HAS_FFMPEG
 // 0.9.4.170 (F-2 re-review): process-wide D3D11VA device. 0.9.4.176:
-// opt-in D3D12VA via MSF_VIDEO_HW=d3d12va (FFmpeg 9.0.2 vcpkg build carries
-// d3d12va). Both are created once on first use; later calls are free. Windows
-// only — other platforms decode in software. Never throws.
-static AVBufferRef* hwDeviceCached(int kind){
+// opt-in D3D12VA via MSF_VIDEO_HW=d3d12va. 0.9.4.179 (P3): opt-in NVDEC
+// (MSF_VIDEO_HW=nvdec, AV_HWDEVICE_TYPE_CUDA) and Vulkan Video
+// (MSF_VIDEO_HW=vulkan) alongside the unchanged D3D11VA default. Devices are
+// created once on first use; later calls are free. Windows only — other
+// platforms decode in software. Never throws.
+enum class HwKind { D3D11VA=0, D3D12VA=1, NVDEC=2, VULKAN=3 };
+static HwKind hwKindFromEnv(){
+    const char* v=std::getenv("MSF_VIDEO_HW");
+    if(v){
+        const std::string s(v);
+        if(s=="d3d12va") return HwKind::D3D12VA;
+        if(s=="nvdec") return HwKind::NVDEC;
+        if(s=="vulkan") return HwKind::VULKAN;
+    }
+    return HwKind::D3D11VA;
+}
+static const char* hwKindName(HwKind k){
+    switch(k){
+        case HwKind::D3D12VA: return "d3d12va";
+        case HwKind::NVDEC: return "nvdec";
+        case HwKind::VULKAN: return "vulkan";
+        default: return "d3d11va";
+    }
+}
+static enum AVPixelFormat hwKindPixFmt(HwKind k){
+    switch(k){
+        case HwKind::D3D12VA: return AV_PIX_FMT_D3D12;
+        case HwKind::NVDEC: return AV_PIX_FMT_CUDA;
+        case HwKind::VULKAN: return AV_PIX_FMT_VULKAN;
+        default: return AV_PIX_FMT_D3D11;
+    }
+}
+static AVBufferRef* hwDeviceCached(HwKind kind){
 #ifdef _WIN32
     static AVBufferRef* dev11=nullptr; static AVBufferRef* dev12=nullptr;
-    static bool tried11=false, tried12=false; static std::mutex mu;
+    static AVBufferRef* devNv=nullptr; static AVBufferRef* devVk=nullptr;
+    static bool tried11=false, tried12=false, triedNv=false, triedVk=false;
+    static std::mutex mu;
     std::lock_guard<std::mutex> lk(mu);
-    if(kind==1){
-        if(!tried12){ tried12=true; if(av_hwdevice_ctx_create(&dev12,AV_HWDEVICE_TYPE_D3D12VA,nullptr,nullptr,0)<0) dev12=nullptr; }
-        return dev12;
+    auto create=[&](AVBufferRef*& dev,bool& tried,AVHWDeviceType type)->AVBufferRef*{
+        if(!tried){ tried=true; if(av_hwdevice_ctx_create(&dev,type,nullptr,nullptr,0)<0) dev=nullptr; }
+        return dev;
+    };
+    switch(kind){
+        case HwKind::D3D12VA: return create(dev12,tried12,AV_HWDEVICE_TYPE_D3D12VA);
+        case HwKind::NVDEC: return create(devNv,triedNv,AV_HWDEVICE_TYPE_CUDA);
+        case HwKind::VULKAN: return create(devVk,triedVk,AV_HWDEVICE_TYPE_VULKAN);
+        default: return create(dev11,tried11,AV_HWDEVICE_TYPE_D3D11VA);
     }
-    if(!tried11){ tried11=true; if(av_hwdevice_ctx_create(&dev11,AV_HWDEVICE_TYPE_D3D11VA,nullptr,nullptr,0)<0) dev11=nullptr; }
-    return dev11;
 #else
     (void)kind; return nullptr;
 #endif
 }
-static bool wantD3D12VA(){
-    const char* v=std::getenv("MSF_VIDEO_HW");
-    return v && std::string(v)=="d3d12va";
-}
 static enum AVPixelFormat pickHwFormat(AVCodecContext*,const enum AVPixelFormat* fmts){
-    const enum AVPixelFormat want=wantD3D12VA()?AV_PIX_FMT_D3D12:AV_PIX_FMT_D3D11;
+    const enum AVPixelFormat want=hwKindPixFmt(hwKindFromEnv());
     for(const enum AVPixelFormat* p=fmts;*p!=(enum AVPixelFormat)-1;++p)
         if(*p==want) return *p;
     return fmts[0];
@@ -64,7 +95,8 @@ static bool hwDecodeWanted(){
     return !(v&&std::string(v)=="off");
 }
 static bool isHwPixFmt(int fmt){
-    return fmt==AV_PIX_FMT_D3D11 || fmt==AV_PIX_FMT_D3D12;
+    return fmt==AV_PIX_FMT_D3D11 || fmt==AV_PIX_FMT_D3D12 ||
+           fmt==AV_PIX_FMT_CUDA || fmt==AV_PIX_FMT_VULKAN;
 }
 // 0.9.4.176: reuse the sweep's sws context across emitted frames. The
 // conversion parameters are constant within a sweep (source format/size may
@@ -99,14 +131,15 @@ bool VideoDecoder::hwFailedPreEmit() const {
 }
 bool VideoDecoder::probeHwDevice() {
 #ifdef MSF_HAS_FFMPEG
-    return hwDeviceCached(wantD3D12VA()?1:0)!=nullptr;
+    return hwDeviceCached(hwKindFromEnv())!=nullptr;
 #else
     return false;
 #endif
 }
 std::string VideoDecoder::probeHwBackend() {
 #ifdef MSF_HAS_FFMPEG
-    return hwDeviceCached(wantD3D12VA()?1:0) ? (wantD3D12VA()?"d3d12va":"d3d11va") : std::string();
+    const HwKind kind=hwKindFromEnv();
+    return hwDeviceCached(kind) ? std::string(hwKindName(kind)) : std::string();
 #else
     return std::string();
 #endif
@@ -135,11 +168,11 @@ bool VideoDecoder::open(const std::string&p){
     hwActive_=false; hwDev_=nullptr;
     hwDownloadMs_=swsMs_=0;
     if(!hwForcedOff_ && hwDecodeWanted()){
-        const int hwKind=wantD3D12VA()?1:0;
+        const HwKind hwKind=hwKindFromEnv();
         AVBufferRef* dev=hwDeviceCached(hwKind);
         if(dev){
             cc->hw_device_ctx=av_buffer_ref(dev);
-            if(cc->hw_device_ctx){ cc->get_format=pickHwFormat; hwDev_=dev; hwActive_=true; hwBackend_=hwKind?"d3d12va":"d3d11va"; }
+            if(cc->hw_device_ctx){ cc->get_format=pickHwFormat; hwDev_=dev; hwActive_=true; hwBackend_=hwKindName(hwKind); }
         }
     }
     bool opened=(avcodec_open2(cc,c,nullptr)>=0);

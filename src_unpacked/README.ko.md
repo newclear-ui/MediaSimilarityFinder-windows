@@ -1,6 +1,6 @@
 # MediaSimilarityFinder
 
-## 현재 개발 버전: **0.9.4.178** (엔진 1.5.2, DB 1.0.6, 캐시 11, benchmark schema 9, CPU 145/145·GPU 146/146 CTest, 공식 기준선 0.9.2.32, TemporalAnchorV3는 실험 opt-in·기본값 LegacyV3). 전체 이력: `docs/build-history/`·`docs/version-index.md`, 현재 상태: `docs/state/current.ko.md`.
+## 현재 개발 버전: **0.9.4.179** (엔진 1.5.2, DB 1.0.6, 캐시 11, benchmark schema 9, CPU 145/145·GPU 146/146 CTest, 공식 기준선 0.9.2.32, TemporalAnchorV3는 실험 opt-in·기본값 LegacyV3). 전체 이력: `docs/build-history/`·`docs/version-index.md`, 현재 상태: `docs/state/current.ko.md`.
 
 > 세션 시작: [`docs/llms.txt`](docs/llms.txt) → [`docs/state/current.ko.md`](docs/state/current.ko.md) · 에이전트 규칙: [`../AGENTS.md`](../AGENTS.md), [`AGENTS.md`](AGENTS.md)
 

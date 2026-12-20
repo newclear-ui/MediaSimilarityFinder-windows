@@ -1,6 +1,6 @@
 {
   "name": "media-similarity-finder",
-  "version-string": "0.9.4.178",
+  "version-string": "0.9.4.179",
   "dependencies": [
     "sqlite3",
     {
@@ -8,7 +8,9 @@
       "features": [
         "ffprobe",
         "ffmpeg",
-        "dav1d"
+        "dav1d",
+        "nvcodec",
+        "vulkan"
       ]
     },
     "qtbase"

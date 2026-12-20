@@ -1,11 +1,11 @@
 // 0.9.4.170 (F-2): hardware decode must produce byte-identical fingerprints
 // or cleanly fall back to software. Synthetic textured fixture: build with
-// MSF_VIDEO_HW=off (software), hardware (D3D11VA/D3D12VA), and opt-in
-// MSF_VIDEO_GPU_SCALE=1 D3D11 VideoProcessor preprocessing; hashes must match
-// SW exactly whenever a HW path actually produced the frame.
+// MSF_VIDEO_HW=off (software), default hardware (D3D11VA), D3D12VA, NVDEC
+// (CUDA), and Vulkan Video; hashes must match SW exactly whenever a HW path
+// actually produced the frame.
 //
 // 0.9.4.177 (P0): stage-split probe mode with argv[1] = existing video path.
-// Synthetic fixture: SW/HW/D3D12VA must produce identical fingerprints.
+// 0.9.4.179 (P3): NVDEC and Vulkan Video added to the parity gate.
 #include "video_fingerprint.h"
 #include "video_decoder.h"
 
@@ -75,37 +75,44 @@ int main(int argc, char** argv) {
     return ok;
   };
 
-  msf::VideoFingerprint sw, hw, hw12;
-  msf::VideoBuildStats sst, hst, h12st;
+  msf::VideoFingerprint sw;
+  msf::VideoBuildStats sst;
   if (!build("sw", "off", sw, sst) || sw.hashes.empty()) {
     std::cerr << "sw build failed\n"; return 4;
   }
   printStats("sw", sst, sw);
-  if (!build("hw", nullptr, hw, hst)) {
-    std::cerr << "hw build failed\n"; return 6;
-  }
-  printStats("hw", hst, hw);
-  if (sw.hashes.size() != hw.hashes.size()) { std::cerr << "kept count differs\n"; return 7; }
-  if (!hst.hwUsed) {
-    if (!sameFingerprint(sw, hw)) { std::cerr << "sw/sw mismatch\n"; return 8; }
-    std::cout << "  [info] hw not engaged; sw determinism pinned\n";
-  } else {
-    if (!sameFingerprint(sw, hw)) { std::cerr << "hw fingerprint mismatch\n"; return 9; }
-    std::cout << "  [ok] hw identical to sw (" << hst.hwBackend << ")\n";
-  }
 
-  if (!build("hw12", "d3d12va", hw12, h12st)) {
-    std::cerr << "d3d12va build failed\n"; return 12;
-  }
-  printStats("d3d12", h12st, hw12);
-  if (sw.hashes.size() != hw12.hashes.size()) { std::cerr << "d3d12 kept count differs\n"; return 13; }
-  if (!h12st.hwUsed) {
-    if (!sameFingerprint(sw, hw12)) { std::cerr << "d3d12 sw/sw mismatch\n"; return 14; }
-    std::cout << "  [info] d3d12va not engaged; sw determinism pinned\n";
-  } else {
-    if (!sameFingerprint(sw, hw12)) { std::cerr << "d3d12 hw mismatch\n"; return 15; }
-    std::cout << "  [ok] d3d12va identical to sw (" << h12st.hwBackend << ")\n";
-  }
+  auto checkHw = [&](const char* tag, const char* env, const char* label,
+                     int rc) -> int {
+    msf::VideoFingerprint vf;
+    msf::VideoBuildStats st;
+    if (!build(tag, env, vf, st)) {
+      std::cerr << label << " build failed\n"; return rc;
+    }
+    printStats(label, st, vf);
+    if (sw.hashes.size() != vf.hashes.size()) {
+      std::cerr << label << " kept count differs\n"; return rc + 1;
+    }
+    if (!st.hwUsed) {
+      if (!sameFingerprint(sw, vf)) {
+        std::cerr << label << " sw/sw mismatch\n"; return rc + 2;
+      }
+      std::cout << "  [info] " << label
+                << " not engaged; sw determinism pinned\n";
+    } else {
+      if (!sameFingerprint(sw, vf)) {
+        std::cerr << label << " hw mismatch\n"; return rc + 3;
+      }
+      std::cout << "  [ok] " << label << " identical to sw ("
+                << st.hwBackend << ")\n";
+    }
+    return 0;
+  };
+
+  if (int rc = checkHw("hw", nullptr, "hw", 6)) return rc;
+  if (int rc = checkHw("d3d12", "d3d12va", "d3d12", 12)) return rc;
+  if (int rc = checkHw("nvdec", "nvdec", "nvdec", 16)) return rc;
+  if (int rc = checkHw("vulkan", "vulkan", "vulkan", 20)) return rc;
   setEnv("MSF_VIDEO_HW", nullptr);
   std::cout << "video_hw_decode=ok\n";
   return 0;

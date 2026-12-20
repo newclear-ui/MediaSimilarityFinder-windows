@@ -6,7 +6,7 @@
 
 <!-- BEGIN GENERATED VERSION INDEX -->
 
-## 전체 버전 인덱스 (0.9.4.0 – 0.9.4.178)
+## 전체 버전 인덱스 (0.9.4.0 – 0.9.4.179)
 
 > `docs/build-history/` 의 각 버전 파일 제목에서 자동 생성한다. 직접 편집하지 않는다.
 > 재생성: `pwsh -NoProfile -File scripts/gen_version_index.ps1` (검사만: `-Check`).
@@ -193,6 +193,7 @@
 | [0.9.4.176](build-history/0.9.4.176.ko.md) | GPU 파이프라인 1차 (융합 pHash/SSIM, sws 캐시, opt-in D3D12VA) |
 | [0.9.4.177](build-history/0.9.4.177.ko.md) | P0 디코드 단계 분리 + HW 샘플 다운로드 지연 (GPU 전처리 시험 기각) |
 | [0.9.4.178](build-history/0.9.4.178.ko.md) | P2 행 병합 GPU SSIM 배치 (pinned staging 시험 보류) |
+| [0.9.4.179](build-history/0.9.4.179.ko.md) | P3 NVDEC/Vulkan Video 디코드 후보 + 필드 50 성능 비교 |
 
 <!-- END GENERATED VERSION INDEX -->
 

@@ -86,12 +86,12 @@ public:
     double gopFramesFromIndex() const;
     // 0.9.4.170 (F-2 re-review): hardware decode state for this file.
     // hwUsed() = at least one frame arrived via the HW path; hwBackend()
-    // names the AVHWDeviceType that delivered it ("d3d11va"); hwFallbacks()
-    // counts HW attempts abandoned back to software mid-sweep (0 common).
-    // Software remains the default: HW is attempted first (MSF_VIDEO_HW=off
-    // forces software), and any pre-emit HW failure restarts the sweep in
-    // software, so HW can never produce a different fingerprint — only an
-    // identical one, or a clean sweep failure like any decode error.
+    // names the selected backend ("d3d11va", "d3d12va", "nvdec", "vulkan");
+    // hwFallbacks() counts HW attempts abandoned back to software mid-sweep
+    // (0 common). Hardware is attempted first (MSF_VIDEO_HW=off forces
+    // software), and any pre-emit HW failure restarts the sweep in software,
+    // so HW can never produce a different fingerprint — only an identical
+    // one, or a clean sweep failure like any decode error.
     bool hwUsed() const;
     std::string hwBackend() const;
     int hwFallbacks() const;
@@ -101,15 +101,16 @@ public:
     // Close + reopen the same path with hardware unconditionally disabled.
     // Used for the one software retry after a pre-emit HW failure.
     bool reopenSoftware();
-    // Process-wide D3D11VA device probe (Windows + FFmpeg only). Creates the
-    // device once; later calls are free. Returns true when a HW device is
-    // usable. Never throws, never decodes.
+    // Process-wide hardware device probe (Windows + FFmpeg only). Creates the
+    // selected device once; later calls are free. Returns true when the
+    // requested HW device is usable. Never throws, never decodes.
     // 0.9.4.177 (P0): last successful sweep stage split (measured ms, not
     // zero-filled when a path did not run).
     double sweepHwDownloadMs() const;
     double sweepSwsMs() const;
     static bool probeHwDevice();
-    // Backend name of the probed device ("d3d11va") or empty when unusable.
+    // Backend name of the probed device ("d3d11va"/"d3d12va"/"nvdec"/"vulkan")
+    // or empty when unusable.
     static std::string probeHwBackend();
     void close();
 private:
@@ -131,7 +132,10 @@ private:
     bool hwFailedPreEmit_=false;
     // 0.9.4.176: MSF_VIDEO_HW=d3d12va opts into FFmpeg D3D12VA decode
     // (default d3d11va unchanged); hardware frames may be D3D11 or D3D12.
-    // MSF_VIDEO_HW=off forces software. Anything else tries hardware first.
+    // 0.9.4.179 (P3): MSF_VIDEO_HW=nvdec (CUDA/NVDEC) and =vulkan (Vulkan
+    // Video) are additional opt-in backends; hardware frames may be D3D11,
+    // D3D12, CUDA, or Vulkan. MSF_VIDEO_HW=off forces software. Anything
+    // else tries the default D3D11VA hardware path first.
     bool hwForcedOff_=false;
 };
 }

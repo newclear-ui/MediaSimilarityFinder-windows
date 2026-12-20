@@ -24,6 +24,7 @@
 
 - D3D11VA가 현재 vcpkg FFmpeg에서 바로 동작한다(실측: H.264 → `pix_fmt: d3d11`, 90프레임·0에러·26.3x, 디바이스 메모리 유지). h264_d3d11va 래퍼는 없으나 SW 디코더의 get_format hwaccel 경로로 고정기능 디코더가 동작한다. 벤더 중립(Intel/AMD/NVIDIA).
 - 0.9.4.176: vcpkg FFmpeg 9.0.2에 D3D12VA도 포함된다. `MSF_VIDEO_HW=d3d12va`로 `AV_HWDEVICE_TYPE_D3D12VA`/`AV_PIX_FMT_D3D12`를 opt-in 선택하며 기본값은 D3D11VA 유지. `video_hw_decode_test`가 H.264 픽스처에서 두 경로 모두 SW와 동일 지문임을 고정한다. 150파일 전체 처리량 비교는 미측정.
+- 0.9.4.179: P3로 FFmpeg vcpkg에 `nvcodec`·`vulkan`을 추가하고 `MSF_VIDEO_HW=nvdec|vulkan` opt-in 경로를 확장했다(기본 D3D11VA 유지). 합성 5경로 패리티 통과. 필드 50개 검색 빌드+1225쌍 비교 총시간 SW 447.322→NVDEC 170.564 s(2.623×, 최고), D3D11VA 181.517 s, D3D12VA 176.874 s, Vulkan 199.272 s. HW 50/50, 지문 차이는 f07 2비트만, 1225쌍 점수 합 43.0569 동일. QSV/AMF는 장비 부재로 미검증.
 - 0.9.4.178: temporal 검증의 GPU MSSIM은 행마다 `ssimBatchPair()`를 호출하지 않고 32행 블록의 후보를 최대 4096쌍 공유 배치로 묶어 호출한다(결과 역매핑, DP/통계/CPU fallback 동일). 12×14 400회 중앙값 329.71→103.27 ms(3.193×), DTW GPU 4.9277→2.0456 ms(2.409×). pinned host staging은 대용량 배치 이득 없음으로 보류.
 - 0.9.4.177: `framesAt()`은 디코드 프레임이 실제 샘플 타임스탬프에 맞을 때까지 `av_hwframe_transfer_data`를 지연한다(버려지는 중간 프레임은 다운로드 안 함). 필드 f44 decoded 26,860 vs sampled 113. 단계 분리 `hwDownloadMs`(D3D11VA 4.24초 / D3D12VA 0.45초)와 `swsMs`를 additive `videos.*` 텔레메트리로 노출. D3D11 VideoProcessor 96×96 GPU 스케일 시험은 gray 평균절대차 10.44·최대 121·해시 불일치로 기각·제거.
 - D3D11 → CUDA zero-copy 경로는 추가 SDK 없이 열려 있다(`cuGraphicsD3D11RegisterResource`, 설치된 툴킷의 `cuda.h`에 존재). D3D11VA 디코드 → D3D11 텍스처 → CUDA 등록 → 기존 pHash/SSIM 커널 직결.
@@ -35,4 +36,4 @@
 ## 제한
 
 - 작은 영상에서는 host/device 전송과 batch 준비 비용 때문에 속도 향상이 제한될 수 있다.
-- 영상 디코드와 crop/temporal 검증은 아직 CPU이며, NVDEC는 이 설계 범위에 포함하지 않는다.
+- 영상 디코드는 opt-in 하드웨어 경로(D3D11VA/D3D12VA/NVDEC/Vulkan)로 실행할 수 있으나 crop/temporal 검증은 아직 CPU이며, 디바이스 상주 전처리는 픽셀 패리티 문제로 미구현이다. QSV/AMF는 실장비 미검증이다.
