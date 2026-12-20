@@ -10,18 +10,18 @@
 - [문서 목적](#문서-목적) — L29
 - [세션 시작 필수 진입점](#세션-시작-필수-진입점) — L35
 - [현재 작업 우선순위 / Active Build Queue](#현재-작업-우선순위--active-build-queue) — L45
-- [완료된 주요 이정표](#완료된-주요-이정표) — L75
-- [현재 상태](#현재-상태) — L93
-- [개발 순서 상태](#개발-순서-상태) — L102
-- [Node B/C/D 상세 설계 상태](#node-bcd-상세-설계-상태) — L132
-- [Node A — Foundation / Terminology / Instrumentation](#node-a--foundation--terminology--instrumentation) — L145
-- [Recovery branch 기록](#recovery-branch-기록) — L177
-- [버전 진행 규칙](#버전-진행-규칙) — L276
-- [Roadmap / Progress / Build History](#roadmap--progress--build-history) — L288
-- [OpenCode 작업 원칙](#opencode-작업-원칙) — L304
-- [다음 상태 갱신](#다음-상태-갱신) — L320
-- [성능 실험 장기 기록 체계 (0.9.4.27 D1 이후)](#성능-실험-장기-기록-체계-09427-d1-이후) — L335
-- [상세 기록 (이관)](#상세-기록-이관) — L381
+- [완료된 주요 이정표](#완료된-주요-이정표) — L76
+- [현재 상태](#현재-상태) — L94
+- [개발 순서 상태](#개발-순서-상태) — L103
+- [Node B/C/D 상세 설계 상태](#node-bcd-상세-설계-상태) — L133
+- [Node A — Foundation / Terminology / Instrumentation](#node-a--foundation--terminology--instrumentation) — L146
+- [Recovery branch 기록](#recovery-branch-기록) — L178
+- [버전 진행 규칙](#버전-진행-규칙) — L277
+- [Roadmap / Progress / Build History](#roadmap--progress--build-history) — L289
+- [OpenCode 작업 원칙](#opencode-작업-원칙) — L305
+- [다음 상태 갱신](#다음-상태-갱신) — L321
+- [성능 실험 장기 기록 체계 (0.9.4.27 D1 이후)](#성능-실험-장기-기록-체계-09427-d1-이후) — L336
+- [상세 기록 (이관)](#상세-기록-이관) — L382
 
 <!-- END TOC -->
 
@@ -67,6 +67,7 @@ Roadmap은 개발 방향의 뼈대이고, Progress는 실제 위치, 문제, 회
 | 썸네일 visible-range traversal | DEFERRED (risk-contained) |
 | 스캔 중 새 페이지 썸네일 우선순위/프리페치 | DEFERRED (2026-10-20) |
 | Video semantics / V5 동영상 탭 | DEFERRED (V0–V4 이후) |
+| 블랙 리더·광고 삽입 영상 판독 알고리즘 | **RECORDED NEED (2026-12-21)** — 0.9.4.183 실측: lead 변형 0/150, clip 2/44, 전체 recall 36.97%(FP 0). `V-video-content-matching` §11 기록, 별도 착수 지시 전 미착수 |
 | burst-shot refinement / pipeline throughput / scheduler bottleneck | POST-1.0 |
 
 > **범위 경계:** Sparse production 재개, NVDEC production 재도입, GPU 사용률 수치만 올리는 튜닝은 큐로 되돌리지 않는다. 기존 기각·보류 근거가 우선한다.

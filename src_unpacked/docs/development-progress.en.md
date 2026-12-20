@@ -10,18 +10,18 @@
 - [Purpose](#purpose) — L29
 - [Mandatory Session-Start Entry Point](#mandatory-session-start-entry-point) — L35
 - [Active Build Queue / Current Work Priority](#active-build-queue--current-work-priority) — L45
-- [Completed Major Milestones](#completed-major-milestones) — L75
-- [Current Status](#current-status) — L93
-- [Development flow status](#development-flow-status) — L102
-- [Node B/C/D detailed-design state](#node-bcd-detailed-design-state) — L132
-- [Node A — Foundation / Terminology / Instrumentation](#node-a--foundation--terminology--instrumentation) — L148
-- [Recovery branch recording](#recovery-branch-recording) — L180
-- [Version progression policy](#version-progression-policy) — L281
-- [Roadmap / Progress / Build History](#roadmap--progress--build-history) — L293
-- [OpenCode working rule](#opencode-working-rule) — L309
-- [Updating the next state](#updating-the-next-state) — L325
-- [Long-term record system for performance experiments (after 0.9.4.27 D1)](#long-term-record-system-for-performance-experiments-after-09427-d1) — L340
-- [Detailed Record (moved)](#detailed-record-moved) — L392
+- [Completed Major Milestones](#completed-major-milestones) — L76
+- [Current Status](#current-status) — L94
+- [Development flow status](#development-flow-status) — L103
+- [Node B/C/D detailed-design state](#node-bcd-detailed-design-state) — L133
+- [Node A — Foundation / Terminology / Instrumentation](#node-a--foundation--terminology--instrumentation) — L149
+- [Recovery branch recording](#recovery-branch-recording) — L181
+- [Version progression policy](#version-progression-policy) — L282
+- [Roadmap / Progress / Build History](#roadmap--progress--build-history) — L294
+- [OpenCode working rule](#opencode-working-rule) — L310
+- [Updating the next state](#updating-the-next-state) — L326
+- [Long-term record system for performance experiments (after 0.9.4.27 D1)](#long-term-record-system-for-performance-experiments-after-09427-d1) — L341
+- [Detailed Record (moved)](#detailed-record-moved) — L393
 
 <!-- END TOC -->
 
@@ -67,6 +67,7 @@ Completed per-version detail is split into [`docs/development-progress-detail.en
 | Visible-range thumbnail traversal | DEFERRED (risk-contained) |
 | Thumbnail priority/prefetch for pages first seen during a scan | DEFERRED (2026-10-20) |
 | Video semantics / V5 video tab | DEFERRED (after V0–V4) |
+| Black-leader / ad-insertion video reading algorithm | **RECORDED NEED (2026-12-21)** — 0.9.4.183 measurement: lead variants 0/150, clips 2/44, overall recall 36.97% (FP 0). Recorded in `V-video-content-matching` §11; not started without a separate instruction |
 | burst-shot refinement / pipeline throughput / scheduler bottleneck | POST-1.0 |
 
 > **Boundary:** Do not reopen sparse production, NVDEC production adoption, or utilization-only GPU tuning. Existing rejection/deferred evidence stays authoritative.

@@ -154,3 +154,27 @@ A separate reading path that tolerates leading insertions (ads/intros/black lead
 - Cache/config isolation: anchor prints stay out of the V3 cache (0.9.4.172 has no persistent anchor cache). `VideoPolicy.readStrategy` + GUI video-tab strategy selector + IPC/backend propagation + scan snapshot. LegacyV3 default unchanged; the new path runs experimentally until validated.
 - Tests: the lead-prefix-discrimination dataset is the baseline for leading / false-alarm / timeline-change / comparison evaluation (this brief's section 8 list). Never mix with or overwrite existing field numbers.
 - Promotion gates: leading-ad recall, shared-leader false-alarm suppression, independent multi-anchor evidence, short/long accuracy, cost vs V3, CPU/GPU verdict parity, cache isolation + regression tests. No Gate PASS declared before code + verification are reported. A separate start instruction (instruction folder) authorized the V5 UI round-1 scope only; out-of-scope source/tests/DB/engine changes still require a separate instruction.
+
+## 11. Need for a Black-Leader / Ad-Insertion Video Reading Algorithm (recorded 2026-12-21)
+
+### 11.1 Why this is recorded
+
+- The 0.9.4.183 exact sparse/sample-only opt-in validation preserved existing verdicts, but the labeled historical 219-sample set still exposes the near-identical-file reading gap:
+  - Black-leader (prepended blank) variants: `lead+orig` 0/50, `lead+reenc` 0/50, `flip+lead` 0/50 — **0/150 detected in total**.
+  - Partial clips: `clip` **2/44 (4.5%)**.
+  - Re-encode/mirror variants: `reenc+orig` 45/50, `flip+reenc` 46/50, `flip+orig` 38/50.
+  - All same-content ground-truth pairs: **132/357 (recall 36.97%)**, TP 132 / **FP 0 (precision 100%)**.
+- This matches the root-cause analysis in `docs/field-reports/lead-prefix-discrimination.*`: unabsorbed main-content start offset from 30-60 s leaders, diluted main-content evidence when the leader dominates, and shared black-frame fingerprints creating false-merge risk. Sparse decoder changes do not solve this reading-algorithm problem.
+
+### 11.2 Required algorithm properties
+
+- **Leading-insertion alignment**: find the same content when pre-roll ads, black leaders, intros, or credits shift the main-content start; whole-file similarity or fixed first-kept-frame alignment is insufficient.
+- **Main-content evidence**: observe enough unique main-content scenes even on shorts where the leader occupies most of the duration, and never confirm duplication from shared black frames/intro/logo/credits alone.
+- **Precision first**: unrelated files sharing a black prefix must not be merged into a duplicate group; preserve the production threshold's precision-first principle and the miss (reversible) vs false-alarm (irreversible deletion risk) asymmetry.
+- **Path separation**: keep whole-video leading/mid-insertion variants (V4/V8) and partial clips (V6) in separate paths/indexes/verdict types, never mixed unconditionally into the default search.
+- **Default protection**: retain LegacyV3 as the default and keep existing engine/DB/cache/verdict contracts; evaluate the new algorithm in an opt-in experimental path and consider adoption only after accuracy gates pass.
+
+### 11.3 Gate and status
+
+- This is a **recorded need**; no implementation or priority change occurs without a separate start instruction. Existing Active Build Queue rules (precision first, V-gate OPEN) stay unchanged.
+- Minimum implementation gates: leading-ad recall, shared-leader/intro false-alarm suppression, independent multiple main-content anchors, short/long-form accuracy, cost vs V3, CPU/GPU verdict parity, cache isolation, and regression tests. Re-verify single-run figures with 5-run statistics.

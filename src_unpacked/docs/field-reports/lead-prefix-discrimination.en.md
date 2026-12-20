@@ -113,3 +113,7 @@ That is why the production threshold 87.5 is precision-first (conservative). Thi
 | Score pattern | 99.9 -> 6-53 collapse | 0 -> 50-95 inflation |
 | Structured relief | none (fallback on all files) | FP@87.5 16 -> 0 (floor + dense plan) |
 | Harm | lost cleanup opportunity (reversible) | unique-data deletion risk (irreversible) |
+
+## 12. 0.9.4.183 re-check (2026-12-21)
+
+The 0.9.4.183 exact sparse/sample-only opt-in validation produced identical verdicts to 0.9.4.182 on the historical 219 samples. Against labels, the three lead variants total 0/150, clips 2/44, and overall 132/357 (recall 36.97%, TP 132/FP 0, precision 100%), so the **black-leader/ad-insertion/partial-clip reading gap remains**. This need is recorded in `docs/implementation-briefs/V-video-content-matching.en.md` section 11; no implementation without a separate start instruction.
