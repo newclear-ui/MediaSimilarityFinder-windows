@@ -4,7 +4,7 @@
 > 이 문서는 요약/인덱스이며, 판정과 수치의 **원본은 아래 링크된 문서**다.
 
 - 갱신: 2026-12-20
-- 버전: **0.9.4.176**
+- 버전: **0.9.4.177**
 - engine **1.5.2** / cache format **11** (출처: `BUILD_STATUS.md`)
 - DB **1.0.6** / benchmark schema **9** (출처: `src/database.h`, `docs/llms.txt`)
 - CPU CTest **145/145**, GPU CTest **146/146**
@@ -13,9 +13,8 @@
 ## 지금 하는 일
 
 - 프로세스 분리 **P1-P4 완료**, G4/G6 검증 완료(.111)
-- **0.9.4.176**: GPU 파이프라인 1차 — 단일 DCT normal+mirror pHash(`hashBatchPair`), normal+수평반전 MSSIM 융합(`ssimBatchPair`), sweep별 sws 컨텍스트 재사용, opt-in D3D12VA 디코드(`MSF_VIDEO_HW=d3d12va`, 기본 d3d11va 유지). CUDA pair 패리티 핀 통과, 0.9.4.175 영구 아카이브는 `backup/archive/v0.9.4.175/`
-- **0.9.4.175**: TemporalAnchorV3 리뷰 수정 — 대칭 양방향, 시작 확인·엔딩-우선 확인 결합, 엔딩 풀·오프셋 검증·숏폼 3구역 정합화. 참조 리플레이 19/20 DUP·교차 FP 0. 여전히 실험 opt-in/보고 전용, 기본값 LegacyV3 불변, V1/V2 동결
-- V1(.172) / V2(.173) / V3(.174→.175) 순차 구현 완료. 기본 채택은 없음
+- **0.9.4.177**: P0 sweep 단계 분리(`hwDownloadMs`/`swsMs`, `videos.*` additive 텔레메트리) + 하드웨어 샘플 다운로드 지연(대상 일치 프레임만; 필드 f44 decoded 26,860 vs sampled 113) + D3D11 VideoProcessor GPU 스케일 시험은 픽셀/해시 패리티 불일치로 NOT ACCEPTED 기록 후 제거. D3D12VA는 opt-in 유지, 기본 D3D11VA
+- **0.9.4.176**: GPU 파이프라인 1차 — 단일 DCT normal+mirror pHash(`hashBatchPair`), normal+수평반전 MSSIM 융합(`ssimBatchPair`), sweep별 sws 컨텍스트 재사용, opt-in D3D12VA 디코드(`MSF_VIDEO_HW=d3d12va`, 기본 d3d11va 유지). CUDA pair 패리티 핀 통과, 0.9.4.175 영구 아카이브 `backup/archive/v0.9.4.175/` (0.9.4.176도 `backup/archive/v0.9.4.176/`에 보관)
 - **CI 재현성 확보**: vcpkg baseline 고정·dav1d patch·캐시, 환경 의존 테스트 4건을 제외하지 않고 자체 판정(SKIP exit 77)
 
 ## 이어갈 작업 (다음 3개)

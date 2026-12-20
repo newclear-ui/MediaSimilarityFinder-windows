@@ -104,6 +104,10 @@ public:
     // Process-wide D3D11VA device probe (Windows + FFmpeg only). Creates the
     // device once; later calls are free. Returns true when a HW device is
     // usable. Never throws, never decodes.
+    // 0.9.4.177 (P0): last successful sweep stage split (measured ms, not
+    // zero-filled when a path did not run).
+    double sweepHwDownloadMs() const;
+    double sweepSwsMs() const;
     static bool probeHwDevice();
     // Backend name of the probed device ("d3d11va") or empty when unusable.
     static std::string probeHwBackend();
@@ -116,6 +120,8 @@ private:
     // D3D11VA device (never owned here); hwActive_ = this file decodes via
     // HW until proven otherwise.
     void* hwDev_=nullptr; bool hwActive_=false;
+    // 0.9.4.177 (P0): last sweep stage split.
+    double hwDownloadMs_=0, swsMs_=0;
 #endif
     std::string path_;
     VideoInfo info_;

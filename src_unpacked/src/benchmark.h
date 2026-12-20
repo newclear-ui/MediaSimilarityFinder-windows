@@ -225,6 +225,10 @@ public:
   // 0.9.4.161 (P1): per-file decode-stage split (decode sweep wall time vs
   // CPU pHash compute time). Additive; cache hits contribute measured 0.
   void addVideoStages(double decodeMs, double phashCpuMs);
+  // 0.9.4.177 (P0): measured decode-stage sub-split inside decodeMs
+  // (D3D11VA/D3D12VA hwframe download vs CPU sws grayscale conversion).
+  // Additive; unscanned corpora report null/not_measured.
+  void addVideoStageSplit(double hwDownloadMs, double swsMs);
   // 0.9.4.164 (P2): per-file decode anomaly count (rejected packets,
   // non-EOF demuxer read errors). Additive; a cache hit contributes a
   // measured 0, exactly like decodedFrames.
@@ -331,6 +335,8 @@ private:
   std::atomic<long long> vidBuildNs_{0};
   std::atomic<long long> vidDecodeNs_{0}, vidPhashCpuNs_{0};
   bool vidDecodeRecorded_ = false, vidPhashCpuRecorded_ = false;
+  std::atomic<long long> vidHwDownloadNs_{0}, vidSwsNs_{0};
+  bool vidStageSplitRecorded_ = false;
   std::atomic<std::uint64_t> vidDecodeErrors_{0};
   bool vidDecodeErrorsRecorded_ = false;
   std::atomic<std::uint64_t> vidNopts_{0};

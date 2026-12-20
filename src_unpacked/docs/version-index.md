@@ -6,7 +6,7 @@
 
 <!-- BEGIN GENERATED VERSION INDEX -->
 
-## 전체 버전 인덱스 (0.9.4.0 – 0.9.4.176)
+## 전체 버전 인덱스 (0.9.4.0 – 0.9.4.177)
 
 > `docs/build-history/` 의 각 버전 파일 제목에서 자동 생성한다. 직접 편집하지 않는다.
 > 재생성: `pwsh -NoProfile -File scripts/gen_version_index.ps1` (검사만: `-Check`).
@@ -191,6 +191,7 @@
 | [0.9.4.174](build-history/0.9.4.174.ko.md) | TemporalAnchorV3 사용자 지정 알고리즘 제품 구현 (실험 opt-in, 기본값 불변) |
 | [0.9.4.175](build-history/0.9.4.175.ko.md) | TemporalAnchorV3 리뷰 수정 (실험 opt-in, 기본값 불변) |
 | [0.9.4.176](build-history/0.9.4.176.ko.md) | GPU 파이프라인 1차 (융합 pHash/SSIM, sws 캐시, opt-in D3D12VA) |
+| [0.9.4.177](build-history/0.9.4.177.ko.md) | P0 디코드 단계 분리 + HW 샘플 다운로드 지연 (GPU 전처리 시험 기각) |
 
 <!-- END GENERATED VERSION INDEX -->
 

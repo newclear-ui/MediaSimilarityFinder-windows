@@ -31,6 +31,9 @@ struct VideoBuildStats {
   // (decode + grayscale convert, both planner paths); phashCpuMs = CPU
   // pHash compute time only (0 when the GPU batch covers everything).
   // Cache hit records 0 for both (measured, like decodedFrames).
+  // 0.9.4.177 (P0): measured sweep stage split (ms). Cache hit records 0 like
+  // the other decoder timing fields.
+  double hwDownloadMs=0, swsMs=0;
   // 0.9.4.164 (P2): decode anomaly count (rejected packets, non-EOF
   // demuxer read errors). Cache hit records 0 (measured, like
   // decodedFrames). Sparse-path issues stay in the planner stats.

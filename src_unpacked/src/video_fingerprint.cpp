@@ -608,6 +608,7 @@ bool VideoFingerprintEngine::build(const std::string&p,VideoFingerprint&o,GpuBac
     // 0.9.4.170 (F-2): hwFallbacks was already bumped on the retry path
     // above; hwCodec names the codec only for real HW use (usage record).
     stats->hwUsed=d.hwUsed(); stats->hwBackend=d.hwBackend();
+    stats->hwDownloadMs=d.sweepHwDownloadMs(); stats->swsMs=d.sweepSwsMs();
     if(d.hwUsed()) stats->hwCodec=d.codecName();
     // 0.9.4.173: the anchor index above came from the SAME sweep (no second
     // decode). Stats report it; the memory store below carries it.

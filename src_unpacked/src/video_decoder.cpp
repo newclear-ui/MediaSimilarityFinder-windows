@@ -86,6 +86,8 @@ struct SwsCache {
 };
 #endif
 bool VideoDecoder::hwUsed() const { return hwUsed_; }
+double VideoDecoder::sweepHwDownloadMs() const { return hwDownloadMs_; }
+double VideoDecoder::sweepSwsMs() const { return swsMs_; }
 std::string VideoDecoder::hwBackend() const { return hwBackend_; }
 int VideoDecoder::hwFallbacks() const { return hwFallbacks_; }
 bool VideoDecoder::hwFailedPreEmit() const {
@@ -131,6 +133,7 @@ bool VideoDecoder::open(const std::string&p){
     // MSF_VIDEO_HW=off (or reopenSoftware) forces the software path.
     hwUsed_=false; hwBackend_.clear(); hwFallbacks_=0; hwFailedPreEmit_=false;
     hwActive_=false; hwDev_=nullptr;
+    hwDownloadMs_=swsMs_=0;
     if(!hwForcedOff_ && hwDecodeWanted()){
         const int hwKind=wantD3D12VA()?1:0;
         AVBufferRef* dev=hwDeviceCached(hwKind);
@@ -273,10 +276,14 @@ bool VideoDecoder::framesAt(const std::vector<double>& seconds,int w,int h,std::
     // on HW download failure: pre-emit (out still empty) sets the retry
     // flag so the caller can restart the sweep in software; post-emit the
     // caller sees an ordinary sweep failure (existing contract).
+    double hwDlMs=0, swsOutMs=0;
     auto resolveFrame=[&](AVFrame* f)->AVFrame*{
         if(!hwActive_ || !isHwPixFmt(f->format)) return f;
         av_frame_unref(xfr);
-        if(av_hwframe_transfer_data(xfr,f,0)<0){
+        const auto td0=std::chrono::steady_clock::now();
+        const int tr=av_hwframe_transfer_data(xfr,f,0);
+        hwDlMs+=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-td0).count();
+        if(tr<0){
             if(out.empty()) hwFailedPreEmit_=true;
             if(errorOut) ++(*errorOut);
             return nullptr;
@@ -295,12 +302,20 @@ bool VideoDecoder::framesAt(const std::vector<double>& seconds,int w,int h,std::
     double lastDecodedT=0; bool anyDecoded=false;
     if(decodedOut) *decodedOut=0;
     SwsCache swsCache;
-    auto emitFrame=[&](AVFrame* src,double t)->bool{
+    auto emitFrame=[&](AVFrame* decoded,AVFrame*& resolved,double t)->bool{
+        // 0.9.4.177: decoded-frame download is deferred until a frame matches
+        // a sample target (see callers), and reused across targets of the same
+        // decoded frame.
+        if(!resolved) resolved=resolveFrame(decoded);
+        AVFrame* src=resolved;
+        if(!src) return false;
         AVFrame* dst=av_frame_alloc(); if(!dst) return false;
         dst->format=AV_PIX_FMT_GRAY8; dst->width=w; dst->height=h;
         SwsContext* sws=swsCache.get(src,w,h);
         if(!sws || av_frame_get_buffer(dst,1)<0){av_frame_free(&dst);return false;}
+        const auto ts0=std::chrono::steady_clock::now();
         sws_scale(sws,src->data,src->linesize,0,src->height,dst->data,dst->linesize);
+        swsOutMs+=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-ts0).count();
         VideoFrame vf; vf.timestamp=t; vf.width=w; vf.height=h; vf.gray.resize((size_t)w*h);
         for(int y=0;y<h;++y) std::copy(dst->data[0]+y*dst->linesize[0],dst->data[0]+y*dst->linesize[0]+w,vf.gray.begin()+size_t(y)*w);
         av_frame_free(&dst); out.push_back(std::move(vf)); return true;
@@ -324,8 +339,9 @@ bool VideoDecoder::framesAt(const std::vector<double>& seconds,int w,int h,std::
             if(sent<0){ if(errorOut) ++(*errorOut); }
             else while(avcodec_receive_frame(cc,fr)>=0){
                 if(decodedOut) ++(*decodedOut);
-                AVFrame* src=resolveFrame(fr);
-                if(!src){ av_packet_unref(pkt); av_packet_free(&pkt); av_frame_free(&fr); av_frame_free(&xfr); out.clear(); return false; }
+                // 0.9.4.177: defer HW frame download until a decoded frame
+                // actually matches a sample target. Previously every decoded
+                // intermediate frame was downloaded to CPU and discarded.
                 // 0.9.4.166 (P1): a NOPTS frame carries no measured time; the
         // requested target is substituted and counted. Such samples hold
         // assumed, not observed, timing.
@@ -333,12 +349,13 @@ bool VideoDecoder::framesAt(const std::vector<double>& seconds,int w,int h,std::
         if(nopts){ t=targets[next]; if(noptsOut) ++(*noptsOut); }
         else t=fr->best_effort_timestamp*av_q2d(st->time_base)-startOff;
                 lastDecodedT=t; anyDecoded=true;
+                AVFrame* resolved=nullptr;
                 while(next<targets.size() && t+0.05>=targets[next]){
                     // 0.9.4.158 (P0): an emit failure is a sweep failure.
                     // Returning the frames gathered so far would let the
                     // caller fingerprint (and cache) an incomplete sample
                     // set as if it were complete.
-                    if(!emitFrame(src,t)) { av_packet_unref(pkt); av_packet_free(&pkt); av_frame_free(&fr); av_frame_free(&xfr); out.clear(); return false; }
+                    if(!emitFrame(fr,resolved,t)) { av_packet_unref(pkt); av_packet_free(&pkt); av_frame_free(&fr); av_frame_free(&xfr); out.clear(); return false; }
                     ++next;
                 }
                 if(next>=targets.size()) break;
@@ -361,8 +378,6 @@ bool VideoDecoder::framesAt(const std::vector<double>& seconds,int w,int h,std::
         else {
             while(next<targets.size() && avcodec_receive_frame(cc,fr)>=0){
                 if(decodedOut) ++(*decodedOut);
-                AVFrame* src=resolveFrame(fr);
-                if(!src){ av_packet_free(&pkt); av_frame_free(&fr); av_frame_free(&xfr); out.clear(); return false; }
                 // 0.9.4.166 (P1): a NOPTS frame carries no measured time; the
         // requested target is substituted and counted. Such samples hold
         // assumed, not observed, timing.
@@ -370,8 +385,9 @@ bool VideoDecoder::framesAt(const std::vector<double>& seconds,int w,int h,std::
         if(nopts){ t=targets[next]; if(noptsOut) ++(*noptsOut); }
         else t=fr->best_effort_timestamp*av_q2d(st->time_base)-startOff;
                 lastDecodedT=t; anyDecoded=true;
+                AVFrame* resolved=nullptr;
                 while(next<targets.size() && t+0.05>=targets[next]){
-                    if(!emitFrame(src,t)) { av_packet_free(&pkt); av_frame_free(&fr); av_frame_free(&xfr); out.clear(); return false; }
+                    if(!emitFrame(fr,resolved,t)) { av_packet_free(&pkt); av_frame_free(&fr); av_frame_free(&xfr); out.clear(); return false; }
                     ++next;
                 }
             }
@@ -405,6 +421,7 @@ bool VideoDecoder::framesAt(const std::vector<double>& seconds,int w,int h,std::
         if(!(out[i].timestamp+0.05>=targets[i])){ out.clear(); return false; }
         if(i>0 && out[i].timestamp+1e-6<out[i-1].timestamp){ out.clear(); return false; }
     }
+    hwDownloadMs_=hwDlMs; swsMs_=swsOutMs;
     return true;
 #else
     // Fallback keeps the same API. Without linked FFmpeg, delegate each requested
@@ -486,6 +503,7 @@ bool VideoDecoder::framesAt96Plus32ExactSparse(const std::vector<double>& second
     const double tbSec=av_q2d(strm->time_base);
     const auto tAll=std::chrono::steady_clock::now();
     SparseSeekStats local;
+    double hwDlMs=0,swsOutMs=0;
     AVPacket* pkt=av_packet_alloc(); AVFrame* fr=av_frame_alloc();
     if(!pkt||!fr){av_packet_free(&pkt);av_frame_free(&fr);return false;}
     // 0.9.4.170 (F-2): scratch surface for HW frame download (as in framesAt).
@@ -533,23 +551,28 @@ bool VideoDecoder::framesAt96Plus32ExactSparse(const std::vector<double>& second
                 // content as zero-start ones. NOPTS falls back to the target.
                 const double ft=fr->best_effort_timestamp==AV_NOPTS_VALUE?target:fr->best_effort_timestamp*tbSec-offSec;
                 if(ft+0.05>=target){
+                    const auto tc0=std::chrono::steady_clock::now();
                     // 0.9.4.170 (F-2): download HW frames before conversion.
                     // A failed download rejects the candidate (the planner
                     // then uses the sequential path), never a partial sample.
                     AVFrame* src=fr;
                     if(hwActive_ && isHwPixFmt(fr->format)){
                         av_frame_unref(xfr);
-                        if(av_hwframe_transfer_data(xfr,fr,0)<0) break;
+                        const auto td0=std::chrono::steady_clock::now();
+                        const int dtr=av_hwframe_transfer_data(xfr,fr,0);
+                        hwDlMs+=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-td0).count();
+                        if(dtr<0) break;
                         if(!hwUsed_) hwUsed_=true;
                         src=xfr;
                     }
-                    const auto tc0=std::chrono::steady_clock::now();
                     AVFrame* dst=av_frame_alloc();
                     if(dst){
                         dst->format=AV_PIX_FMT_GRAY8; dst->width=96; dst->height=96;
                         SwsContext* sws=swsCache.get(src,96,96);
                         if(sws&&av_frame_get_buffer(dst,1)>=0){
+                            const auto ts0=std::chrono::steady_clock::now();
                             sws_scale(sws,src->data,src->linesize,0,src->height,dst->data,dst->linesize);
+                            swsOutMs+=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-ts0).count();
                             vf.width=96; vf.height=96; vf.gray.resize((size_t)96*96);
                             for(int y=0;y<96;++y) std::copy(dst->data[0]+y*dst->linesize[0],dst->data[0]+y*dst->linesize[0]+96,vf.gray.begin()+size_t(y)*96);
                         }
@@ -562,6 +585,7 @@ bool VideoDecoder::framesAt96Plus32ExactSparse(const std::vector<double>& second
         }
     }
     av_packet_free(&pkt); av_frame_free(&fr); av_frame_free(&xfr);
+    hwDownloadMs_=hwDlMs; swsMs_=swsOutMs;
     local.totalMs=msSince(tAll);
     if(st)*st=local;
     // The executor contract. A candidate is usable only when it is COMPLETE and
@@ -632,6 +656,7 @@ double VideoDecoder::gopFramesFromIndex() const {
 
 void VideoDecoder::close(){
 #ifdef MSF_HAS_FFMPEG
+    hwDownloadMs_=swsMs_=0;
     if(codec_){auto*p=reinterpret_cast<AVCodecContext*>(codec_);avcodec_free_context(&p);codec_=nullptr;}
     if(fmt_){auto*p=reinterpret_cast<AVFormatContext*>(fmt_);avformat_close_input(&p);fmt_=nullptr;}
     // 0.9.4.170: hwDev_ borrows the process device (never freed here).

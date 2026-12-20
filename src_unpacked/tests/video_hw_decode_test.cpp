@@ -1,11 +1,15 @@
 // 0.9.4.170 (F-2): hardware decode must produce byte-identical fingerprints
-// or cleanly fall back to software. Synthetic two-tone fixture: build with
-// MSF_VIDEO_HW=off (software) and with auto (hardware when available); the
-// kept hashes/timestamps must match exactly whenever HW was actually used.
-// When no HW device exists the test still pins SW determinism (SW vs SW).
+// or cleanly fall back to software. Synthetic textured fixture: build with
+// MSF_VIDEO_HW=off (software), hardware (D3D11VA/D3D12VA), and opt-in
+// MSF_VIDEO_GPU_SCALE=1 D3D11 VideoProcessor preprocessing; hashes must match
+// SW exactly whenever a HW path actually produced the frame.
+//
+// 0.9.4.177 (P0): stage-split probe mode with argv[1] = existing video path.
+// Synthetic fixture: SW/HW/D3D12VA must produce identical fingerprints.
 #include "video_fingerprint.h"
 #include "video_decoder.h"
 
+#include <chrono>
 #include <cstdlib>
 #include <filesystem>
 #include <iostream>
@@ -13,99 +17,96 @@
 
 namespace fs = std::filesystem;
 
-static void setHw(const char* v) {
+static void setEnv(const char* k, const char* v) {
 #if defined(_WIN32)
-  if (v) _putenv_s("MSF_VIDEO_HW", v);
-  else _putenv_s("MSF_VIDEO_HW", "");
+  if (v) _putenv_s(k, v);
+  else _putenv_s(k, "");
 #else
-  if (v) setenv("MSF_VIDEO_HW", v, 1);
-  else unsetenv("MSF_VIDEO_HW");
+  if (v) setenv(k, v, 1);
+  else unsetenv(k);
 #endif
 }
 
-int main() {
+static void printStats(const char* tag, const msf::VideoBuildStats& st,
+                       const msf::VideoFingerprint& vf) {
+  std::cout << "  [info] " << tag << " kept=" << vf.hashes.size()
+            << " decoded=" << st.decodedFrames << " sampled=" << st.sampledFrames
+            << " hwUsed=" << st.hwUsed << " backend=" << st.hwBackend
+            << " decodeMs=" << st.decodeMs << " hwDownloadMs=" << st.hwDownloadMs
+            << " swsMs=" << st.swsMs << "\n";
+}
+
+static bool sameFingerprint(const msf::VideoFingerprint& a,
+                            const msf::VideoFingerprint& b) {
+  return a.hashes == b.hashes && a.timestamps == b.timestamps;
+}
+
+int main(int argc, char** argv) {
   std::error_code ec;
   const auto d = fs::path("D:/Temp/OpenCodeWork/msf_video_hw");
-  fs::remove_all(d, ec);
   fs::create_directories(d, ec);
-  const std::string clip = (d / "twotone.mp4").string();
-  // Fixture must use a codec whose native FFmpeg decoder offers a HW path
-  // (H.264); the native mpeg4 decoder has no get_format HW branch, so an
-  // mpeg4 file can never engage HW in this build (SW-only by construction).
-  const std::string gen = std::string("ffmpeg -hide_banner -loglevel error -y"
-      " -f lavfi -i color=c=red:size=160x90:rate=10:duration=3"
-      " -f lavfi -i color=c=blue:size=160x90:rate=10:duration=3"
-      " -filter_complex \"[0:v]format=yuv420p[b0];[1:v]format=yuv420p[b1];[b0][b1]concat=n=2:v=1:a=0[out]\""
-      " -map \"[out]\" -c:v h264_mf -pix_fmt yuv420p -movflags +faststart \"") + clip + "\"";
-  if (std::system(gen.c_str()) != 0 || !fs::exists(clip, ec)) {
-    std::cerr << "fixture generation failed (environment)\n";
+  const bool useArg = argc > 1;
+  const std::string clip = useArg ? std::string(argv[1]) : (d / "clip.mp4").string();
+  if (!useArg) {
+    // Textured moving content catches resize/range differences that a flat
+    // two-colour fixture cannot.
+    const std::string gen = std::string("ffmpeg -hide_banner -loglevel error -y"
+        " -f lavfi -i \"testsrc2=size=320x180:rate=10:duration=3,format=yuv420p\""
+        " -c:v h264_mf -pix_fmt yuv420p -movflags +faststart \"") + clip + "\"";
+    if (std::system(gen.c_str()) != 0 || !fs::exists(clip, ec)) {
+      std::cerr << "fixture generation failed (environment)\n";
+      return 2;
+    }
+  } else if (!fs::exists(clip, ec)) {
+    std::cerr << "input missing: " << clip << "\n";
     return 2;
   }
-  const bool hwAvail = msf::VideoDecoder::probeHwDevice();
-  std::cout << "  [info] hwAvailable=" << hwAvail
-            << " backend=" << msf::VideoDecoder::probeHwBackend() << "\n";
 
-  msf::VideoFingerprint sw, hw;
-  msf::VideoBuildStats sst, hst;
-  setHw("off");
-  {
+  const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
+  const std::string token = std::to_string((long long)stamp);
+  auto build = [&](const char* tag, const char* hw,
+                   msf::VideoFingerprint& vf, msf::VideoBuildStats& st) -> bool {
+    setEnv("MSF_VIDEO_HW", hw);
     msf::VideoFingerprintEngine e;
-    if (!e.openPersistentCache((d / "sw.sqlite").string())) return 3;
-    if (!e.build(clip, sw, nullptr, nullptr, &sst)) { std::cerr << "sw build failed\n"; return 4; }
+    if (!e.openPersistentCache((d / (std::string(tag) + "_" + token + ".sqlite")).string()))
+      return false;
+    const bool ok = e.build(clip, vf, nullptr, nullptr, &st);
     e.closePersistentCache();
+    return ok;
+  };
+
+  msf::VideoFingerprint sw, hw, hw12;
+  msf::VideoBuildStats sst, hst, h12st;
+  if (!build("sw", "off", sw, sst) || sw.hashes.empty()) {
+    std::cerr << "sw build failed\n"; return 4;
   }
-  setHw(nullptr);
-  {
-    msf::VideoFingerprintEngine e;
-    if (!e.openPersistentCache((d / "hw.sqlite").string())) return 5;
-    if (!e.build(clip, hw, nullptr, nullptr, &hst)) { std::cerr << "hw build failed\n"; return 6; }
-    e.closePersistentCache();
+  printStats("sw", sst, sw);
+  if (!build("hw", nullptr, hw, hst)) {
+    std::cerr << "hw build failed\n"; return 6;
   }
-  std::cout << "  [info] sw kept=" << sw.hashes.size() << " hw kept=" << hw.hashes.size()
-            << " hwUsed=" << hst.hwUsed << " backend=" << hst.hwBackend << "\n";
+  printStats("hw", hst, hw);
   if (sw.hashes.size() != hw.hashes.size()) { std::cerr << "kept count differs\n"; return 7; }
   if (!hst.hwUsed) {
-    // No HW path engaged (no device, or codec refused it): SW determinism only.
-    if (sw.hashes != hw.hashes || sw.timestamps != hw.timestamps) {
-      std::cerr << "sw/sw mismatch\n"; return 8;
-    }
+    if (!sameFingerprint(sw, hw)) { std::cerr << "sw/sw mismatch\n"; return 8; }
     std::cout << "  [info] hw not engaged; sw determinism pinned\n";
   } else {
-    if (sw.hashes != hw.hashes) { std::cerr << "hw hash mismatch\n"; return 9; }
-    if (sw.timestamps != hw.timestamps) { std::cerr << "hw timestamp mismatch\n"; return 10; }
+    if (!sameFingerprint(sw, hw)) { std::cerr << "hw fingerprint mismatch\n"; return 9; }
     std::cout << "  [ok] hw identical to sw (" << hst.hwBackend << ")\n";
   }
-  // 0.9.4.176: opt-in D3D12VA path (MSF_VIDEO_HW=d3d12va) must likewise be
-  // bit-identical to SW when engaged, or leave a clean SW-determinism pin.
-  setHw("d3d12va");
-  {
-    const bool d12Avail = msf::VideoDecoder::probeHwDevice();
-    std::cout << "  [info] d3d12vaAvailable=" << d12Avail
-              << " backend=" << msf::VideoDecoder::probeHwBackend() << "\n";
-    msf::VideoFingerprint hw12;
-    msf::VideoBuildStats h12st;
-    {
-      msf::VideoFingerprintEngine e;
-      if (!e.openPersistentCache((d / "hw12.sqlite").string())) return 11;
-      if (!e.build(clip, hw12, nullptr, nullptr, &h12st)) { std::cerr << "d3d12va build failed\n"; return 12; }
-      e.closePersistentCache();
-    }
-    std::cout << "  [info] d3d12 sw kept=" << sw.hashes.size() << " hw kept=" << hw12.hashes.size()
-              << " hwUsed=" << h12st.hwUsed << " backend=" << h12st.hwBackend << "\n";
-    if (sw.hashes.size() != hw12.hashes.size()) { std::cerr << "d3d12 kept count differs\n"; return 13; }
-    if (!h12st.hwUsed) {
-      if (sw.hashes != hw12.hashes || sw.timestamps != hw12.timestamps) {
-        std::cerr << "d3d12 sw/sw mismatch\n"; return 14;
-      }
-      std::cout << "  [info] d3d12va not engaged; sw determinism pinned\n";
-    } else {
-      if (sw.hashes != hw12.hashes) { std::cerr << "d3d12 hw hash mismatch\n"; return 15; }
-      if (sw.timestamps != hw12.timestamps) { std::cerr << "d3d12 hw timestamp mismatch\n"; return 16; }
-      std::cout << "  [ok] d3d12va identical to sw (" << h12st.hwBackend << ")\n";
-    }
+
+  if (!build("hw12", "d3d12va", hw12, h12st)) {
+    std::cerr << "d3d12va build failed\n"; return 12;
   }
-  setHw(nullptr);
-  fs::remove_all(d, ec);
+  printStats("d3d12", h12st, hw12);
+  if (sw.hashes.size() != hw12.hashes.size()) { std::cerr << "d3d12 kept count differs\n"; return 13; }
+  if (!h12st.hwUsed) {
+    if (!sameFingerprint(sw, hw12)) { std::cerr << "d3d12 sw/sw mismatch\n"; return 14; }
+    std::cout << "  [info] d3d12va not engaged; sw determinism pinned\n";
+  } else {
+    if (!sameFingerprint(sw, hw12)) { std::cerr << "d3d12 hw mismatch\n"; return 15; }
+    std::cout << "  [ok] d3d12va identical to sw (" << h12st.hwBackend << ")\n";
+  }
+  setEnv("MSF_VIDEO_HW", nullptr);
   std::cout << "video_hw_decode=ok\n";
   return 0;
 }

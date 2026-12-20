@@ -332,6 +332,7 @@ int main() {
     rec.addVideo(1000, 8.0, 50.0, 3, "v.mp4", 80,
                  3, false);
     rec.addVideoStages(40.0, 5.0);
+    rec.addVideoStageSplit(1.5, 0.25);
     rec.addVideoDecodeErrors(2);
     rec.addVideoNopts(1);
     // 0.9.4.170 (F-2): hardware decode usage.
@@ -341,6 +342,10 @@ int main() {
     expect(objStr(js, "videos", "decodeMsState") == "measured", "V: decodeMsState measured");
     expect(objNum(js, "videos", "phashCpuMs") == 5.0, "V: phashCpuMs recorded");
     expect(objStr(js, "videos", "phashCpuMsState") == "measured", "V: phashCpuMsState measured");
+    expect(objNum(js, "videos", "hwDownloadMs") == 1.5, "V: hwDownloadMs recorded");
+    expect(objStr(js, "videos", "hwDownloadMsState") == "measured", "V: hwDownloadMsState measured");
+    expect(objNum(js, "videos", "swsMs") == 0.25, "V: swsMs recorded");
+    expect(objStr(js, "videos", "swsMsState") == "measured", "V: swsMsState measured");
     expect(objNum(js, "videos", "decodeErrors") == 2.0, "V: decodeErrors recorded");
     expect(objStr(js, "videos", "decodeErrorsState") == "measured", "V: decodeErrorsState measured");
     expect(objNum(js, "videos", "noptsFrames") == 1.0, "V: noptsFrames recorded");
@@ -363,6 +368,10 @@ int main() {
     expect(objStr(js, "videos", "decodeMsState") == "not_measured", "V: decodeMsState not_measured");
     expect(hasIn(js, "videos", "\"phashCpuMs\":null"), "V: phashCpuMs null without stage calls");
     expect(objStr(js, "videos", "phashCpuMsState") == "not_measured", "V: phashCpuMsState not_measured");
+    expect(hasIn(js, "videos", "\"hwDownloadMs\":null"), "V: hwDownloadMs null without split calls");
+    expect(objStr(js, "videos", "hwDownloadMsState") == "not_measured", "V: hwDownloadMsState not_measured");
+    expect(hasIn(js, "videos", "\"swsMs\":null"), "V: swsMs null without split calls");
+    expect(objStr(js, "videos", "swsMsState") == "not_measured", "V: swsMsState not_measured");
     expect(hasIn(js, "videos", "\"decodeErrors\":null"), "V: decodeErrors null without error calls");
     expect(objStr(js, "videos", "decodeErrorsState") == "not_measured", "V: decodeErrorsState not_measured");
     expect(hasIn(js, "videos", "\"noptsFrames\":null"), "V: noptsFrames null without nopts calls");
