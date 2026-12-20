@@ -108,6 +108,10 @@ public:
     // zero-filled when a path did not run).
     double sweepHwDownloadMs() const;
     double sweepSwsMs() const;
+    // 0.9.4.180 (P2 profiling): time spent deriving the 32x32 box-reduced
+    // frames from the 96x96 sweep output (included in decodeMs, split out for
+    // bottleneck attribution; 0 when the stage did not run).
+    double sweepDerive32Ms() const;
     static bool probeHwDevice();
     // Backend name of the probed device ("d3d11va"/"d3d12va"/"nvdec"/"vulkan")
     // or empty when unusable.
@@ -123,6 +127,8 @@ private:
     void* hwDev_=nullptr; bool hwActive_=false;
     // 0.9.4.177 (P0): last sweep stage split.
     double hwDownloadMs_=0, swsMs_=0;
+    // 0.9.4.180 (P2 profiling): 96x96 -> 32x32 derivation inside the sweep.
+    double derive32Ms_=0;
 #endif
     std::string path_;
     VideoInfo info_;

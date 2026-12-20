@@ -223,6 +223,8 @@ const std::vector<MediaFile>& files() const { return files_; }
   bool gpuActive() const { return gpuActive_.load(std::memory_order_relaxed); }
   bool hasTelemetry() const { return telemetry_.hasData(); }
   std::string telemetryJson() const { return telemetry_.toJson(); }
+  // 0.9.4.180 (P2 profiling): compact stage summary for headless CLI output.
+  std::string stageSummary() const { return telemetry_.stageSummary(); }
   // 0.9.4.170 (F-2): live hardware-decode counters for the GUI status bar.
   // Incremented exactly where the per-file video stats are harvested, so
   // the label and the telemetry agree by construction. Reset at scan start.

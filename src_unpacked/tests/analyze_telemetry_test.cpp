@@ -328,11 +328,15 @@ int main() {
     msf::TelemetryRecorder rec;
     msf::TelemetryConfig cfg;
     cfg.root = "C:/media"; cfg.build = "0.9.4.161"; cfg.engine = "1.5.1"; cfg.db = "1.0.6";
+    cfg.cpuWorkers = 6;
     rec.start(cfg);
     rec.addVideo(1000, 8.0, 50.0, 3, "v.mp4", 80,
                  3, false);
     rec.addVideoStages(40.0, 5.0);
     rec.addVideoStageSplit(1.5, 0.25);
+    // 0.9.4.180 (P2 profiling): per-file build split + settlement + summary.
+    rec.addVideoProfile(3.0, 4.0, 5.0, 1.0, 3.5, 0.5, 0.25, 0.75);
+    rec.addVideoPersistMs(1.25);
     rec.addVideoDecodeErrors(2);
     rec.addVideoNopts(1);
     // 0.9.4.170 (F-2): hardware decode usage.
@@ -346,6 +350,26 @@ int main() {
     expect(objStr(js, "videos", "hwDownloadMsState") == "measured", "V: hwDownloadMsState measured");
     expect(objNum(js, "videos", "swsMs") == 0.25, "V: swsMs recorded");
     expect(objStr(js, "videos", "swsMsState") == "measured", "V: swsMsState measured");
+    expect(objNum(js, "videos", "openMs") == 3.0, "V: openMs recorded");
+    expect(objStr(js, "videos", "openMsState") == "measured", "V: openMsState measured");
+    expect(objNum(js, "videos", "derive32Ms") == 4.0, "V: derive32Ms recorded");
+    expect(objNum(js, "videos", "fingerprintMs") == 5.0, "V: fingerprintMs recorded");
+    expect(objNum(js, "videos", "selectMs") == 1.0, "V: selectMs recorded");
+    expect(objNum(js, "videos", "phashWallMs") == 3.5, "V: phashWallMs recorded");
+    expect(objNum(js, "videos", "cropMs") == 0.5, "V: cropMs recorded");
+    expect(objNum(js, "videos", "cacheLoadMs") == 0.25, "V: cacheLoadMs recorded");
+    expect(objNum(js, "videos", "cacheSaveMs") == 0.75, "V: cacheSaveMs recorded");
+    expect(objNum(js, "videos", "persistMs") == 1.25, "V: persistMs recorded");
+    expect(objStr(js, "videos", "persistMsState") == "measured", "V: persistMsState measured");
+    {
+      const std::string ss = rec.stageSummary();
+      expect(ss.rfind("stages wallMs=", 0) == 0, "V: stage summary starts with stages");
+      expect(ss.find("workers=6") != std::string::npos, "V: stage summary carries workers");
+      expect(ss.find("videoOpenMs=3.000") != std::string::npos, "V: stage summary carries openMs");
+      expect(ss.find("videoDecodeMs=40.000") != std::string::npos, "V: stage summary carries decodeMs");
+      expect(ss.find("videoFingerprintMs=5.000") != std::string::npos, "V: stage summary carries fingerprintMs");
+      expect(ss.find("videoPersistMs=1.250") != std::string::npos, "V: stage summary carries persistMs");
+    }
     expect(objNum(js, "videos", "decodeErrors") == 2.0, "V: decodeErrors recorded");
     expect(objStr(js, "videos", "decodeErrorsState") == "measured", "V: decodeErrorsState measured");
     expect(objNum(js, "videos", "noptsFrames") == 1.0, "V: noptsFrames recorded");
@@ -372,6 +396,11 @@ int main() {
     expect(objStr(js, "videos", "hwDownloadMsState") == "not_measured", "V: hwDownloadMsState not_measured");
     expect(hasIn(js, "videos", "\"swsMs\":null"), "V: swsMs null without split calls");
     expect(objStr(js, "videos", "swsMsState") == "not_measured", "V: swsMsState not_measured");
+    expect(hasIn(js, "videos", "\"openMs\":null"), "V: openMs null without profile calls");
+    expect(objStr(js, "videos", "openMsState") == "not_measured", "V: openMsState not_measured");
+    expect(hasIn(js, "videos", "\"fingerprintMs\":null"), "V: fingerprintMs null without profile calls");
+    expect(hasIn(js, "videos", "\"persistMs\":null"), "V: persistMs null without persist calls");
+    expect(objStr(js, "videos", "persistMsState") == "not_measured", "V: persistMsState not_measured");
     expect(hasIn(js, "videos", "\"decodeErrors\":null"), "V: decodeErrors null without error calls");
     expect(objStr(js, "videos", "decodeErrorsState") == "not_measured", "V: decodeErrorsState not_measured");
     expect(hasIn(js, "videos", "\"noptsFrames\":null"), "V: noptsFrames null without nopts calls");

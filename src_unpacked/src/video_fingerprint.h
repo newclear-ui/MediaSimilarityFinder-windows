@@ -34,6 +34,16 @@ struct VideoBuildStats {
   // 0.9.4.177 (P0): measured sweep stage split (ms). Cache hit records 0 like
   // the other decoder timing fields.
   double hwDownloadMs=0, swsMs=0;
+  // 0.9.4.180 (P2 profiling): additive per-file stage split (ms). All are
+  // measured inside the same build call; cache hits record 0 for stages that
+  // did not run (measured zero, like decodedFrames) except cacheLoadMs which
+  // measures the lookup that produced the hit. Non-overlapping relations:
+  //   openMs + decodeMs + fingerprintMs + cacheLoadMs + cacheSaveMs <= buildMs
+  //   derive32Ms <= decodeMs
+  //   selectMs + phashWallMs + cropMs <= fingerprintMs
+  //   gpuMs + phashCpuMs <= phashWallMs
+  double openMs=0, derive32Ms=0, fingerprintMs=0, selectMs=0, phashWallMs=0, cropMs=0;
+  double cacheLoadMs=0, cacheSaveMs=0;
   // 0.9.4.164 (P2): decode anomaly count (rejected packets, non-EOF
   // demuxer read errors). Cache hit records 0 (measured, like
   // decodedFrames). Sparse-path issues stay in the planner stats.

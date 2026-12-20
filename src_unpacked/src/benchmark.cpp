@@ -264,6 +264,12 @@ void TelemetryRecorder::start(const TelemetryConfig& cfg) {
   vidDecodeRecorded_ = vidPhashCpuRecorded_ = false;
   vidHwDownloadNs_.store(0, std::memory_order_relaxed); vidSwsNs_.store(0, std::memory_order_relaxed);
   vidStageSplitRecorded_ = false;
+  vidOpenNs_.store(0, std::memory_order_relaxed); vidDerive32Ns_.store(0, std::memory_order_relaxed);
+  vidFingerprintNs_.store(0, std::memory_order_relaxed); vidSelectNs_.store(0, std::memory_order_relaxed);
+  vidPhashWallNs_.store(0, std::memory_order_relaxed); vidCropNs_.store(0, std::memory_order_relaxed);
+  vidCacheLoadNs_.store(0, std::memory_order_relaxed); vidCacheSaveNs_.store(0, std::memory_order_relaxed);
+  vidProfileRecorded_ = false;
+  vidPersistNs_.store(0, std::memory_order_relaxed); vidPersistRecorded_ = false;
   vidDecodeErrors_.store(0, std::memory_order_relaxed);
   vidDecodeErrorsRecorded_ = false;
   vidNopts_.store(0, std::memory_order_relaxed);
@@ -438,6 +444,23 @@ void TelemetryRecorder::addVideoStageSplit(double hwDownloadMs, double swsMs) {
   vidHwDownloadNs_.fetch_add((long long)(hwDownloadMs * 1e6), std::memory_order_relaxed);
   vidSwsNs_.fetch_add((long long)(swsMs * 1e6), std::memory_order_relaxed);
   vidStageSplitRecorded_ = true;
+}
+void TelemetryRecorder::addVideoProfile(double openMs, double derive32Ms, double fingerprintMs,
+                                        double selectMs, double phashWallMs, double cropMs,
+                                        double cacheLoadMs, double cacheSaveMs) {
+  vidOpenNs_.fetch_add((long long)(openMs * 1e6), std::memory_order_relaxed);
+  vidDerive32Ns_.fetch_add((long long)(derive32Ms * 1e6), std::memory_order_relaxed);
+  vidFingerprintNs_.fetch_add((long long)(fingerprintMs * 1e6), std::memory_order_relaxed);
+  vidSelectNs_.fetch_add((long long)(selectMs * 1e6), std::memory_order_relaxed);
+  vidPhashWallNs_.fetch_add((long long)(phashWallMs * 1e6), std::memory_order_relaxed);
+  vidCropNs_.fetch_add((long long)(cropMs * 1e6), std::memory_order_relaxed);
+  vidCacheLoadNs_.fetch_add((long long)(cacheLoadMs * 1e6), std::memory_order_relaxed);
+  vidCacheSaveNs_.fetch_add((long long)(cacheSaveMs * 1e6), std::memory_order_relaxed);
+  vidProfileRecorded_ = true;
+}
+void TelemetryRecorder::addVideoPersistMs(double ms) {
+  vidPersistNs_.fetch_add((long long)(ms * 1e6), std::memory_order_relaxed);
+  vidPersistRecorded_ = true;
 }
 void TelemetryRecorder::addVideoDecodeErrors(std::uint64_t errors) {
   vidDecodeErrors_.fetch_add(errors, std::memory_order_relaxed);
@@ -767,6 +790,27 @@ std::string TelemetryRecorder::toJson() const {
      << ",\"hwDownloadMsState\":\"" << measureStateName(vidStageSplitRecorded_ ? MeasureState::Measured : MeasureState::NotMeasured) << "\""
      << ",\"swsMs\":" << (vidStageSplitRecorded_ ? std::to_string(vidSwsMs) : std::string("null"))
      << ",\"swsMsState\":\"" << measureStateName(vidStageSplitRecorded_ ? MeasureState::Measured : MeasureState::NotMeasured) << "\""
+     // 0.9.4.180 (P2 profiling): additive per-file build-stage split. All
+     // eight fields share vidProfileRecorded_; an uncalled recorder stays
+     // null/not_measured rather than reporting structural zeros.
+     << ",\"openMs\":" << (vidProfileRecorded_ ? std::to_string((double)vidOpenNs_.load() / 1e6) : std::string("null"))
+     << ",\"openMsState\":\"" << measureStateName(vidProfileRecorded_ ? MeasureState::Measured : MeasureState::NotMeasured) << "\""
+     << ",\"derive32Ms\":" << (vidProfileRecorded_ ? std::to_string((double)vidDerive32Ns_.load() / 1e6) : std::string("null"))
+     << ",\"derive32MsState\":\"" << measureStateName(vidProfileRecorded_ ? MeasureState::Measured : MeasureState::NotMeasured) << "\""
+     << ",\"fingerprintMs\":" << (vidProfileRecorded_ ? std::to_string((double)vidFingerprintNs_.load() / 1e6) : std::string("null"))
+     << ",\"fingerprintMsState\":\"" << measureStateName(vidProfileRecorded_ ? MeasureState::Measured : MeasureState::NotMeasured) << "\""
+     << ",\"selectMs\":" << (vidProfileRecorded_ ? std::to_string((double)vidSelectNs_.load() / 1e6) : std::string("null"))
+     << ",\"selectMsState\":\"" << measureStateName(vidProfileRecorded_ ? MeasureState::Measured : MeasureState::NotMeasured) << "\""
+     << ",\"phashWallMs\":" << (vidProfileRecorded_ ? std::to_string((double)vidPhashWallNs_.load() / 1e6) : std::string("null"))
+     << ",\"phashWallMsState\":\"" << measureStateName(vidProfileRecorded_ ? MeasureState::Measured : MeasureState::NotMeasured) << "\""
+     << ",\"cropMs\":" << (vidProfileRecorded_ ? std::to_string((double)vidCropNs_.load() / 1e6) : std::string("null"))
+     << ",\"cropMsState\":\"" << measureStateName(vidProfileRecorded_ ? MeasureState::Measured : MeasureState::NotMeasured) << "\""
+     << ",\"cacheLoadMs\":" << (vidProfileRecorded_ ? std::to_string((double)vidCacheLoadNs_.load() / 1e6) : std::string("null"))
+     << ",\"cacheLoadMsState\":\"" << measureStateName(vidProfileRecorded_ ? MeasureState::Measured : MeasureState::NotMeasured) << "\""
+     << ",\"cacheSaveMs\":" << (vidProfileRecorded_ ? std::to_string((double)vidCacheSaveNs_.load() / 1e6) : std::string("null"))
+     << ",\"cacheSaveMsState\":\"" << measureStateName(vidProfileRecorded_ ? MeasureState::Measured : MeasureState::NotMeasured) << "\""
+     << ",\"persistMs\":" << (vidPersistRecorded_ ? std::to_string((double)vidPersistNs_.load() / 1e6) : std::string("null"))
+     << ",\"persistMsState\":\"" << measureStateName(vidPersistRecorded_ ? MeasureState::Measured : MeasureState::NotMeasured) << "\""
      // 0.9.4.164 (P2): decode anomaly count. Additive; unscanned corpora
      // read null (not a structural zero).
      << ",\"decodeErrors\":" << (vidDecodeErrorsRecorded_ ? std::to_string(vidDecodeErrors_.load()) : std::string("null"))
@@ -1096,6 +1140,55 @@ std::string TelemetryRecorder::toJson() const {
     << ",\"state\":\"" << measureStateName(fileProgressRecorded_ ? MeasureState::Measured : MeasureState::NotMeasured) << "\"},";
   o << "\"scheduler\":" << scheduler_.toJson() << ",";
   o << "\"calibration\":" << calibration_.toJson() << "}";
+  return o.str();
+}
+std::string TelemetryRecorder::stageSummary() const {
+  const auto val = [](bool recorded, double v) -> std::string {
+    if (!recorded) return "null";
+    std::ostringstream s; s << std::fixed << std::setprecision(3) << v; return s.str();
+  };
+  std::ostringstream o;
+  o << "stages"
+    << " wallMs=" << val(true, wallMs_)
+    << " workers=" << cfg_.cpuWorkers
+    << " walkMs=" << val(walkRecorded_, walkMs_)
+    << " videoStageMs=" << val(videoStageRecorded_, videoStageMs_)
+    << " imageStageMs=" << val(imageStageRecorded_, imageStageMs_)
+    << " analyzeMs=" << val(analyzeRecorded_, analyzeMs_)
+    << " analyzeMode=" << (analyzeModeKey_.empty() ? std::string("B") : analyzeModeKey_)
+    << " analyzeState=" << measureStateName((analyzeTelRecorded_ && analyzeTel_.analyzeRan) ? MeasureState::Measured : MeasureState::NotMeasured)
+    << " analyzeIndexMs=" << val(analyzeTelRecorded_ && analyzeTel_.analyzeRan, analyzeTel_.indexMs)
+    << " analyzeScanMs=" << val(analyzeTelRecorded_ && analyzeTel_.analyzeRan, analyzeTel_.scanMs)
+    << " analyzeVerifyMs=" << val(analyzeTelRecorded_ && analyzeTel_.analyzeRan, analyzeTel_.verifyMs)
+    << " analyzeVideoMs=" << val(analyzeTel_.videoStageEntered, analyzeTel_.videoMs)
+    << " datasetFingerprintMs=" << val(datasetFp_.state == "measured", datasetFp_.durationMs)
+    << " datasetFingerprintState=" << datasetFp_.state
+    << " datasetBytesRead=" << datasetFp_.bytesRead
+    << " datasetFiles=" << datasetFp_.fileCount
+    << " datasetCachedFiles=" << datasetFp_.cachedFiles
+    << " videoCount=" << vidCount_.load()
+    << " videoBuildMs=" << val(true, (double)vidBuildNs_.load() / 1e6)
+    << " videoMeanBuildMs=" << val(vidCount_.load() > 0, vidCount_.load() ? ((double)vidBuildNs_.load() / 1e6) / (double)vidCount_.load() : 0.0)
+    << " videoOpenMs=" << val(vidProfileRecorded_, (double)vidOpenNs_.load() / 1e6)
+    << " videoDecodeMs=" << val(vidDecodeRecorded_, (double)vidDecodeNs_.load() / 1e6)
+    << " videoDerive32Ms=" << val(vidProfileRecorded_, (double)vidDerive32Ns_.load() / 1e6)
+    << " videoHwDownloadMs=" << val(vidStageSplitRecorded_, (double)vidHwDownloadNs_.load() / 1e6)
+    << " videoSwsMs=" << val(vidStageSplitRecorded_, (double)vidSwsNs_.load() / 1e6)
+    << " videoFingerprintMs=" << val(vidProfileRecorded_, (double)vidFingerprintNs_.load() / 1e6)
+    << " videoSelectMs=" << val(vidProfileRecorded_, (double)vidSelectNs_.load() / 1e6)
+    << " videoPhashWallMs=" << val(vidProfileRecorded_, (double)vidPhashWallNs_.load() / 1e6)
+    << " videoPhashCpuMs=" << val(vidPhashCpuRecorded_, (double)vidPhashCpuNs_.load() / 1e6)
+    << " videoGpuHashMs=" << val(true, (double)vidGpuNs_.load() / 1e6)
+    << " videoCropMs=" << val(vidProfileRecorded_, (double)vidCropNs_.load() / 1e6)
+    << " videoCacheLoadMs=" << val(vidProfileRecorded_, (double)vidCacheLoadNs_.load() / 1e6)
+    << " videoCacheSaveMs=" << val(vidProfileRecorded_, (double)vidCacheSaveNs_.load() / 1e6)
+    << " videoPersistMs=" << val(vidPersistRecorded_, (double)vidPersistNs_.load() / 1e6)
+    << " videoDecodedFrames=" << val(vidDecodedRecorded_, (double)vidDecodedFrames_.load())
+    << " videoSampledFrames=" << val(vidSampledRecorded_, (double)vidSampledFrames_.load())
+    << " videoKeptFrames=" << vidFrames_.load()
+    << " videoGpuVideos=" << vidGpu_.load()
+    << " videoHwFiles=" << val(vidHwRecorded_, (double)vidHwFiles_.load())
+    << " videoHwFallbacks=" << val(vidHwRecorded_, (double)vidHwFallbacks_.load());
   return o.str();
 }
 }

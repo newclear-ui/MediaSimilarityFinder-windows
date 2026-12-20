@@ -52,6 +52,18 @@ int main(int argc, char** argv) {
   ScanWorker w(QString::fromStdString(root), QString::fromStdString(ad),
                8, 50, 50, false, false, true);
   w.run();
+  // 0.9.4.180 (P2 profiling): the real video scan path must populate the
+  // additive build split and expose the headless stage summary.
+  {
+    const std::string tj = w.scanEngine().telemetryJson();
+    for (const char* key : {"openMs", "derive32Ms", "fingerprintMs", "selectMs",
+                            "phashWallMs", "cropMs", "cacheLoadMs", "cacheSaveMs", "persistMs"}) {
+      if (tj.find(std::string("\"") + key + "\":") == std::string::npos) return 20;
+    }
+    if (tj.find("\"persistMsState\":\"measured\"") == std::string::npos) return 21;
+    const std::string ss = w.scanEngine().stageSummary();
+    if (ss.rfind("stages ", 0) != 0 || ss.find("videoFingerprintMs=") == std::string::npos) return 22;
+  }
   const auto pending = w.takePending();
   const std::vector<std::string> files = {orig, copy, reen, trim, other};
   std::vector<msf::SearchMatch> ms;

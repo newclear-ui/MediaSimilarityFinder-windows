@@ -4,6 +4,7 @@
 #include <fstream>
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 #include <array>
 #include <cmath>
 #include <sstream>
@@ -94,6 +95,17 @@ static bool hwDecodeWanted(){
     const char* v=std::getenv("MSF_VIDEO_HW");
     return !(v&&std::string(v)=="off");
 }
+// 0.9.4.180 (P2 profiling): optional decoder thread-count override for the
+// worker/thread oversubscription experiment. Unset leaves FFmpeg's default
+// untouched; values outside 1..64 are ignored.
+static void applyThreadCountEnv(AVCodecContext* cc){
+    if(!cc) return;
+    const char* v=std::getenv("MSF_VIDEO_THREADS");
+    if(!v || !*v) return;
+    char* end=nullptr;
+    const long n=std::strtol(v,&end,10);
+    if(end!=v && n>=1 && n<=64) cc->thread_count=(int)n;
+}
 static bool isHwPixFmt(int fmt){
     return fmt==AV_PIX_FMT_D3D11 || fmt==AV_PIX_FMT_D3D12 ||
            fmt==AV_PIX_FMT_CUDA || fmt==AV_PIX_FMT_VULKAN;
@@ -120,6 +132,7 @@ struct SwsCache {
 bool VideoDecoder::hwUsed() const { return hwUsed_; }
 double VideoDecoder::sweepHwDownloadMs() const { return hwDownloadMs_; }
 double VideoDecoder::sweepSwsMs() const { return swsMs_; }
+double VideoDecoder::sweepDerive32Ms() const { return derive32Ms_; }
 std::string VideoDecoder::hwBackend() const { return hwBackend_; }
 int VideoDecoder::hwFallbacks() const { return hwFallbacks_; }
 bool VideoDecoder::hwFailedPreEmit() const {
@@ -162,11 +175,12 @@ bool VideoDecoder::open(const std::string&p){
     if(!c){avformat_close_input(&fmt);return false;}
     AVCodecContext* cc=avcodec_alloc_context3(c);
     if(!cc||avcodec_parameters_to_context(cc,st->codecpar)<0){if(cc)avcodec_free_context(&cc);avformat_close_input(&fmt);return false;}
+    applyThreadCountEnv(cc);
     // 0.9.4.170 (F-2 re-review): try hardware first, fall back to software.
     // MSF_VIDEO_HW=off (or reopenSoftware) forces the software path.
     hwUsed_=false; hwBackend_.clear(); hwFallbacks_=0; hwFailedPreEmit_=false;
     hwActive_=false; hwDev_=nullptr;
-    hwDownloadMs_=swsMs_=0;
+    hwDownloadMs_=swsMs_=derive32Ms_=0;
     if(!hwForcedOff_ && hwDecodeWanted()){
         const HwKind hwKind=hwKindFromEnv();
         AVBufferRef* dev=hwDeviceCached(hwKind);
@@ -182,6 +196,7 @@ bool VideoDecoder::open(const std::string&p){
         avcodec_free_context(&cc);
         cc=avcodec_alloc_context3(c);
         if(cc && avcodec_parameters_to_context(cc,st->codecpar)>=0){
+            applyThreadCountEnv(cc);
             hwActive_=false; hwDev_=nullptr; hwBackend_.clear(); ++hwFallbacks_;
             opened=(avcodec_open2(cc,c,nullptr)>=0);
         }
@@ -499,9 +514,11 @@ bool VideoDecoder::framesAt(const std::vector<double>& seconds,int w,int h,std::
 bool VideoDecoder::framesAt96Plus32(const std::vector<double>& seconds,std::vector<VideoFrame>& out96,std::vector<VideoFrame>& out32,
                                const std::atomic<bool>* cancel,std::size_t* decodedOut,std::size_t* errorOut,std::size_t* noptsOut){
     out96.clear(); out32.clear();
+    derive32Ms_=0;
     // 0.9.4.158: framesAt owns the completeness contract (including the
     // endpoint tail tolerance), so a true result is used as-is.
     if(!framesAt(seconds,96,96,out96,cancel,decodedOut,errorOut,noptsOut)){ out96.clear(); out32.clear(); return false; }
+    const auto deriveT0=std::chrono::steady_clock::now();
     out32.reserve(out96.size());
     for(const auto& f:out96){
         if(f.width!=96||f.height!=96||f.gray.size()!=(std::size_t)96*96) continue;
@@ -514,6 +531,7 @@ bool VideoDecoder::framesAt96Plus32(const std::vector<double>& seconds,std::vect
         }
         out32.push_back(std::move(d));
     }
+    derive32Ms_=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-deriveT0).count();
     // 0.9.4.158: the 32x32 set must stay 1:1 with the 96x96 sweep; a short
     // derived set is a sweep failure, not a smaller fingerprint.
     if(out32.size()!=out96.size() || out32.empty()){ out96.clear(); out32.clear(); return false; }
@@ -527,6 +545,7 @@ bool VideoDecoder::framesAt96Plus32ExactSparse(const std::vector<double>& second
         return std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-t).count();
     };
     out96.clear(); out32.clear();
+    derive32Ms_=0;
     if(path_.empty()||seconds.empty()) return false;
 #ifdef MSF_HAS_FFMPEG
     if(!fmt_ || !codec_ || stream_<0) return false;
@@ -631,6 +650,7 @@ bool VideoDecoder::framesAt96Plus32ExactSparse(const std::vector<double>& second
     // file with fewer samples than production and changed search results.
     if(local.landingViolations>0) { out96.clear(); out32.clear(); return false; }
     if(out96.size()!=seconds.size()){ out96.clear(); out32.clear(); return false; }
+    const auto deriveT0=std::chrono::steady_clock::now();
     out32.reserve(out96.size());
     for(const auto& f:out96){
         if(f.width!=96||f.height!=96||f.gray.size()!=(std::size_t)96*96) continue;
@@ -643,6 +663,7 @@ bool VideoDecoder::framesAt96Plus32ExactSparse(const std::vector<double>& second
         }
         out32.push_back(std::move(d));
     }
+    derive32Ms_=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-deriveT0).count();
     // A partial 32x32 derivation would also be a wrong fingerprint, so the
     // counts are re-checked rather than trusting the skip above.
     return out32.size()==seconds.size();
@@ -689,7 +710,7 @@ double VideoDecoder::gopFramesFromIndex() const {
 
 void VideoDecoder::close(){
 #ifdef MSF_HAS_FFMPEG
-    hwDownloadMs_=swsMs_=0;
+    hwDownloadMs_=swsMs_=derive32Ms_=0;
     if(codec_){auto*p=reinterpret_cast<AVCodecContext*>(codec_);avcodec_free_context(&p);codec_=nullptr;}
     if(fmt_){auto*p=reinterpret_cast<AVFormatContext*>(fmt_);avformat_close_input(&p);fmt_=nullptr;}
     // 0.9.4.170: hwDev_ borrows the process device (never freed here).

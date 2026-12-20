@@ -4,7 +4,7 @@
 > 이 문서는 요약/인덱스이며, 판정과 수치의 **원본은 아래 링크된 문서**다.
 
 - 갱신: 2026-12-20
-- 버전: **0.9.4.179**
+- 버전: **0.9.4.180**
 - engine **1.5.2** / cache format **11** (출처: `BUILD_STATUS.md`)
 - DB **1.0.6** / benchmark schema **9** (출처: `src/database.h`, `docs/llms.txt`)
 - CPU CTest **145/145**, GPU CTest **146/146**
@@ -13,9 +13,9 @@
 ## 지금 하는 일
 
 - 프로세스 분리 **P1-P4 완료**, G4/G6 검증 완료(.111)
+- **0.9.4.180**: P2 비동기 동영상 디스패치 + 스캔 단계 프로파일링 — 고정 wave 대기를 rolling worker window로 교체, `VideoBuildStats`/JSON `videos.*`에 open/derive32/fingerprint/select/phashWall/crop/cacheLoad/cacheSave/persist 추가, 헤드리스 `--scan`이 `stages ...` 출력. 1,000 mp4 샘플 cold 1,017.569→962.060 s(5.455% 단축, 1.0577×; `.175` 대비 28.571% 단축). 지문/후보 135/그룹 0/실패 1개 동일, worker 점유 95.04%, decode sweep이 build의 99.85%(decode core 97.54%). `MSF_VIDEO_THREADS` 진단은 차이 없음(단일 실행). 엔진/DB/schema/cache/기본값 불변
 - **0.9.4.179**: P3 NVDEC/Vulkan Video — FFmpeg에 `nvcodec`·`vulkan` 추가, `MSF_VIDEO_HW=nvdec|vulkan` opt-in(기본 D3D11VA 유지). 필드 50 검색 빌드+1225쌍 비교 총시간 SW 447.322 s→NVDEC 170.564 s(2.623×, 최고), D3D11VA 181.517 s(2.464×), D3D12VA 176.874 s(2.529×), Vulkan 199.272 s(2.245×). HW 50/50, 지문은 f07 1파일 2비트 외 동일, 1225쌍 점수 합 43.0569 동일. QSV/AMF는 하드웨어 부재로 미검증. 엔진/DB/schema/cache/판정 불변
 - **0.9.4.178**: P2 행 병합 GPU SSIM 배치 — `video_similarity`가 32행 블록의 후보를 모아 최대 4096쌍 공유 `ssimBatchPair` 배치로 처리, 결과 역매핑·DP/통계/CPU fallback 계약 유지. `video_sim_perf_test` 400회 중앙값 329.71→103.27 ms(3.193×), DTW GPU 4.9277→2.0456 ms(2.409×), 40×140 경계 시험 통과. pinned staging은 대용량 이득 없음으로 보류. 기본값·엔진/DB/schema/cache 불변
-- **0.9.4.177**: P0 sweep 단계 분리(`hwDownloadMs`/`swsMs`, `videos.*` additive 텔레메트리) + 하드웨어 샘플 다운로드 지연(대상 일치 프레임만; 필드 f44 decoded 26,860 vs sampled 113) + D3D11 VideoProcessor GPU 스케일 시험은 픽셀/해시 패리티 불일치로 NOT ACCEPTED 기록 후 제거. D3D12VA는 opt-in 유지, 기본 D3D11VA
 - **CI 재현성 확보**: vcpkg baseline 고정·dav1d patch·캐시, 환경 의존 테스트 4건을 제외하지 않고 자체 판정(SKIP exit 77)
 
 ## 이어갈 작업 (다음 3개)

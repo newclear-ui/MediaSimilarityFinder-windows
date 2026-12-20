@@ -285,8 +285,10 @@ static std::vector<char> selectKeptSegmented(const std::vector<VideoFrame>& fram
   return keep;
 }
 static void processVideoFrames(const std::vector<VideoFrame>& frames32, const std::vector<VideoFrame>& frames96, double duration, VideoFingerprint& built, VideoCropFingerprint* crops, GpuBackend* gpu, std::atomic<bool>* gpuActivity, VideoBuildStats* stats, std::size_t keptTarget, const VideoStructure* structure = nullptr){
+  const auto fpT0=std::chrono::steady_clock::now();
   built.duration=duration;
   constexpr double kMinVariance=6.0; constexpr std::size_t kFloorRatio=30;
+  const auto selectT0=std::chrono::steady_clock::now();
   std::vector<char> keep(frames32.size(),1);
   std::vector<double> frameSd(frames32.size(),0.0);
   std::size_t nVar=0;for(const auto&f:frames32){double s=0;for(unsigned char v:f.gray)s+=v;const double m=s/(f.gray.empty()?1:(double)f.gray.size());double sq=0;for(unsigned char v:f.gray){double dv=(double)v-m;sq+=dv*dv;}const double sd=f.gray.empty()?0.0:std::sqrt(sq/f.gray.size());frameSd[nVar]=sd;if(sd<kMinVariance)keep[nVar]=0;++nVar;}
@@ -335,6 +337,8 @@ static void processVideoFrames(const std::vector<VideoFrame>& frames32, const st
    }
   }
   } // end legacy variance path (0.9.4.156 behavior, production default)
+   if(stats) stats->selectMs+=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-selectT0).count();
+   const auto phashT0=std::chrono::steady_clock::now();
    std::vector<double> ts; std::vector<std::uint64_t> hs, mhs; std::vector<std::uint8_t> thumbs;
    std::vector<PerceptualHashPair> pairs(frames32.size()); std::vector<char> pairReady(frames32.size(),0);
    const bool gpuRequested=gpu!=nullptr;
@@ -390,9 +394,15 @@ static void processVideoFrames(const std::vector<VideoFrame>& frames32, const st
   if(stats) stats->phashCpuMs=cpuHashMs;
   for(std::size_t i=1;i<ts.size();++i){double sim=hash_similarity(hs[i-1],hs[i]);if(sim<25.0)built.sceneChanges.push_back(ts[i]);}
   built.timestamps=std::move(ts); built.hashes=std::move(hs); built.mirrorHashes=std::move(mhs);
+  if(stats) stats->phashWallMs+=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-phashT0).count();
+  const auto cropT0=std::chrono::steady_clock::now();
   if(crops){ crops->timestamps.reserve(built.hashes.size()); crops->a4x3.reserve(built.hashes.size()); crops->a1x1.reserve(built.hashes.size()); crops->a9x16.reserve(built.hashes.size()); crops->mirrorA4x3.reserve(built.hashes.size()); crops->mirrorA1x1.reserve(built.hashes.size()); crops->mirrorA9x16.reserve(built.hashes.size()); }
   for(std::size_t i=0;i<frames96.size()&&i<keep.size();++i){if(!keep[i])continue;const auto&cf=frames96[i];GrayImage g;g.width=cf.width;g.height=cf.height;g.pixels=cf.gray;auto c=cropFingerprints(g);built.crop4x3^=c.a4x3;built.crop1x1^=c.a1x1;built.crop9x16^=c.a9x16;built.mirrorCrop4x3^=c.mirrorA4x3;built.mirrorCrop1x1^=c.mirrorA1x1;built.mirrorCrop9x16^=c.mirrorA9x16;
     if(crops){ crops->timestamps.push_back(i<frames32.size()?frames32[i].timestamp:cf.timestamp); crops->a4x3.push_back(c.a4x3); crops->a1x1.push_back(c.a1x1); crops->a9x16.push_back(c.a9x16); crops->mirrorA4x3.push_back(c.mirrorA4x3); crops->mirrorA1x1.push_back(c.mirrorA1x1); crops->mirrorA9x16.push_back(c.mirrorA9x16); }
+  }
+  if(stats){
+    stats->cropMs+=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-cropT0).count();
+    stats->fingerprintMs+=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-fpT0).count();
   }
 }
 // 0.9.4.156: stored comparison policy (GUI Video tab). Set once per scan
@@ -418,11 +428,21 @@ bool VideoFingerprintEngine::build(const std::string&p,VideoFingerprint&o,GpuBac
     if(stats){ stats->cacheHit=true; stats->decodedFrames=0;
       stats->keptFrames=cached.hashes.size(); stats->sampledFrames=0; }
   };
-  if(memoryLookup(p,sz,mt,o,nullptr,false)){ noteCacheHit(o); return true; }
+  const auto cacheLoadT0=std::chrono::steady_clock::now();
+  double cacheLoadMs=0;
+  auto finishCacheLoad=[&](){
+    cacheLoadMs=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-cacheLoadT0).count();
+  };
+  if(memoryLookup(p,sz,mt,o,nullptr,false)){ finishCacheLoad(); if(stats) stats->cacheLoadMs+=cacheLoadMs; noteCacheHit(o); return true; }
   VideoCropFingerprint preservedCrop;
-  if(loadPersistent(p,sz,mt,o,&preservedCrop)){memoryStore(p,sz,mt,o,&preservedCrop); noteCacheHit(o); return true;}
-  if(loadPersistent(p,sz,mt,o,nullptr)){memoryStore(p,sz,mt,o,nullptr); noteCacheHit(o); return true;}
-  VideoDecoder d;if(!d.open(p))return false;VideoInfo i;if(!d.info(i)){d.close();return false;}
+  if(loadPersistent(p,sz,mt,o,&preservedCrop)){ finishCacheLoad(); if(stats) stats->cacheLoadMs+=cacheLoadMs; memoryStore(p,sz,mt,o,&preservedCrop); noteCacheHit(o); return true;}
+  if(loadPersistent(p,sz,mt,o,nullptr)){ finishCacheLoad(); if(stats) stats->cacheLoadMs+=cacheLoadMs; memoryStore(p,sz,mt,o,nullptr); noteCacheHit(o); return true;}
+  finishCacheLoad(); if(stats) stats->cacheLoadMs+=cacheLoadMs;
+  const auto openT0=std::chrono::steady_clock::now();
+  VideoDecoder d;if(!d.open(p)){ if(stats) stats->openMs+=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-openT0).count(); return false;}
+  VideoInfo i;if(!d.info(i)){ if(stats) stats->openMs+=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-openT0).count(); d.close();return false;}
+  const double openMs=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-openT0).count();
+  if(stats) stats->openMs+=openMs;
   VideoFingerprint built;
   // 0.9.4.156 (V workstream): short-form interval rides the uniform sweep
   // (<=60 s).
@@ -612,6 +632,7 @@ bool VideoFingerprintEngine::build(const std::string&p,VideoFingerprint&o,GpuBac
     // above; hwCodec names the codec only for real HW use (usage record).
     stats->hwUsed=d.hwUsed(); stats->hwBackend=d.hwBackend();
     stats->hwDownloadMs=d.sweepHwDownloadMs(); stats->swsMs=d.sweepSwsMs();
+    stats->derive32Ms=d.sweepDerive32Ms();
     if(d.hwUsed()) stats->hwCodec=d.codecName();
     // 0.9.4.173: the anchor index above came from the SAME sweep (no second
     // decode). Stats report it; the memory store below carries it.
@@ -622,7 +643,9 @@ bool VideoFingerprintEngine::build(const std::string&p,VideoFingerprint&o,GpuBac
   // above can take minutes on long files; a Stop in this window must leave
   // no memory or disk trace of the abandoned build.
   if(cancel && cancel->load(std::memory_order_relaxed))return false;
+  const auto cacheSaveT0=std::chrono::steady_clock::now();
   memoryStore(p,sz,mt,built,nullptr,haveAnchor?&anchorIdx:nullptr);savePersistent(p,sz,mt,built,nullptr);o=std::move(built);
+  if(stats) stats->cacheSaveMs+=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-cacheSaveT0).count();
   return true;
 }
 bool VideoFingerprintEngine::buildFull(const std::string&p,VideoFingerprint& base,VideoCropFingerprint& crop,int decodeSize) const{

@@ -4,7 +4,7 @@
 > This document is a summary/index; the **originals of verdicts and figures are the linked documents**.
 
 - Updated: 2026-12-20
-- Version: **0.9.4.179**
+- Version: **0.9.4.180**
 - engine **1.5.2** / cache format **11** (source: `BUILD_STATUS.md`)
 - DB **1.0.6** / benchmark schema **9** (source: `src/database.h`, `docs/llms.txt`)
 - CPU CTest **145/145**, GPU CTest **146/146**
@@ -13,9 +13,9 @@
 ## Current work
 
 - Process split **P1-P4 complete**, G4/G6 verified (.111)
+- **0.9.4.180**: P2 rolling async video dispatch + scan stage profiling — replaced fixed-wave joins with a rolling worker window, added open/derive32/fingerprint/select/phashWall/crop/cacheLoad/cacheSave/persist to `VideoBuildStats`/JSON `videos.*`, and the headless `--scan` `stages ...` line. 1,000 mp4 sample cold 1,017.569→962.060 s (5.455% shorter, 1.0577×; 28.571% shorter than `.175`). Fingerprints / 135 candidates / 0 groups / same 1 failure identical; worker occupancy 95.04%; decode sweep is 99.85% of build (decode core 97.54%). `MSF_VIDEO_THREADS` diagnostic showed no material difference (single runs). Engine/DB/schema/cache/defaults unchanged
 - **0.9.4.179**: P3 NVDEC/Vulkan Video — added `nvcodec`/`vulkan` to FFmpeg, opt-in `MSF_VIDEO_HW=nvdec|vulkan` (D3D11VA default unchanged). Field-50 build + 1225-pair comparison total: SW 447.322 s → NVDEC 170.564 s (2.623×, best), D3D11VA 181.517 s (2.464×), D3D12VA 176.874 s (2.529×), Vulkan 199.272 s (2.245×). HW 50/50; fingerprints differ only on f07 (2 bits), 1225-pair score sum 43.0569 identical. QSV/AMF unmeasured (hardware absent). Engine/DB/schema/cache/verdicts unchanged
 - **0.9.4.178**: P2 row-coalesced GPU SSIM batches — `video_similarity` gathers candidates across 32-row blocks into shared `ssimBatchPair` batches (max 4096 pairs), remapping results while keeping DP/accounting/CPU-fallback contracts. `video_sim_perf_test` 400-iteration median 329.71→103.27 ms (3.193×), DTW GPU 4.9277→2.0456 ms (2.409×), 40×140 boundary test PASS. Pinned staging deferred for no large-batch gain. Defaults/engine/DB/schema/cache unchanged
-- **0.9.4.177**: P0 sweep stage split (`hwDownloadMs`/`swsMs`, additive `videos.*` telemetry) + deferred hardware-sample download (only target-matched frames; field f44: decoded 26,860 vs sampled 113) + D3D11 VideoProcessor GPU-scale trial recorded as NOT ACCEPTED (pixel/hash parity mismatch, removed). D3D12VA remains opt-in, default D3D11VA
 - **CI reproducibility**: pinned vcpkg baseline, dav1d patch, binary caches; the four environment-dependent tests are no longer excluded and decide for themselves (SKIP exit 77)
 
 ## Continuation (next 3)

@@ -229,6 +229,16 @@ public:
   // (D3D11VA/D3D12VA hwframe download vs CPU sws grayscale conversion).
   // Additive; unscanned corpora report null/not_measured.
   void addVideoStageSplit(double hwDownloadMs, double swsMs);
+  // 0.9.4.180 (P2 profiling): additive per-file build-stage split. Every
+  // field is measured inside VideoFingerprintEngine::build(); cache hits
+  // contribute 0 to stages that did not run, and cacheLoadMs measures the
+  // lookup itself. Uncalled runs stay null/not_measured.
+  void addVideoProfile(double openMs, double derive32Ms, double fingerprintMs,
+                       double selectMs, double phashWallMs, double cropMs,
+                       double cacheLoadMs, double cacheSaveMs);
+  // Main-thread DB upsert+settlement cost per video result (outside the
+  // worker build call). Additive; only called when a video result settles.
+  void addVideoPersistMs(double ms);
   // 0.9.4.164 (P2): per-file decode anomaly count (rejected packets,
   // non-EOF demuxer read errors). Additive; a cache hit contributes a
   // measured 0, exactly like decodedFrames.
@@ -285,6 +295,10 @@ void addVideoPlan(int decision, int reason, bool sparseAccepted, bool sparseReje
                 std::size_t candidates, std::size_t matches, std::size_t groups, double reductionPct,
                 std::uint64_t gpuImages, std::uint64_t gpuFallback);
   std::string toJson() const;
+  // 0.9.4.180 (P2 profiling): compact single-line stage summary for headless
+  // scan / validation output. Uses the same measured values and states as
+  // toJson(); unmeasured values print as null rather than a zero.
+  std::string stageSummary() const;
   bool hasData() const { return started_; }
   std::uint64_t videoGpuFallbacks() const { return vidGpuFallback_.load(); }
   static std::string escapeJson(const std::string& s);
@@ -337,6 +351,13 @@ private:
   bool vidDecodeRecorded_ = false, vidPhashCpuRecorded_ = false;
   std::atomic<long long> vidHwDownloadNs_{0}, vidSwsNs_{0};
   bool vidStageSplitRecorded_ = false;
+  // 0.9.4.180 (P2 profiling): additive video build-stage split.
+  std::atomic<long long> vidOpenNs_{0}, vidDerive32Ns_{0}, vidFingerprintNs_{0};
+  std::atomic<long long> vidSelectNs_{0}, vidPhashWallNs_{0}, vidCropNs_{0};
+  std::atomic<long long> vidCacheLoadNs_{0}, vidCacheSaveNs_{0};
+  bool vidProfileRecorded_ = false;
+  std::atomic<long long> vidPersistNs_{0};
+  bool vidPersistRecorded_ = false;
   std::atomic<std::uint64_t> vidDecodeErrors_{0};
   bool vidDecodeErrorsRecorded_ = false;
   std::atomic<std::uint64_t> vidNopts_{0};

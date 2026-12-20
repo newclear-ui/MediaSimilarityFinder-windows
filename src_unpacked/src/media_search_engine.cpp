@@ -34,12 +34,16 @@ static std::uint64_t foldVideoHashes(const std::vector<std::uint64_t>& values){
   return h ? h : 1;
 }
 static bool stopped(ScanControl* c){ if(!c) return false; while(c->pause.load()&&!c->cancel.load())std::this_thread::sleep_for(std::chrono::milliseconds(80)); return c->cancel.load(); }
-struct AnalysisJob { FileState state; bool ok=false; bool changed=false; };
-// Video range outcome: Cancelled is NOT Failed. A user Stop must never become
-// failed=true (which would roll back the whole transaction); only a real
-// error (decode/DB/internal) is Failed. Completed futures observed after a
-// stop are still persisted — same preservation rule as the image drain.
-enum class VideoRangeResult { Success, Cancelled, Failed };
+struct AnalysisJob {
+  FileState state; bool ok=false; bool changed=false;
+  // 0.9.4.180 (P2 profiling): worker-side measurements carried to the main
+  // thread so telemetry/DB settlement remain single-threaded.
+  std::size_t index=0, keptFrames=0;
+  double buildMs=0;
+  VideoBuildStats videoStats;
+};
+struct ActiveVideoJob { std::size_t index=0; std::future<AnalysisJob> fut; };
+struct VideoGroupStat { std::size_t submitted=0, done=0; double maxBuildMs=0; bool prepared=false; };
 // Terminal scan outcome, passed explicitly to finishScan. Never inferred from
 // the live cancel flag: a DB failure followed by a later Stop must still
 // report Failed (failed=true, cancelled=false), not Cancelled.
@@ -834,7 +838,16 @@ SearchReport MediaSearchEngine::scan(const std::string& root,unsigned maxDistanc
   };
  std::vector<FileState> changedVideos;
   std::vector<std::string> imageBatch; imageBatch.reserve(gpuBatch);
-  std::size_t videoBase=0;
+  // 0.9.4.180 (P2 async dispatch): rolling video job state. Jobs are kept in
+  // admission order in changedVideos; videoNext is the next unsubmitted index.
+  std::size_t videoNext=0;
+  std::vector<ActiveVideoJob> activeVideoJobs;
+  std::vector<VideoGroupStat> videoGroups;
+  bool videoWindowOpen=false;
+  std::chrono::steady_clock::time_point videoWindowT0{};
+  bool videoInputComplete=false;
+  std::size_t videoStartsSinceCheckpoint=0;
+  std::exception_ptr videoWorkerException;
   // D3-Minimal: bounded walker queue (test override or production default).
   WalkerQueue queue(control && control->walkerQueueCapacity ? control->walkerQueueCapacity
                                                             : WalkerQueue::kDefaultCapacity);
@@ -1038,115 +1051,248 @@ SearchReport MediaSearchEngine::scan(const std::string& root,unsigned maxDistanc
   if(done-lastCommitDone>=500){ if(!checkpoint()) return false; }
   return true;
  };
- // Videos retain the bounded asynchronous CPU/FFmpeg analysis path. This keeps
- // GPU image batching independent from the video decoder architecture.
-   auto processVideoRange=[&](std::size_t from,std::size_t to)->VideoRangeResult{
-   // Same crash-frontier durability as the image path: commit admission
-   // skeletons before spawning the async range, so a kill/AV mid-range
-   // leaves the admitted-but-unanalyzed frontier committed.
-   if(!checkpoint()) return VideoRangeResult::Failed;
-   // Trace + watchdog unit (0.9.4.78): stamp heavy-work start for every range
-   // file in the same transaction as the entry checkpoint above.
-   {
-    const std::int64_t sms=wallMs();
+  // 0.9.4.180 (P2 async video dispatch): continuous rolling worker window.
+  // The previous implementation started videos in fixed waves of `workers`
+  // and joined the whole wave before starting the next. The 1,000-file trace
+  // showed 4,355.6 s of file work over 989.9 s of wave wall (4.40/9 active on
+  // average): a slow file in each wave idled every other worker. Here a
+  // completed job frees its slot for the next admitted video immediately while
+  // keeping at most `workers` builds in flight and the same main-thread-only
+  // DB/telemetry settlement, cancel persistence, and group checkpoints.
+  auto prepareVideoGroup=[&](std::size_t group)->bool {
+    if(group>=videoGroups.size()) videoGroups.resize(group+1);
+    if(videoGroups[group].prepared) return true;
+    const std::size_t begin=group*static_cast<std::size_t>(workers);
+    const std::size_t end=std::min(changedVideos.size(),begin+static_cast<std::size_t>(workers));
+    if(begin>=changedVideos.size()) return false;
+    // Wait for a full group during the walk; the final partial group is
+    // prepared once walker input is complete. This keeps the old wave's
+    // crash-frontier durability exactly (skeletons committed before any
+    // build starts, trace starts committed before heavy work) while never
+    // waiting for the previous group's jobs to finish.
+    if(!videoInputComplete && end-begin<static_cast<std::size_t>(workers)) return false;
+    if(!checkpoint()){ failed=true; return false; }
+    refreshSchedLoad();
+    scheduler_.maybeReevaluate(schedHw, (long long)schedTickMs());
     std::vector<std::string> sample;
-    for(std::size_t k=from;k<to&&sample.size()<8;++k) sample.push_back(changedVideos[k].path);
-    for(std::size_t k=from;k<to;++k) db_.traceStart(changedVideos[k].path,sms);
-    beginWdUnit("videos",sample,to-from);
-   }
-   // Same double-commit as the image path: starts must survive a mid-range fault.
-   if(!checkpoint()) return VideoRangeResult::Failed;
-   std::int64_t rangeEntryWall=wallMs();
-   // B1 re-evaluation point (existing phase boundary; no topology change).
-   // B3: video carries no new throughput observation, but loads refresh.
-   refreshSchedLoad();
-   scheduler_.maybeReevaluate(schedHw, (long long)schedTickMs());
-   // D1b: async range granularity (count + admitted files, no timing split).
-   // D2: slowest file per range recorded after the join (pre-registered).
-   std::vector<double> rangeFileMs(to > from ? to - from : 0, 0.0);
-   // B7 binding: phase-fresh published decision (see image path note).
-   const bool useGpu = schedUseGpuNow();
-   std::vector<std::future<AnalysisJob>> futs;
-  for(std::size_t k=from;k<to;++k){
-   FileState x=changedVideos[k];
-    futs.emplace_back(std::async(std::launch::async,[x,this,control,telemetryOn,useGpu,&rangeFileMs,slot = k - from](){
-     AnalysisJob j{x,false,true}; VideoFingerprint vf;
-     const auto vt0=std::chrono::steady_clock::now();
-       VideoBuildStats videoStats;
-       // Cooperative cancel (0.9.4.78): Stop (or the stall watchdog) aborts
-       // the sweep at frame boundaries; control outlives the scan.
-       const std::atomic<bool>* cancelPtr = control ? &control->cancel : nullptr;
-       if(videoEngine_.build(x.path,vf,useGpu?&videoGpu_:nullptr,&gpuActive_,&videoStats,cancelPtr)){ j.state.duration=vf.duration; const std::uint64_t h=foldVideoHashes(vf.hashes), mh=foldVideoHashes(vf.mirrorHashes); j.state.fingerprint=h; j.state.mirrorFingerprint=mh; j.state.crop4x3=vf.crop4x3; j.state.crop1x1=vf.crop1x1; j.state.crop9x16=vf.crop9x16; j.state.mirrorCrop4x3=vf.mirrorCrop4x3; j.state.mirrorCrop1x1=vf.mirrorCrop1x1; j.state.mirrorCrop9x16=vf.mirrorCrop9x16; j.ok=!vf.hashes.empty(); if(telemetryOn){ const std::size_t sampled = videoStats.cacheHit ? msf::TelemetryRecorder::kFramesNotProvided : videoStats.sampledFrames; const double bms = std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-vt0).count(); rangeFileMs[slot]=bms; telemetry_.addVideo(x.size, vf.duration, bms, vf.hashes.size(), x.path, videoStats.decodedFrames, sampled, videoStats.cacheHit); telemetry_.addVideoGpu(videoStats.gpuUsed,videoStats.gpuFallback,videoStats.gpuMs); telemetry_.addVideoPlan(videoStats.planDecision, videoStats.planReason, videoStats.planSparseAccepted, videoStats.planSparseRejected, videoStats.planSparseSeeks, videoStats.planSparseDecoded, videoStats.planSparseLandingViolations); telemetry_.addVideoStages(videoStats.decodeMs,videoStats.phashCpuMs); telemetry_.addVideoStageSplit(videoStats.hwDownloadMs,videoStats.swsMs); telemetry_.addVideoDecodeErrors(videoStats.decodeErrors); telemetry_.addVideoNopts(videoStats.noptsFrames); telemetry_.addVideoHw(videoStats.hwUsed, (std::uint64_t)videoStats.hwFallbacks);
-      // 0.9.4.170 (F-2): live HW counters for the GUI status bar (see accessors).
-      if(videoStats.hwUsed){ hwFiles_.fetch_add(1); std::lock_guard<std::mutex> lk(hwMutex_); if(hwBackend_.empty()) hwBackend_=videoStats.hwBackend;
-        if(!videoStats.hwCodec.empty() && hwCodecs_.find(videoStats.hwCodec)==std::string::npos){ if(!hwCodecs_.empty()) hwCodecs_+=","; hwCodecs_+=videoStats.hwCodec; } }
-      if(videoStats.hwFallbacks) hwFallbacks_.fetch_add((std::uint64_t)videoStats.hwFallbacks); } }
-     return j;
-    }));
-  }
-    bool stopSeen=false;
-    // D2: completion order (was index order). Same threads, same joins ??
-    // only the harvest sequence changes, so a straggler stops blocking
-    // finished siblings. 5 ms idle bound per range, negligible against
-    // seconds-long builds. Cancel semantics: in-flight analyses still join,
-    // and completions observed after a stop are PERSISTED (not discarded),
-    // so a Stop keeps valid results instead of losing them. No new range
-    // starts after a stop; the callers map Cancelled to scan-level cancel.
-    std::vector<char> taken(futs.size(), 0);
-    std::size_t remaining=futs.size();
-    while(remaining>0){
-     // Stall watchdog (0.9.4.78): a hung range with zero completions logs a
-     // snapshot here; image-batch stalls may additionally cancel.
-     if(checkWatchdog()) return VideoRangeResult::Cancelled;
-     bool progressed=false;
-     for(std::size_t i=0;i<futs.size();++i){
-      if(taken[i]) continue;
-      if(futs[i].wait_for(std::chrono::milliseconds(0))!=std::future_status::ready) continue;
-      taken[i]=1; --remaining; progressed=true;
-       auto j=futs[i].get(); if(!stopSeen&&stopped(control)) stopSeen=true;
-       // 0.9.4.165 (P1): a build aborted by user cancel is NOT a failure.
-       // Pause never aborts builds (framesAt only watches cancel), so only
-       // the cancel flag selects this path -- never stopped(), which also
-       // waits out pauses. The admission skeleton (fingerprint 0, not
-       // failed) stays in place so the next scan retries it via
-       // pendingAnalysis; recording it settled here would drop the video
-       // from the index until its bytes change. Not counted in failed,
-       // not reported as a failed file.
-       const bool cancelledNow = control && control->cancel.load(std::memory_order_relaxed);
-       if(j.ok){ FileState vs=j.state; vs.analysisFailed=false; if(!db_.upsert(vs)){ return VideoRangeResult::Failed; } ++r.analyzed; ++nVidAnalyzed; analyzedCount_.fetch_add(1, std::memory_order_relaxed); if(oldByPath.find(vs.path)==oldByPath.end()) ++nAdded; else ++nModified; MediaFile mf{vs.path,(MediaKind)vs.kind,vs.size,(std::uint64_t)vs.modified,vs.fingerprint,vs.mirrorFingerprint,vs.crop4x3,vs.crop1x1,vs.crop9x16,vs.mirrorCrop4x3,vs.mirrorCrop1x1,vs.mirrorCrop9x16,vs.duration};mf.quickHash=vs.quickHash;files_.push_back(mf); if(liveStreamActive) livePipe.addAndMatch(mf,maxDistance,liveEmit); }
-       else if(!cancelledNow){ FileState vf=j.state; vf.fingerprint=0; vf.analysisFailed=true; if(!db_.upsert(vf)){ return VideoRangeResult::Failed; } ++nFailed;
-        if(telemetryOn){ const double fms=(i<rangeFileMs.size())?rangeFileMs[i]:0.0;
-          telemetry_.addFailedFile(true, j.state.path, "decode/analysis failed", fms); } }
-       // Settlement trace (0.9.4.78) + slow-file log. rangeFileMs holds the
-       // actual build time, a better elapsed metric than harvest latency.
-       // 0.9.4.165: a cancel-aborted build traces "cancelled" (settled
-       // without analysis per the file_trace contract), never "failed".
-       { const std::int64_t fms=wallMs();
-         const std::string oc=j.ok?"analyzed":(cancelledNow?"cancelled":"failed");
-         db_.traceFinish(j.state.path,fms,oc);
-         watchdog.noteActivity(steadyMs());
-         const std::int64_t admitted=db_.traceAdmitted(j.state.path);
-         const double bms=(i<rangeFileMs.size())?rangeFileMs[i]:0.0;
-         if(oc=="failed" || (std::int64_t)bms>=kSlowFileMs)
-          slowFileLog("video",j.state.path,admitted,
-            (std::int64_t)(fms-(std::int64_t)bms),fms,oc); }
-       ++done; if(control&&control->progress)control->progress(done,scanned,j.state.path);}
-     if(!progressed && remaining>0) std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    for(std::size_t k=begin;k<end&&sample.size()<8;++k) sample.push_back(changedVideos[k].path);
+    beginWdUnit("videos",sample,end-begin);
+    videoGroups[group].prepared=true;
+    return true;
+  };
+  auto launchVideoJob=[&](std::size_t idx)->bool {
+    if(failed || cancelled || idx>=changedVideos.size()) return false;
+    if(control && control->pause.load(std::memory_order_relaxed)) return false;
+    const std::size_t group=idx/static_cast<std::size_t>(workers);
+    if(group>=videoGroups.size() || !videoGroups[group].prepared) return false;
+    const FileState x=changedVideos[idx];
+    const bool useGpu=schedUseGpuNow();
+    // Stamp heavy-work start when a slot actually launches the job (queue wait
+    // is not build time), and commit starts at worker-grained cadence so a
+    // crash leaves at most one group of trace starts uncommitted.
+    db_.traceStart(x.path,wallMs());
+    ++videoStartsSinceCheckpoint;
+    if(videoStartsSinceCheckpoint>=static_cast<std::size_t>(workers)){
+      videoStartsSinceCheckpoint=0;
+      if(!checkpoint()){ failed=true; return false; }
     }
-   // D1b/D2 range record (completed ranges only; failed ranges stay absent).
-   {
-    double rangeMax = 0;
-    for (double v : rangeFileMs) rangeMax = std::max(rangeMax, v);
-    telemetry_.recordVideoRange(to > from ? to - from : 0, rangeMax);
-   }
-    // Prompt stop: in-flight analyses still join and their completed results
-    // persist above, but no new range starts, so the scan winds down instead
-    // of grinding on. Checkpoints keep completed work; the caller maps
-    // Cancelled to scan-level cancel (never to failed/rollback).
-    if(stopSeen) return VideoRangeResult::Cancelled;
-   if(done-lastCommitDone>=500){ if(!checkpoint()) return VideoRangeResult::Failed; }
-   return VideoRangeResult::Success;
- };
+    ++videoGroups[group].submitted;
+    ++videoNext;
+    const std::atomic<bool>* cancelPtr = control ? &control->cancel : nullptr;
+    activeVideoJobs.push_back(ActiveVideoJob{idx, std::async(std::launch::async,
+      [x,idx,this,useGpu,cancelPtr](){
+        AnalysisJob j; j.state=x; j.changed=true; j.index=idx;
+        VideoFingerprint vf;
+        const auto vt0=std::chrono::steady_clock::now();
+        // Cooperative cancel (0.9.4.78): Stop aborts the sweep at frame
+        // boundaries; control outlives the scan.
+        const bool built=videoEngine_.build(x.path,vf,useGpu?&videoGpu_:nullptr,
+            &gpuActive_,&j.videoStats,cancelPtr);
+        j.buildMs=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-vt0).count();
+        if(built){
+          j.state.duration=vf.duration;
+          const std::uint64_t h=foldVideoHashes(vf.hashes), mh=foldVideoHashes(vf.mirrorHashes);
+          j.state.fingerprint=h; j.state.mirrorFingerprint=mh;
+          j.state.crop4x3=vf.crop4x3; j.state.crop1x1=vf.crop1x1; j.state.crop9x16=vf.crop9x16;
+          j.state.mirrorCrop4x3=vf.mirrorCrop4x3; j.state.mirrorCrop1x1=vf.mirrorCrop1x1; j.state.mirrorCrop9x16=vf.mirrorCrop9x16;
+          j.keptFrames=vf.hashes.size();
+          j.ok=!vf.hashes.empty();
+        }
+        return j;
+      })});
+    if(!videoWindowOpen){
+      videoWindowOpen=true;
+      videoWindowT0=std::chrono::steady_clock::now();
+    }
+    return true;
+  };
+  auto harvestVideoJob=[&](ActiveVideoJob& av)->bool {
+    AnalysisJob j;
+    try { j=av.fut.get(); }
+    catch(...){
+      if(!videoWorkerException) videoWorkerException=std::current_exception();
+      failed=true; return false;
+    }
+    const std::size_t idx=av.index;
+    const std::size_t group=idx/static_cast<std::size_t>(workers);
+    if(group<videoGroups.size()){
+      ++videoGroups[group].done;
+      videoGroups[group].maxBuildMs=std::max(videoGroups[group].maxBuildMs,j.buildMs);
+    }
+    if(telemetryOn && j.ok){
+      const std::size_t sampled = j.videoStats.cacheHit ? msf::TelemetryRecorder::kFramesNotProvided : j.videoStats.sampledFrames;
+      telemetry_.addVideo(j.state.size, j.state.duration, j.buildMs, j.keptFrames, j.state.path,
+                          j.videoStats.decodedFrames, sampled, j.videoStats.cacheHit);
+      telemetry_.addVideoGpu(j.videoStats.gpuUsed,j.videoStats.gpuFallback,j.videoStats.gpuMs);
+      telemetry_.addVideoPlan(j.videoStats.planDecision,j.videoStats.planReason,
+                              j.videoStats.planSparseAccepted,j.videoStats.planSparseRejected,
+                              j.videoStats.planSparseSeeks,j.videoStats.planSparseDecoded,
+                              j.videoStats.planSparseLandingViolations);
+      telemetry_.addVideoStages(j.videoStats.decodeMs,j.videoStats.phashCpuMs);
+      telemetry_.addVideoStageSplit(j.videoStats.hwDownloadMs,j.videoStats.swsMs);
+      telemetry_.addVideoProfile(j.videoStats.openMs,j.videoStats.derive32Ms,
+                                 j.videoStats.fingerprintMs,j.videoStats.selectMs,
+                                 j.videoStats.phashWallMs,j.videoStats.cropMs,
+                                 j.videoStats.cacheLoadMs,j.videoStats.cacheSaveMs);
+      telemetry_.addVideoDecodeErrors(j.videoStats.decodeErrors);
+      telemetry_.addVideoNopts(j.videoStats.noptsFrames);
+      telemetry_.addVideoHw(j.videoStats.hwUsed, (std::uint64_t)j.videoStats.hwFallbacks);
+    }
+    if(j.ok && j.videoStats.hwUsed){
+      hwFiles_.fetch_add(1);
+      std::lock_guard<std::mutex> lk(hwMutex_);
+      if(hwBackend_.empty()) hwBackend_=j.videoStats.hwBackend;
+      if(!j.videoStats.hwCodec.empty() && hwCodecs_.find(j.videoStats.hwCodec)==std::string::npos){
+        if(!hwCodecs_.empty()) hwCodecs_+=",";
+        hwCodecs_+=j.videoStats.hwCodec;
+      }
+    }
+    if(j.ok && j.videoStats.hwFallbacks) hwFallbacks_.fetch_add((std::uint64_t)j.videoStats.hwFallbacks);
+    // 0.9.4.165 (P1): a build aborted by user cancel is NOT a failure. The
+    // admission skeleton stays pending for the next scan; completed frames
+    // still persist. Only cancel (not pause) selects the cancelled outcome.
+    const bool cancelledNow = control && control->cancel.load(std::memory_order_relaxed);
+    const auto persistT0=std::chrono::steady_clock::now();
+    if(j.ok){
+      FileState vs=j.state; vs.analysisFailed=false;
+      if(!db_.upsert(vs)){ failed=true; return false; }
+      ++r.analyzed; ++nVidAnalyzed; analyzedCount_.fetch_add(1, std::memory_order_relaxed);
+      if(oldByPath.find(vs.path)==oldByPath.end()) ++nAdded; else ++nModified;
+      MediaFile mf{vs.path,(MediaKind)vs.kind,vs.size,(std::uint64_t)vs.modified,vs.fingerprint,vs.mirrorFingerprint,vs.crop4x3,vs.crop1x1,vs.crop9x16,vs.mirrorCrop4x3,vs.mirrorCrop1x1,vs.mirrorCrop9x16,vs.duration};
+      mf.quickHash=vs.quickHash;
+      files_.push_back(mf);
+      if(liveStreamActive) livePipe.addAndMatch(mf,maxDistance,liveEmit);
+    } else if(!cancelledNow){
+      FileState vf=j.state; vf.fingerprint=0; vf.analysisFailed=true;
+      if(!db_.upsert(vf)){ failed=true; return false; }
+      ++nFailed;
+      if(telemetryOn) telemetry_.addFailedFile(true, j.state.path, "decode/analysis failed", j.buildMs);
+    }
+    // Settlement trace (0.9.4.78) + slow-file log. j.buildMs is the actual
+    // worker build time, matching the old rangeFileMs attribution.
+    {
+      const std::int64_t fms=wallMs();
+      const std::string oc=j.ok?"analyzed":(cancelledNow?"cancelled":"failed");
+      db_.traceFinish(j.state.path,fms,oc);
+      watchdog.noteActivity(steadyMs());
+      const std::int64_t admitted=db_.traceAdmitted(j.state.path);
+      if(oc=="failed" || (std::int64_t)j.buildMs>=kSlowFileMs)
+        slowFileLog("video",j.state.path,admitted,(std::int64_t)(fms-(std::int64_t)j.buildMs),fms,oc);
+    }
+    if(telemetryOn) telemetry_.addVideoPersistMs(std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-persistT0).count());
+    ++done;
+    if(control&&control->progress) control->progress(done,scanned,j.state.path);
+    if(control && control->cancel.load(std::memory_order_relaxed)) cancelled=true;
+    if(!failed && done-lastCommitDone>=500){ if(!checkpoint()){ failed=true; return false; } }
+    return true;
+  };
+  auto pumpVideos=[&]()->bool {
+    // Harvest every ready result first, then fill freed slots. Completion order
+    // and per-file persistence order match the old 5 ms wait_for harvest.
+    for(;;){
+      bool progressed=false;
+      for(std::size_t k=0;k<activeVideoJobs.size();){
+        if(activeVideoJobs[k].fut.wait_for(std::chrono::milliseconds(0))==std::future_status::ready){
+          ActiveVideoJob av=std::move(activeVideoJobs[k]);
+          activeVideoJobs.erase(activeVideoJobs.begin()+static_cast<std::ptrdiff_t>(k));
+          if(!harvestVideoJob(av)) return false;
+          progressed=true;
+          if(cancelled || failed) break;
+        } else ++k;
+      }
+      if(!progressed || cancelled || failed) break;
+    }
+    while(!failed && !cancelled &&
+          !(control && control->pause.load(std::memory_order_relaxed)) &&
+          activeVideoJobs.size()<static_cast<std::size_t>(workers) &&
+          videoNext<changedVideos.size()){
+      const std::size_t group=videoNext/static_cast<std::size_t>(workers);
+      if(!prepareVideoGroup(group)) break;
+      if(!launchVideoJob(videoNext)) break;
+    }
+    if(activeVideoJobs.empty() && videoWindowOpen){
+      telemetry_.addVideoStageMs(std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-videoWindowT0).count());
+      videoWindowOpen=false;
+    }
+    return !failed;
+  };
+  auto waitOneVideo=[&](){
+    if(failed || activeVideoJobs.empty()) return;
+    while(!failed && !activeVideoJobs.empty()){
+      bool ready=false;
+      for(auto& av:activeVideoJobs)
+        if(av.fut.wait_for(std::chrono::milliseconds(0))==std::future_status::ready){ ready=true; break; }
+      if(ready) break;
+      if(checkWatchdog()){ return; }
+      activeVideoJobs[0].fut.wait_for(std::chrono::milliseconds(5));
+    }
+    pumpVideos();
+  };
+  auto drainVideos=[&](){
+    if(failed){
+      for(auto& av:activeVideoJobs){ try{ av.fut.wait(); }catch(...){} }
+      activeVideoJobs.clear();
+      if(videoWindowOpen){
+        telemetry_.addVideoStageMs(std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-videoWindowT0).count());
+        videoWindowOpen=false;
+      }
+      return;
+    }
+    while(!failed && !cancelled){
+      pumpVideos();
+      if(failed) break;
+      if(control && control->pause.load(std::memory_order_relaxed)){
+        if(stopped(control)) cancelled=true;
+        continue;
+      }
+      if(cancelled) break;
+      if(videoNext>=changedVideos.size() && activeVideoJobs.empty()) break;
+      if(stopped(control)){ cancelled=true; break; }
+      if(activeVideoJobs.empty() && videoNext<changedVideos.size()){
+        // A launch failed without setting failed (only pause/cancel can do
+        // that); bail out rather than spin.
+        pumpVideos();
+        if(activeVideoJobs.empty() && videoNext<changedVideos.size()) break;
+      } else {
+        waitOneVideo();
+      }
+    }
+    // On cancel, in-flight jobs still complete and persist: Stop means "start
+    // no new work", not "discard completed work".
+    while(!failed && cancelled && !activeVideoJobs.empty()){
+      waitOneVideo();
+      if(failed) break;
+    }
+    if(control && control->cancel.load(std::memory_order_relaxed)) cancelled=true;
+    if(failed){
+      for(auto& av:activeVideoJobs){ try{ av.fut.wait(); }catch(...){} }
+      activeVideoJobs.clear();
+    }
+    if(activeVideoJobs.empty() && videoWindowOpen){
+      telemetry_.addVideoStageMs(std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-videoWindowT0).count());
+      videoWindowOpen=false;
+    }
+  };
    auto processOne=[&](FileState&& x){
    if(hasIgnored && control->ignoredPaths.find(x.path)!=control->ignoredPaths.end()){ seen.insert(x.path); return; }
    const bool isVid=(kindOf(x.path)==MediaKind::Video);
@@ -1197,12 +1343,14 @@ SearchReport MediaSearchEngine::scan(const std::string& root,unsigned maxDistanc
     } else {
      FileState v=x; v.kind=(int)MediaKind::Video; changedVideos.push_back(std::move(v));
      videoScopeSeen.insert(x.path);
-     while(!failed && !cancelled && changedVideos.size()-videoBase>=static_cast<std::size_t>(workers)){
-      const auto vt0=std::chrono::steady_clock::now();
-      const auto vr=processVideoRange(videoBase,videoBase+static_cast<std::size_t>(workers));
-      if(vr==VideoRangeResult::Failed) failed=true;
-      else { videoBase+=static_cast<std::size_t>(workers); if(vr==VideoRangeResult::Cancelled) cancelled=true; }
-      telemetry_.addVideoStageMs(std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-vt0).count());
+     pumpVideos();
+     // Bounded admission (same memory shape as the old wave): allow active
+     // workers plus at most `workers` not-yet-submitted videos. When full,
+     // wait for any one worker slot instead of the whole wave.
+     while(!failed && !cancelled &&
+           changedVideos.size()>videoNext+static_cast<std::size_t>(workers) &&
+           activeVideoJobs.size()>=static_cast<std::size_t>(workers)){
+       waitOneVideo();
      }
    }
    if(!failed && scanned-lastCommitScanned>=1000){ if(!checkpoint()) failed=true; }
@@ -1273,17 +1421,27 @@ SearchReport MediaSearchEngine::scan(const std::string& root,unsigned maxDistanc
    // consumer side (including the current unit) made zero progress.
    while(!failed && !cancelled){
    if(checkWatchdog()) break;
+   if(walkDone.load(std::memory_order_relaxed) && queue.empty()) videoInputComplete=true;
+   pumpVideos();
+   if(failed || cancelled) break;
    FileState x; bool have=false;
    {
-    // D1b: a 50 ms timeout with an empty queue while the walker is alive is
-    // a genuine consumer-idle poll (starved tick). Spurious wakeups and the
-    // drained exit are not counted.
-    const bool dataReady = queue.waitForData(50);
+    // D1b: a timeout with an empty queue while the walker is alive is a
+    // genuine consumer-idle poll (starved tick). While video jobs are in
+    // flight, poll at the old 5 ms harvest cadence so freed slots fill fast.
+    // Spurious wakeups and the drained exit are not counted.
+    const int waitMs = activeVideoJobs.empty() ? 50 : 5;
+    const bool dataReady = queue.waitForData(waitMs);
     if(queue.tryPop(x)){ telemetry_.recordWalkerDequeue(queue.size()); have=true; }
     else if(!dataReady && !walkDone.load()) telemetry_.noteWalkerStarved(); }
    if(have) processOne(std::move(x));
-  if(stopped(control)) cancelled=true;
-  else if(walkDone.load() && queue.empty()){ if(!telemetryWalkTimed){ telemetryWalkTimed=true; telemetry_.addWalkMs(telemetryMsSince()); } walkCompleted=true; break; }
+   pumpVideos();
+   if(stopped(control)) cancelled=true;
+   else if(walkDone.load() && queue.empty() && activeVideoJobs.empty() &&
+           videoNext>=changedVideos.size()){
+     if(!telemetryWalkTimed){ telemetryWalkTimed=true; telemetry_.addWalkMs(telemetryMsSince()); }
+     walkCompleted=true; break;
+   }
   }
   }catch(...){
     consumerException=std::current_exception();
@@ -1297,6 +1455,10 @@ SearchReport MediaSearchEngine::scan(const std::string& root,unsigned maxDistanc
      if(tx) db_.rollbackTransaction();
      std::rethrow_exception(consumerException);
    }
+   if(videoWorkerException){
+     if(tx) db_.rollbackTransaction();
+     std::rethrow_exception(videoWorkerException);
+   }
    if(walkError.load()){
      if(tx) db_.rollbackTransaction();
      throw std::runtime_error("directory walker failed; see backend log");
@@ -1306,23 +1468,23 @@ SearchReport MediaSearchEngine::scan(const std::string& root,unsigned maxDistanc
    // read". Admitted-but-unanalyzed images (bounded batch, seconds of work)
    // complete analysis so their fingerprints index; otherwise a stop after
    // hours of reading would keep zero index. Videos follow the same
-   // preservation rule inside processVideoRange (completed futures persist,
-   // Cancelled never becomes failed); only new ranges are refused here,
-   // because a single video decode is unbounded and draining unbounded new
-   // work could stall Stop for minutes. A db error during drain still marks
-   // failure.
+   // preservation rule with the rolling pool: active jobs join and persist,
+   // no new jobs start after cancel; only the bounded in-flight set is drained
+   // (unbounded new work would stall Stop for minutes). A DB error while
+   // draining still marks failure.
   if(!failed && cancelled && !imageBatch.empty()){
     if(!processImageBatch(imageBatch)) failed=true;
     imageBatch.clear();
   }
-   while(!failed && !cancelled && videoBase<changedVideos.size()){
-    const std::size_t n=std::min(static_cast<std::size_t>(workers),changedVideos.size()-videoBase);
-    if(stopped(control)){ cancelled=true; break; }
-    const auto vt0=std::chrono::steady_clock::now();
-    const auto vr=processVideoRange(videoBase,videoBase+n);
-    if(vr==VideoRangeResult::Failed) failed=true;
-    else { videoBase+=n; if(vr==VideoRangeResult::Cancelled) cancelled=true; }
-    telemetry_.addVideoStageMs(std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-vt0).count());
+   videoInputComplete=true;
+   drainVideos();
+   if(!failed){
+     // D1b/D2: record worker-sized submission groups whose jobs all settled.
+     // Same range semantic as the old wave (count + slowest file); cancelled
+     // partial groups are included, failed scans stay absent.
+     for(const auto& g : videoGroups)
+       if(g.submitted>0 && g.done==g.submitted)
+         telemetry_.recordVideoRange(g.submitted,g.maxBuildMs);
    }
    if(failed){ if(tx) db_.rollbackTransaction(); r.scanned=scanned; r.added=nAdded; r.modified=nModified; r.unchanged=nUnchanged; r.failed=nFailed; r.imgScanned=nImgScanned; r.vidScanned=nVidScanned; r.imgAnalyzed=nImgAnalyzed; r.vidAnalyzed=nVidAnalyzed; r.imgPairs=nImgPairs; r.vidPairs=nVidPairs; r.completed=false; return finishScan(ScanTerminal::Failed); }
  // Deleted detection needs the complete seen set: only on fully walked scans.

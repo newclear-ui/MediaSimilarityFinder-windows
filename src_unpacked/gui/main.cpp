@@ -173,6 +173,10 @@ static int runHeadlessScan(const msf::CommandLineOptions& opt, int argc, char** 
               << " indexedVideos=" << rep.indexedVideos
               << " videoCandidatePairs=" << rep.videoCandidatePairs
               << "\n";
+    if (engine.hasTelemetry()) {
+        const std::string stageSummary = engine.stageSummary();
+        if (!stageSummary.empty()) std::cout << stageSummary << "\n";
+    }
     // Analysis failures are a settled state, not a silent skip: the row is kept so
     // the file is not re-queued forever, but it has no fingerprint and therefore
     // participates in no search. Say so instead of exiting 0 without a word.
