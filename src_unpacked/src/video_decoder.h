@@ -123,6 +123,8 @@ private:
     bool hwUsed_=false; std::string hwBackend_; int hwFallbacks_=0;
     // Set when a HW frame failed to transfer before any frame was emitted.
     bool hwFailedPreEmit_=false;
+    // 0.9.4.176: MSF_VIDEO_HW=d3d12va opts into FFmpeg D3D12VA decode
+    // (default d3d11va unchanged); hardware frames may be D3D11 or D3D12.
     // MSF_VIDEO_HW=off forces software. Anything else tries hardware first.
     bool hwForcedOff_=false;
 };

@@ -7,20 +7,23 @@
 ## 실행 흐름
 
 1. 기존 샘플 계획으로 FFmpeg가 32x32 프레임을 디코드한다.
-2. 저분산 필터를 통과한 프레임을 normal/mirror 두 입력 batch로 packing한다.
-3. 공유 `GpuBackend`의 `hashBatch()`로 두 pHash batch를 계산한다.
+2. 저분산 필터를 통과한 프레임을 normal 32x32 입력 batch로 packing한다.
+3. 공유 `GpuBackend`의 `hashBatchPair()`가 프레임당 한 번의 DCT로 normal/mirror pHash를 함께 계산한다(0.9.4.176: odd-horizontal 부호 반전, CPU `perceptual_hash_pair_32`와 동일, H2D/kernel/sync 2회를 1회로 대체).
 4. CUDA 미지원, runtime 실패, 부분 batch 실패 시 해당 프레임은 기존 CPU `perceptual_hash_pair()`로 계산한다.
 5. GPU 사용 영상 수, fallback 영상 수, GPU hash 시간은 Benchmark JSON에 기록한다.
 
 ## 동시성 및 의미 보존
 
-- 여러 video worker가 하나의 backend를 공유하므로 `hashBatch()` 호출을 mutex로 직렬화한다.
+- 여러 video worker가 하나의 backend를 공유하므로 `hashBatchPair()`/`hashBatch()` 호출을 mutex로 직렬화한다.
 - GPU 호출은 hash 계산만 대체하며 샘플 timestamp, frame filter, mirror hash, crop hash, temporal 판정 규칙은 변경하지 않는다.
 - GPU 경로가 실패해도 결과를 버리지 않고 CPU fallback으로 완료한다.
+- 0.9.4.176: 입력 H2D 버퍼 1개(normal grayscale만; mirror batch 제거), pair kernel의 shared-memory median/hash buffer, host code 변경 없음; 정확한 parity는 `cuda_backend_test`가 고정한다.
+- 0.9.4.176: 디코더 sweep은 샘플 프레임마다 `sws_getContext`/`sws_freeContext`를 반복하지 않고 sweep당 `SwsCache` 하나를 재사용한다(동일 픽셀, CPU 오버헤드 감소).
 
 ## 하드웨어 디코드 경로 (D3D11VA → CUDA, 1.0 이후 HW 단계용)
 
 - D3D11VA가 현재 vcpkg FFmpeg에서 바로 동작한다(실측: H.264 → `pix_fmt: d3d11`, 90프레임·0에러·26.3x, 디바이스 메모리 유지). h264_d3d11va 래퍼는 없으나 SW 디코더의 get_format hwaccel 경로로 고정기능 디코더가 동작한다. 벤더 중립(Intel/AMD/NVIDIA).
+- 0.9.4.176: vcpkg FFmpeg 9.0.2에 D3D12VA도 포함된다. `MSF_VIDEO_HW=d3d12va`로 `AV_HWDEVICE_TYPE_D3D12VA`/`AV_PIX_FMT_D3D12`를 opt-in 선택하며 기본값은 D3D11VA 유지. `video_hw_decode_test`가 H.264 픽스처에서 두 경로 모두 SW와 동일 지문임을 고정한다. 150파일 전체 처리량 비교는 미측정.
 - D3D11 → CUDA zero-copy 경로는 추가 SDK 없이 열려 있다(`cuGraphicsD3D11RegisterResource`, 설치된 툴킷의 `cuda.h`에 존재). D3D11VA 디코드 → D3D11 텍스처 → CUDA 등록 → 기존 pHash/SSIM 커널 직결.
 - 디바이스 상주 전처리 수단은 NPP를 사용한다(툴킷 포함: `nppiResizeSqrPixel_8u_C1R`, `nppiNV12ToRGB_*`, `nppiFilterBoxBorder_8u_C1R`). CV-CUDA는 네이티브 Windows 미지원으로 제외한다.
 - NV12의 Y plane은 곧 full-res gray이므로, 디바이스 파이프라인에서는 색변환 없이 Y plane → NPP 리사이즈(96→32) → 기존 커널로 직결된다.

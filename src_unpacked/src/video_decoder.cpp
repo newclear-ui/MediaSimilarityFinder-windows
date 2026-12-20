@@ -30,28 +30,60 @@ extern "C" {
 #endif
 namespace msf {
 #ifdef MSF_HAS_FFMPEG
-// 0.9.4.170 (F-2 re-review): process-wide D3D11VA device. Created once on
-// first use; later calls are free. Windows only — other platforms decode in
-// software. Never throws.
-static AVBufferRef* hwDeviceCached(){
+// 0.9.4.170 (F-2 re-review): process-wide D3D11VA device. 0.9.4.176:
+// opt-in D3D12VA via MSF_VIDEO_HW=d3d12va (FFmpeg 9.0.2 vcpkg build carries
+// d3d12va). Both are created once on first use; later calls are free. Windows
+// only — other platforms decode in software. Never throws.
+static AVBufferRef* hwDeviceCached(int kind){
 #ifdef _WIN32
-    static AVBufferRef* dev=nullptr; static bool tried=false; static std::mutex mu;
+    static AVBufferRef* dev11=nullptr; static AVBufferRef* dev12=nullptr;
+    static bool tried11=false, tried12=false; static std::mutex mu;
     std::lock_guard<std::mutex> lk(mu);
-    if(!tried){ tried=true; if(av_hwdevice_ctx_create(&dev,AV_HWDEVICE_TYPE_D3D11VA,nullptr,nullptr,0)<0) dev=nullptr; }
-    return dev;
+    if(kind==1){
+        if(!tried12){ tried12=true; if(av_hwdevice_ctx_create(&dev12,AV_HWDEVICE_TYPE_D3D12VA,nullptr,nullptr,0)<0) dev12=nullptr; }
+        return dev12;
+    }
+    if(!tried11){ tried11=true; if(av_hwdevice_ctx_create(&dev11,AV_HWDEVICE_TYPE_D3D11VA,nullptr,nullptr,0)<0) dev11=nullptr; }
+    return dev11;
 #else
-    return nullptr;
+    (void)kind; return nullptr;
 #endif
 }
+static bool wantD3D12VA(){
+    const char* v=std::getenv("MSF_VIDEO_HW");
+    return v && std::string(v)=="d3d12va";
+}
 static enum AVPixelFormat pickHwFormat(AVCodecContext*,const enum AVPixelFormat* fmts){
+    const enum AVPixelFormat want=wantD3D12VA()?AV_PIX_FMT_D3D12:AV_PIX_FMT_D3D11;
     for(const enum AVPixelFormat* p=fmts;*p!=(enum AVPixelFormat)-1;++p)
-        if(*p==AV_PIX_FMT_D3D11) return *p;
+        if(*p==want) return *p;
     return fmts[0];
 }
 static bool hwDecodeWanted(){
     const char* v=std::getenv("MSF_VIDEO_HW");
     return !(v&&std::string(v)=="off");
 }
+static bool isHwPixFmt(int fmt){
+    return fmt==AV_PIX_FMT_D3D11 || fmt==AV_PIX_FMT_D3D12;
+}
+// 0.9.4.176: reuse the sweep's sws context across emitted frames. The
+// conversion parameters are constant within a sweep (source format/size may
+// change on exotic streams, so the key still checks all five values). Output
+// pixels are identical to constructing/freeing a context per frame.
+struct SwsCache {
+    SwsContext* ctx=nullptr;
+    int sw=0,sh=0,dw=0,dh=0,fmt=AV_PIX_FMT_NONE;
+    ~SwsCache(){ if(ctx) sws_freeContext(ctx); }
+    SwsContext* get(const AVFrame* src,int w,int h){
+        if(!src||src->width<=0||src->height<=0||src->format<0) return nullptr;
+        if(ctx&&sw==src->width&&sh==src->height&&fmt==src->format&&dw==w&&dh==h) return ctx;
+        if(ctx){ sws_freeContext(ctx); ctx=nullptr; }
+        ctx=sws_getContext(src->width,src->height,(AVPixelFormat)src->format,
+                           w,h,AV_PIX_FMT_GRAY8,SWS_BILINEAR,nullptr,nullptr,nullptr);
+        if(ctx){ sw=src->width; sh=src->height; fmt=src->format; dw=w; dh=h; }
+        return ctx;
+    }
+};
 #endif
 bool VideoDecoder::hwUsed() const { return hwUsed_; }
 std::string VideoDecoder::hwBackend() const { return hwBackend_; }
@@ -65,14 +97,14 @@ bool VideoDecoder::hwFailedPreEmit() const {
 }
 bool VideoDecoder::probeHwDevice() {
 #ifdef MSF_HAS_FFMPEG
-    return hwDeviceCached()!=nullptr;
+    return hwDeviceCached(wantD3D12VA()?1:0)!=nullptr;
 #else
     return false;
 #endif
 }
 std::string VideoDecoder::probeHwBackend() {
 #ifdef MSF_HAS_FFMPEG
-    return hwDeviceCached() ? "d3d11va" : std::string();
+    return hwDeviceCached(wantD3D12VA()?1:0) ? (wantD3D12VA()?"d3d12va":"d3d11va") : std::string();
 #else
     return std::string();
 #endif
@@ -100,10 +132,11 @@ bool VideoDecoder::open(const std::string&p){
     hwUsed_=false; hwBackend_.clear(); hwFallbacks_=0; hwFailedPreEmit_=false;
     hwActive_=false; hwDev_=nullptr;
     if(!hwForcedOff_ && hwDecodeWanted()){
-        AVBufferRef* dev=hwDeviceCached();
+        const int hwKind=wantD3D12VA()?1:0;
+        AVBufferRef* dev=hwDeviceCached(hwKind);
         if(dev){
             cc->hw_device_ctx=av_buffer_ref(dev);
-            if(cc->hw_device_ctx){ cc->get_format=pickHwFormat; hwDev_=dev; hwActive_=true; hwBackend_="d3d11va"; }
+            if(cc->hw_device_ctx){ cc->get_format=pickHwFormat; hwDev_=dev; hwActive_=true; hwBackend_=hwKind?"d3d12va":"d3d11va"; }
         }
     }
     bool opened=(avcodec_open2(cc,c,nullptr)>=0);
@@ -176,7 +209,7 @@ bool VideoDecoder::frameAtColor(double seconds,int w,int h,ColorFrame&o){
                 // A failed download fails this frame (display path has no
                 // retry; the next scan rebuilds it the same way).
                 AVFrame* src=fr;
-                if(hwActive_ && fr->format==AV_PIX_FMT_D3D11){
+                if(hwActive_ && isHwPixFmt(fr->format)){
                     av_frame_unref(xfr);
                     if(av_hwframe_transfer_data(xfr,fr,0)<0) break;
                     if(!hwUsed_) hwUsed_=true;
@@ -241,7 +274,7 @@ bool VideoDecoder::framesAt(const std::vector<double>& seconds,int w,int h,std::
     // flag so the caller can restart the sweep in software; post-emit the
     // caller sees an ordinary sweep failure (existing contract).
     auto resolveFrame=[&](AVFrame* f)->AVFrame*{
-        if(!hwActive_ || f->format!=AV_PIX_FMT_D3D11) return f;
+        if(!hwActive_ || !isHwPixFmt(f->format)) return f;
         av_frame_unref(xfr);
         if(av_hwframe_transfer_data(xfr,f,0)<0){
             if(out.empty()) hwFailedPreEmit_=true;
@@ -261,15 +294,16 @@ bool VideoDecoder::framesAt(const std::vector<double>& seconds,int w,int h,std::
     // match no target (they still prove content existed at that time).
     double lastDecodedT=0; bool anyDecoded=false;
     if(decodedOut) *decodedOut=0;
+    SwsCache swsCache;
     auto emitFrame=[&](AVFrame* src,double t)->bool{
         AVFrame* dst=av_frame_alloc(); if(!dst) return false;
         dst->format=AV_PIX_FMT_GRAY8; dst->width=w; dst->height=h;
-        SwsContext* sws=sws_getContext(src->width,src->height,(AVPixelFormat)src->format,w,h,AV_PIX_FMT_GRAY8,SWS_BILINEAR,nullptr,nullptr,nullptr);
-        if(!sws || av_frame_get_buffer(dst,1)<0){if(sws)sws_freeContext(sws);av_frame_free(&dst);return false;}
+        SwsContext* sws=swsCache.get(src,w,h);
+        if(!sws || av_frame_get_buffer(dst,1)<0){av_frame_free(&dst);return false;}
         sws_scale(sws,src->data,src->linesize,0,src->height,dst->data,dst->linesize);
         VideoFrame vf; vf.timestamp=t; vf.width=w; vf.height=h; vf.gray.resize((size_t)w*h);
         for(int y=0;y<h;++y) std::copy(dst->data[0]+y*dst->linesize[0],dst->data[0]+y*dst->linesize[0]+w,vf.gray.begin()+size_t(y)*w);
-        sws_freeContext(sws); av_frame_free(&dst); out.push_back(std::move(vf)); return true;
+        av_frame_free(&dst); out.push_back(std::move(vf)); return true;
     };
     // 0.9.4.164 (P2): decode anomaly accounting. Rejected input packets
     // (including EAGAIN drops, which this sweep skips rather than draining
@@ -457,6 +491,7 @@ bool VideoDecoder::framesAt96Plus32ExactSparse(const std::vector<double>& second
     // 0.9.4.170 (F-2): scratch surface for HW frame download (as in framesAt).
     AVFrame* xfr=av_frame_alloc();
     if(!xfr){av_packet_free(&pkt);av_frame_free(&fr);return false;}
+    SwsCache swsCache;
 
     for(double target:seconds){
         // Seek to target - 0.05, not target. The predicate admits a frame up to
@@ -502,7 +537,7 @@ bool VideoDecoder::framesAt96Plus32ExactSparse(const std::vector<double>& second
                     // A failed download rejects the candidate (the planner
                     // then uses the sequential path), never a partial sample.
                     AVFrame* src=fr;
-                    if(hwActive_ && fr->format==AV_PIX_FMT_D3D11){
+                    if(hwActive_ && isHwPixFmt(fr->format)){
                         av_frame_unref(xfr);
                         if(av_hwframe_transfer_data(xfr,fr,0)<0) break;
                         if(!hwUsed_) hwUsed_=true;
@@ -512,13 +547,13 @@ bool VideoDecoder::framesAt96Plus32ExactSparse(const std::vector<double>& second
                     AVFrame* dst=av_frame_alloc();
                     if(dst){
                         dst->format=AV_PIX_FMT_GRAY8; dst->width=96; dst->height=96;
-                        SwsContext* sws=sws_getContext(src->width,src->height,(AVPixelFormat)src->format,96,96,AV_PIX_FMT_GRAY8,SWS_BILINEAR,nullptr,nullptr,nullptr);
+                        SwsContext* sws=swsCache.get(src,96,96);
                         if(sws&&av_frame_get_buffer(dst,1)>=0){
                             sws_scale(sws,src->data,src->linesize,0,src->height,dst->data,dst->linesize);
                             vf.width=96; vf.height=96; vf.gray.resize((size_t)96*96);
                             for(int y=0;y<96;++y) std::copy(dst->data[0]+y*dst->linesize[0],dst->data[0]+y*dst->linesize[0]+96,vf.gray.begin()+size_t(y)*96);
                         }
-                        if(sws)sws_freeContext(sws); av_frame_free(&dst);
+                        av_frame_free(&dst);
                     }
                     local.convertMs+=msSince(tc0);
                     out96.push_back(vf); ++local.emitted; done=true; break;

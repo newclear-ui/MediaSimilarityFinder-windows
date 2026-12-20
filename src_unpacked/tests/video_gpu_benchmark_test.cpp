@@ -89,6 +89,60 @@ int main() {
     }
   }
 
+  // ---- 2b. 0.9.4.176: paired normal+mirror batched APIs vs legacy two-call ----
+  double hashPairSpeedup = 0, ssimPairSpeedup = 0;
+  if (available) {
+    std::vector<std::uint8_t> mir32(kHashN * 1024);
+    for (std::size_t i = 0; i < kHashN; ++i)
+      for (int y = 0; y < 32; ++y) for (int x = 0; x < 32; ++x)
+        mir32[i * 1024 + (std::size_t)y * 32 + x] =
+            gray32[i * 1024 + (std::size_t)y * 32 + (31 - x)];
+    std::vector<std::uint64_t> oldN(kHashN), oldM(kHashN), newN(kHashN), newM(kHashN);
+    const double th0 = nowMs();
+    for (int r = 0; r < 5; ++r) {
+      if (!gpu.hashBatch(gray32.data(), kHashN, oldN.data()) ||
+          !gpu.hashBatch(mir32.data(), kHashN, oldM.data())) return 11;
+    }
+    const double thOld = (nowMs() - th0) / 5.0;
+    const double th1 = nowMs();
+    for (int r = 0; r < 5; ++r)
+      if (!gpu.hashBatchPair(gray32.data(), kHashN, newN.data(), newM.data())) return 12;
+    const double thNew = (nowMs() - th1) / 5.0;
+    for (std::size_t i = 0; i < kHashN; ++i)
+      if (newN[i] != oldN[i] || newM[i] != oldM[i]) {
+        std::cerr << "hashPair mismatch at " << i << "\n"; return 13;
+      }
+    hashPairSpeedup = thNew > 0 ? thOld / thNew : 0;
+    std::cout << " hashPair(old=" << thOld << "ms new=" << thNew
+              << "ms speedup=" << hashPairSpeedup << ")\n";
+
+    std::vector<std::uint8_t> flipB(kSsimN * kPx);
+    for (std::size_t i = 0; i < kSsimN; ++i)
+      for (int y = 0; y < kT; ++y) for (int x = 0; x < kT; ++x)
+        flipB[i * kPx + (std::size_t)y * kT + x] =
+            ssimB[i * kPx + (std::size_t)y * kT + (kT - 1 - x)];
+    std::vector<double> oldS1(kSsimN), oldS2(kSsimN), newS(kSsimN);
+    const double ts0 = nowMs();
+    for (int r = 0; r < 5; ++r) {
+      if (!gpu.ssimBatch(ssimA.data(), ssimB.data(), kSsimN, oldS1.data()) ||
+          !gpu.ssimBatch(ssimA.data(), flipB.data(), kSsimN, oldS2.data())) return 14;
+    }
+    const double tsOld = (nowMs() - ts0) / 5.0;
+    const double ts1 = nowMs();
+    for (int r = 0; r < 5; ++r)
+      if (!gpu.ssimBatchPair(ssimA.data(), ssimB.data(), kSsimN, newS.data())) return 15;
+    const double tsNew = (nowMs() - ts1) / 5.0;
+    for (std::size_t i = 0; i < kSsimN; ++i) {
+      const double oldMax = std::max(oldS1[i], oldS2[i]);
+      if (std::abs(oldMax - newS[i]) > 1e-9) {
+        std::cerr << "ssimPair mismatch at " << i << " old=" << oldMax
+                  << " new=" << newS[i] << "\n"; return 16;
+      }
+    }
+    ssimPairSpeedup = tsNew > 0 ? tsOld / tsNew : 0;
+    std::cout << " ssimPair(old=" << tsOld << "ms new=" << tsNew
+              << "ms speedup=" << ssimPairSpeedup << ")\n";
+  }
   // ---- 3. DTW video_similarity with GPU row-batching (32x32 frames) ----
   msf::VideoFingerprint fa, fb;
   constexpr int kFrames = 32;
@@ -227,6 +281,8 @@ int main() {
             << " dtwFrames=" << kFrames << " dtwCpuMs=" << dtwCpuMs
             << " dtwGpuMs=" << dtwGpuMs << " dtwGpuPairs=" << gst.gpuPairs
             << " hashSpeedup=" << hashSpeedup
-            << " ssimSpeedup=" << ssimSpeedup << "\n";
+            << " ssimSpeedup=" << ssimSpeedup
+            << " hashPairSpeedup=" << hashPairSpeedup
+            << " ssimPairSpeedup=" << ssimPairSpeedup << "\n";
   return 0;
 }

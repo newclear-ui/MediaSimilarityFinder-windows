@@ -71,8 +71,19 @@ public:
     };
     bool hashBatch(const std::uint8_t* grayscale,std::uint64_t count,
                    std::uint64_t* hashes, HashTiming* timing=nullptr) const;
+    // Normal + horizontally-mirrored 32x32 pHash from ONE DCT per frame.
+    // Matches CPU perceptual_hash_pair_32 (single DCT, odd-horizontal sign
+    // flip for the mirrored hash); replaces two H2D/kernel/sync rounds.
+    bool hashBatchPair(const std::uint8_t* grayscale,std::uint64_t count,
+                       std::uint64_t* normalOut,std::uint64_t* mirrorOut,
+                       HashTiming* timing=nullptr) const;
     bool ssimBatch(const std::uint8_t* a,const std::uint8_t* b,
                    std::uint64_t count,double* scores) const;
+    // max(SSIM(a,b), SSIM(a,horizontalFlip(b))) per pair, computed from one
+    // pair upload. Same 36-window double-precision MSSIM/36 math as the
+    // legacy two-call normal+flip ssimBatch path.
+    bool ssimBatchPair(const std::uint8_t* a,const std::uint8_t* b,
+                       std::uint64_t count,double* scores) const;
 private:
     struct Impl;
     Impl* impl_=nullptr;

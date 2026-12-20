@@ -1,6 +1,6 @@
 {
   "name": "media-similarity-finder",
-  "version-string": "0.9.4.175",
+  "version-string": "0.9.4.176",
   "dependencies": [
     "sqlite3",
     {

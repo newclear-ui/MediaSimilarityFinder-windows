@@ -6,6 +6,7 @@
 extern "C" void* msf_cuda_backend_create();
 extern "C" void msf_cuda_backend_destroy(void*);
 extern "C" bool msf_cuda_backend_hash_batch(void*,const std::uint8_t*,std::uint64_t,std::uint64_t*);
+extern "C" bool msf_cuda_backend_hash_pair_batch(void*,const std::uint8_t*,std::uint64_t,std::uint64_t*,std::uint64_t*);
 // D4a: plain POD out-param so no CUDA type crosses the abstraction boundary.
 struct CudaBackendHashTiming {
     int measured;
@@ -14,6 +15,7 @@ struct CudaBackendHashTiming {
 };
 extern "C" void msf_cuda_backend_hash_timing(void*,CudaBackendHashTiming*);
 extern "C" bool msf_cuda_backend_ssim_batch(void*,const std::uint8_t*,const std::uint8_t*,std::uint64_t,double*);
+extern "C" bool msf_cuda_backend_ssim_pair_batch(void*,const std::uint8_t*,const std::uint8_t*,std::uint64_t,double*);
 #endif
 
 namespace msf {
@@ -122,11 +124,45 @@ bool GpuBackend::hashBatch(const std::uint8_t* g,std::uint64_t n,std::uint64_t* 
     return false;
 #endif
 }
+bool GpuBackend::hashBatchPair(const std::uint8_t* g,std::uint64_t n,
+                               std::uint64_t* normalOut,std::uint64_t* mirrorOut,
+                               HashTiming* timing) const {
+    std::lock_guard<std::mutex> lock(hashMutex_);
+    if(timing) *timing=HashTiming{};
+    if(!g||!normalOut||!mirrorOut||n==0||!available()) return false;
+#ifdef MSF_HAS_CUDA
+    if(!msf_cuda_backend_hash_pair_batch(impl_->cuda,g,n,normalOut,mirrorOut)) return false;
+    if(timing){
+        CudaBackendHashTiming t{};
+        msf_cuda_backend_hash_timing(impl_->cuda,&t);
+        if(t.measured){
+            timing->measured=true;
+            timing->h2dDeviceMs=t.h2dDeviceMs;
+            timing->kernelDeviceMs=t.kernelDeviceMs;
+            timing->d2hDeviceMs=t.d2hDeviceMs;
+            timing->syncHostMs=t.syncHostMs;
+            timing->hostTotalMs=t.hostTotalMs;
+        }
+    }
+    return true;
+#else
+    return false;
+#endif
+}
 bool GpuBackend::ssimBatch(const std::uint8_t* a,const std::uint8_t* b,std::uint64_t n,double* out) const {
     std::lock_guard<std::mutex> lock(hashMutex_);
     if(!a||!b||!out||n==0||!available()) return false;
 #ifdef MSF_HAS_CUDA
     return msf_cuda_backend_ssim_batch(impl_->cuda,a,b,n,out);
+#else
+    return false;
+#endif
+}
+bool GpuBackend::ssimBatchPair(const std::uint8_t* a,const std::uint8_t* b,std::uint64_t n,double* out) const {
+    std::lock_guard<std::mutex> lock(hashMutex_);
+    if(!a||!b||!out||n==0||!available()) return false;
+#ifdef MSF_HAS_CUDA
+    return msf_cuda_backend_ssim_pair_batch(impl_->cuda,a,b,n,out);
 #else
     return false;
 #endif

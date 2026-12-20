@@ -340,34 +340,32 @@ static void processVideoFrames(const std::vector<VideoFrame>& frames32, const st
      // used to regrow packed/mirrored incrementally; values and order are
      // unchanged, only the reallocations are gone.
      std::size_t stageCount=0; for(char k:keep) if(k) ++stageCount;
-     std::vector<std::size_t> map; std::vector<std::uint8_t> packed, mirrored;
-     map.reserve(stageCount); packed.reserve(stageCount*1024); mirrored.reserve(stageCount*1024);
+     std::vector<std::size_t> map; std::vector<std::uint8_t> packed;
+     map.reserve(stageCount); packed.reserve(stageCount*1024);
      for(std::size_t i=0;i<frames32.size();++i){
        const auto& f=frames32[i];
        if(!keep[i]||f.width!=32||f.height!=32||f.gray.size()!=1024) continue;
        map.push_back(i); packed.insert(packed.end(),f.gray.begin(),f.gray.end());
-       const std::size_t base=mirrored.size(); mirrored.resize(base+1024);
-       for(int y=0;y<32;++y) for(int x=0;x<32;++x) mirrored[base+(std::size_t)y*32+x]=f.gray[(std::size_t)y*32+(31-x)];
      }
      const std::size_t requested=256;
      std::size_t batch=requested; const auto safe=gpu->recommendedBatchSize(requested); if(safe>0) batch=safe;
-     // 0.9.4.159 (P2): reuse the hashBatch chunk buffers across chunks.
+     // 0.9.4.176: one H2D + one DCT produces both normal and mirrored hashes
+     // (CPU parity: same DCT, odd-horizontal sign flip for the mirror).
      std::vector<std::uint64_t> normalBuf, mirrorBuf;
      for(std::size_t base=0;base<map.size();base+=batch){
        const std::size_t n=std::min(batch,map.size()-base);
        normalBuf.resize(n); mirrorBuf.resize(n);
        const auto t0=std::chrono::steady_clock::now();
        if(gpuActivity) gpuActivity->store(true,std::memory_order_relaxed);
-       const bool normalOk=gpu->hashBatch(packed.data()+base*1024,n,normalBuf.data());
-       const bool mirrorOk=gpu->hashBatch(mirrored.data()+base*1024,n,mirrorBuf.data());
+       const bool pairOk=gpu->hashBatchPair(packed.data()+base*1024,n,normalBuf.data(),mirrorBuf.data());
        if(gpuActivity) gpuActivity->store(false,std::memory_order_relaxed);
        const double ms=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-t0).count();
        if(stats) stats->gpuMs+=ms;
        for(std::size_t k=0;k<n;++k){
          const auto i=map[base+k];
-         if(normalOk&&mirrorOk){ pairs[i]={normalBuf[k],mirrorBuf[k]}; pairReady[i]=1; }
+         if(pairOk){ pairs[i]={normalBuf[k],mirrorBuf[k]}; pairReady[i]=1; }
        }
-       if(stats){ if(normalOk&&mirrorOk) stats->gpuUsed=true; else stats->gpuFallback=true; }
+       if(stats){ if(pairOk) stats->gpuUsed=true; else stats->gpuFallback=true; }
      }
      if(stats && map.empty()) stats->gpuFallback=true;
    }
@@ -927,8 +925,6 @@ double video_similarity(const VideoFingerprint&a,const VideoFingerprint&b,const 
       map.push_back(j);
       pa.insert(pa.end(),&x.thumb48[(i-1)*kPx],&x.thumb48[i*kPx]);
       pb.insert(pb.end(),&y.thumb48[j*kPx],&y.thumb48[(j+1)*kPx]);
-      pa.insert(pa.end(),&x.thumb48[(i-1)*kPx],&x.thumb48[i*kPx]);
-      pb.insert(pb.end(),&yFlip[j*kPx],&yFlip[(j+1)*kPx]);
     }
     if(!map.empty()){
       // 0.9.4.158 (P2): account offered vs executed GPU work separately.
@@ -941,15 +937,15 @@ double video_similarity(const VideoFingerprint&a,const VideoFingerprint&b,const 
       bool ok=false;
       if(map.size()>=8){
         const auto t0=std::chrono::steady_clock::now();
-        ws.out.resize(map.size()*2);
+        ws.out.resize(map.size());
         std::vector<double>& out=ws.out;
         if(options.gpuActivity) options.gpuActivity->store(true,std::memory_order_relaxed);
-        ok=options.gpu->ssimBatch(pa.data(),pb.data(),map.size()*2,out.data());
+        ok=options.gpu->ssimBatchPair(pa.data(),pb.data(),map.size(),out.data());
         if(options.gpuActivity) options.gpuActivity->store(false,std::memory_order_relaxed);
         if(options.stats){ options.stats->gpuMs+=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-t0).count(); }
         if(ok){
          if(options.stats){ options.stats->gpuUsed=true; options.stats->gpuCompleted+=map.size(); }
-         for(std::size_t k=0;k<map.size();++k) ssim[map[k]]=100.0*std::max(out[k*2],out[k*2+1]);
+         for(std::size_t k=0;k<map.size();++k) ssim[map[k]]=100.0*out[k];
         } else if(options.stats) options.stats->failedBatchPairs+=map.size();
       } else if(options.stats) options.stats->smallBatchPairs+=map.size();
       if(!ok && options.stats) options.stats->gpuFallback=true;

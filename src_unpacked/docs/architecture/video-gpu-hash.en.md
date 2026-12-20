@@ -7,20 +7,23 @@ Only the 32x32 sampled-frame pHash stage in `VideoFingerprintEngine::build()` us
 ## Execution flow
 
 1. FFmpeg decodes 32x32 frames using the existing sampling plan.
-2. Frames that pass the low-variance filter are packed into normal and mirrored input batches.
-3. The shared `GpuBackend::hashBatch()` calculates both pHash batches.
+2. Frames that pass the low-variance filter are packed into normal 32x32 input batches.
+3. The shared `GpuBackend::hashBatchPair()` calculates normal and mirrored pHash from one DCT per frame (0.9.4.176: odd-horizontal sign flip, matching CPU `perceptual_hash_pair_32`; replaces two H2D/kernel/sync rounds).
 4. Unsupported CUDA, runtime failures, and failed partial batches fall back to the existing CPU `perceptual_hash_pair()` for those frames.
 5. GPU-used videos, fallback videos, and GPU hash time are recorded in Benchmark JSON.
 
 ## Concurrency and semantic preservation
 
-- Multiple video workers can share one backend, so `hashBatch()` calls are serialized with a mutex.
+- Multiple video workers can share one backend, so `hashBatchPair()`/`hashBatch()` calls are serialized with a mutex.
 - GPU replaces only hash calculation; sample timestamps, frame filtering, mirror hashes, crop hashes, and temporal-verification rules remain unchanged.
 - GPU failure does not discard a fingerprint; the CPU fallback completes it.
+- 0.9.4.176: one H2D input buffer (normal grayscale only; mirrored batch removed), shared-memory median/hash buffers in the pair kernel, and `refine` hosts unchanged; exact parity pinned by `cuda_backend_test`.
+- 0.9.4.176: decoder sweep reuses one `SwsCache` context per sweep instead of `sws_getContext`/`sws_freeContext` per emitted frame (same pixels, lower CPU overhead).
 
 ## Hardware decode path (D3D11VA → CUDA, for the post-1.0 HW phase)
 
 - D3D11VA works with the current vcpkg FFmpeg today (measured: H.264 → `pix_fmt: d3d11`, 90 frames, 0 errors, 26.3x, frames kept in device memory). No h264_d3d11va wrapper exists, but the fixed-function decoder engages through the SW decoder's get_format hwaccel path. Vendor-neutral (Intel/AMD/NVIDIA).
+- 0.9.4.176: vcpkg FFmpeg 9.0.2 also carries D3D12VA. `MSF_VIDEO_HW=d3d12va` opts into `AV_HWDEVICE_TYPE_D3D12VA`/`AV_PIX_FMT_D3D12` while the default remains D3D11VA; `video_hw_decode_test` pins SW-identical fingerprints for both on the H.264 fixture. Full field throughput comparison is still unmeasured.
 - The D3D11 → CUDA zero-copy path is open with no extra SDK (`cuGraphicsD3D11RegisterResource`, present in the installed toolkit's `cuda.h`). D3D11VA decode → D3D11 texture → CUDA registration → straight into the existing pHash/SSIM kernels.
 - NPP is the on-device preprocessing vehicle (ships with the toolkit: `nppiResizeSqrPixel_8u_C1R`, `nppiNV12ToRGB_*`, `nppiFilterBoxBorder_8u_C1R`). CV-CUDA is excluded for lack of native Windows support.
 - NV12's Y plane is itself the full-res gray image, so a device pipeline goes Y plane → NPP resize (96→32) → existing kernels with no color conversion.

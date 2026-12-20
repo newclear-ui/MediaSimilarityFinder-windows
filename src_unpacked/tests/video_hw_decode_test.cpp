@@ -75,6 +75,36 @@ int main() {
     if (sw.timestamps != hw.timestamps) { std::cerr << "hw timestamp mismatch\n"; return 10; }
     std::cout << "  [ok] hw identical to sw (" << hst.hwBackend << ")\n";
   }
+  // 0.9.4.176: opt-in D3D12VA path (MSF_VIDEO_HW=d3d12va) must likewise be
+  // bit-identical to SW when engaged, or leave a clean SW-determinism pin.
+  setHw("d3d12va");
+  {
+    const bool d12Avail = msf::VideoDecoder::probeHwDevice();
+    std::cout << "  [info] d3d12vaAvailable=" << d12Avail
+              << " backend=" << msf::VideoDecoder::probeHwBackend() << "\n";
+    msf::VideoFingerprint hw12;
+    msf::VideoBuildStats h12st;
+    {
+      msf::VideoFingerprintEngine e;
+      if (!e.openPersistentCache((d / "hw12.sqlite").string())) return 11;
+      if (!e.build(clip, hw12, nullptr, nullptr, &h12st)) { std::cerr << "d3d12va build failed\n"; return 12; }
+      e.closePersistentCache();
+    }
+    std::cout << "  [info] d3d12 sw kept=" << sw.hashes.size() << " hw kept=" << hw12.hashes.size()
+              << " hwUsed=" << h12st.hwUsed << " backend=" << h12st.hwBackend << "\n";
+    if (sw.hashes.size() != hw12.hashes.size()) { std::cerr << "d3d12 kept count differs\n"; return 13; }
+    if (!h12st.hwUsed) {
+      if (sw.hashes != hw12.hashes || sw.timestamps != hw12.timestamps) {
+        std::cerr << "d3d12 sw/sw mismatch\n"; return 14;
+      }
+      std::cout << "  [info] d3d12va not engaged; sw determinism pinned\n";
+    } else {
+      if (sw.hashes != hw12.hashes) { std::cerr << "d3d12 hw hash mismatch\n"; return 15; }
+      if (sw.timestamps != hw12.timestamps) { std::cerr << "d3d12 hw timestamp mismatch\n"; return 16; }
+      std::cout << "  [ok] d3d12va identical to sw (" << h12st.hwBackend << ")\n";
+    }
+  }
+  setHw(nullptr);
   fs::remove_all(d, ec);
   std::cout << "video_hw_decode=ok\n";
   return 0;
