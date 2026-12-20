@@ -23,13 +23,13 @@
 ## 이어갈 작업 (다음 3개)
 
 1. 실제 Windows acceptance 항목 실행·기록 (LocalDumps+PDB, 전체 사용자 데이터셋 재스캔, Test Mode 토글/스크래치 격리, 미리보기/선택, Tiles/ListMode, 대형 데이터셋 순회) — 절차: `docs/architecture/product-acceptance-runbook.ko.md`
-2. 실제 내장/저성능 GPU에서 적응형 디코드 실기 검증 + 5회 반복 통계 (0.9.4.184 후속)
-3. 최종 Search/Index/Comparison acceptance 재확인
+2. **(G1)** 적응형 디코드 probe 대표성·반복 측정 보강 — tiny/short 첫 파일의 SW 오판 방지; 실제 내장 GPU 검증은 추가 GPU 부재로 보류
+3. **(G2)** Exact sparse 4K H.264/HEVC/AV1 정확도·fallback 증명 후 Gate 검토; 성능 변경 acceptance에는 5회 cold 통계 사용
 
 ## 블로커
 
 - **실제 Windows acceptance** 미완
-- **적응형 디코드 AUTO**는 RTX 3080 Ti에서만 검증(단일 cold 실행, 5회 통계 없음); 실제 내장/저성능 GPU 실기 검증 대기
+- **적응형 디코드 AUTO**: RTX 3080 Ti 1회 검증; 추가 GPU가 없어 실제 내장/저성능 GPU 실기 검증 **DEFERRED (2026-12-21 사용자)** — 코드 개선은 계속 가능
 - **Sparse production**: 기본은 `ExactnessPolicy::RefuseAll`로 차단; 0.9.4.183 opt-in 검증은 패리티 PASS했으나 4K H.264/HEVC/AV1 증명 전까지 기본 채택 보류
 - **F-1 CONDITIONAL**: NVDEC production adoption **NO**
 - GPU MAX share boost: 문서화된 gap

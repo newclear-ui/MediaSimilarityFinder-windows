@@ -10,18 +10,18 @@
 - [문서 목적](#문서-목적) — L29
 - [세션 시작 필수 진입점](#세션-시작-필수-진입점) — L35
 - [현재 작업 우선순위 / Active Build Queue](#현재-작업-우선순위--active-build-queue) — L45
-- [완료된 주요 이정표](#완료된-주요-이정표) — L76
-- [현재 상태](#현재-상태) — L94
-- [개발 순서 상태](#개발-순서-상태) — L104
-- [Node B/C/D 상세 설계 상태](#node-bcd-상세-설계-상태) — L134
-- [Node A — Foundation / Terminology / Instrumentation](#node-a--foundation--terminology--instrumentation) — L147
-- [Recovery branch 기록](#recovery-branch-기록) — L179
-- [버전 진행 규칙](#버전-진행-규칙) — L278
-- [Roadmap / Progress / Build History](#roadmap--progress--build-history) — L290
-- [OpenCode 작업 원칙](#opencode-작업-원칙) — L306
-- [다음 상태 갱신](#다음-상태-갱신) — L322
-- [성능 실험 장기 기록 체계 (0.9.4.27 D1 이후)](#성능-실험-장기-기록-체계-09427-d1-이후) — L337
-- [상세 기록 (이관)](#상세-기록-이관) — L383
+- [완료된 주요 이정표](#완료된-주요-이정표) — L88
+- [현재 상태](#현재-상태) — L106
+- [개발 순서 상태](#개발-순서-상태) — L116
+- [Node B/C/D 상세 설계 상태](#node-bcd-상세-설계-상태) — L146
+- [Node A — Foundation / Terminology / Instrumentation](#node-a--foundation--terminology--instrumentation) — L159
+- [Recovery branch 기록](#recovery-branch-기록) — L191
+- [버전 진행 규칙](#버전-진행-규칙) — L290
+- [Roadmap / Progress / Build History](#roadmap--progress--build-history) — L302
+- [OpenCode 작업 원칙](#opencode-작업-원칙) — L318
+- [다음 상태 갱신](#다음-상태-갱신) — L334
+- [성능 실험 장기 기록 체계 (0.9.4.27 D1 이후)](#성능-실험-장기-기록-체계-09427-d1-이후) — L349
+- [상세 기록 (이관)](#상세-기록-이관) — L395
 
 <!-- END TOC -->
 
@@ -67,11 +67,23 @@ Roadmap은 개발 방향의 뼈대이고, Progress는 실제 위치, 문제, 회
 | 썸네일 visible-range traversal | DEFERRED (risk-contained) |
 | 스캔 중 새 페이지 썸네일 우선순위/프리페치 | DEFERRED (2026-10-20) |
 | Video semantics / V5 동영상 탭 | DEFERRED (V0–V4 이후) |
-| 블랙 리더·광고 삽입 영상 판독 알고리즘 | **RECORDED NEED (2026-12-21)** — 0.9.4.183 실측: lead 변형 0/150, clip 2/44, 전체 recall 36.97%(FP 0). `V-video-content-matching` §11 기록, 별도 착수 지시 전 미착수 |
+| 블랙 리더·광고 삽입 영상 판독 알고리즘 | **RECORDED NEED / DEFERRED (2026-12-21)** — 0.9.4.183 실측: lead 변형 0/150, clip 2/44, 전체 recall 36.97%(FP 0). `V-video-content-matching` §11 기록; 2026-12-21 사용자: 추후 논의, 현재 미착수 |
 | burst-shot refinement / pipeline throughput / scheduler bottleneck | POST-1.0 |
 
 > **범위 경계:** Sparse production 재개, NVDEC production 재도입, GPU 사용률 수치만 올리는 튜닝은 큐로 되돌리지 않는다. 기존 기각·보류 근거가 우선한다.
 > **상세 이력:** `docs/development-progress-detail.ko.md`(완료 이정표·버전별 기록)와 `docs/worklog/0.9.4.ko.md`(실험 인덱스).
+
+### 기타 개선 목표 (2026-12-21)
+
+> 사용자 제약(2026-12-21): 추가 하드웨어가 없어 내장/저성능 GPU 검증은 보류, 광고·블랙 리더 영상 논의도 추후로 보류. 필요 시 현재 샘플로 5회 cold 테스트 허용. 기본 sparse/NVDEC 정책과 기존 판정은 불변.
+
+| 목표 | 목표 / 수용 기준 | 비고 |
+| --- | --- | --- |
+| **G1 적응형 probe 보강** (다음 코드 후보) | 대표성 있는 적격 동영상에서만 probe(측정 후 duration/해상도/디코드 프레임 임계값 확정), 반복/중앙값 timing으로 노이즈 완화, tiny/short 첫 파일로 전역 SW 결정을 저장하지 않음. `MSF_VIDEO_HW` override·profile 재사용·`gpuEnabled=false` SW 강제·지문 패리티 유지. 합성 tiny+normal 정책 테스트, 기존 219 패리티, CPU/GPU CTest 통과 | 추가 GPU 없이 `.184` 알려진 한계 해소; RTX 3080 Ti 스캔 wall은 중립 목표 |
+| **G2 Exact sparse production-readiness 증명** | 생성/허용 클립과 기존 219/1,000 세트로 4K H.264·HEVC·AV1의 정확도/fallback 공백을 닫고, sequential 동등 지문·timestamp 100% 및 명시적 fallback telemetry 확인 후 별도 Gate/정책 검토 요청. 기본 정책 자동 승격 금지 | 측정상 최대 이득(`.183` opt-in: 1,000 2.272×, 219 3.985×); 추가 GPU·광고/블랙 리더 샘플 불필요 |
+| **G3 5회 cold 통계 기준선** | 현재 `.184`로 219·1,000 세트를 fresh-index cold 5회씩 실행해 wall, decode, decoded frames, HW files, 패리티의 median/min/max/range 기록 | G1/G2 등 성능 변경의 수용 기준으로 필요 시 실행; 2026-12-21 사용자 허용 |
+
+보류: 실제 내장/저성능 GPU 검증(추가 GPU 없음), 광고/블랙 리더 알고리즘(추후 논의), NVDEC production adoption(F-1 CONDITIONAL), GPU MAX share boost 문서 gap.
 
 ## 완료된 주요 이정표
 

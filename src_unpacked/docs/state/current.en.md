@@ -23,13 +23,13 @@
 ## Continuation (next 3)
 
 1. Run and record the real-Windows acceptance items (LocalDumps+PDB, full user-dataset rescan, Test Mode toggle/scratch isolation, preview/selection, Tiles/ListMode, large-dataset traversal) — procedure: `docs/architecture/product-acceptance-runbook.en.md`
-2. Validate adaptive decode on real integrated/low-end GPU hardware and collect 5-run statistics (0.9.4.184 follow-up)
-3. Re-confirm the final Search/Index/Comparison acceptance
+2. **(G1)** Harden adaptive-decode probe representativeness/repeatability — prevent SW misclassification from tiny/short first files; actual integrated-GPU validation deferred (no extra GPU)
+3. **(G2)** Close exact sparse 4K H.264/HEVC/AV1 parity/fallback proof, then Gate review; use 5-run cold statistics as the acceptance gate for performance changes
 
 ## Blockers
 
 - **Real Windows acceptance** not finished
-- **Adaptive decode AUTO** validated only on RTX 3080 Ti (single cold runs, no 5-run stats); actual integrated/slow-GPU hardware validation pending
+- **Adaptive decode AUTO**: validated once on RTX 3080 Ti; actual integrated/slow-GPU hardware validation **DEFERRED (2026-12-21 user, no additional GPU)** — code improvements can continue
 - **Sparse production** stays blocked by `ExactnessPolicy::RefuseAll` by default; 0.9.4.183 opt-in parity PASS is validation-only pending 4K H.264/HEVC/AV1 proof before default adoption
 - **F-1 CONDITIONAL**: NVDEC production adoption **NO**
 - GPU MAX share boost: documented gap

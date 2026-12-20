@@ -10,18 +10,18 @@
 - [Purpose](#purpose) — L29
 - [Mandatory Session-Start Entry Point](#mandatory-session-start-entry-point) — L35
 - [Active Build Queue / Current Work Priority](#active-build-queue--current-work-priority) — L45
-- [Completed Major Milestones](#completed-major-milestones) — L76
-- [Current Status](#current-status) — L94
-- [Development flow status](#development-flow-status) — L104
-- [Node B/C/D detailed-design state](#node-bcd-detailed-design-state) — L134
-- [Node A — Foundation / Terminology / Instrumentation](#node-a--foundation--terminology--instrumentation) — L150
-- [Recovery branch recording](#recovery-branch-recording) — L182
-- [Version progression policy](#version-progression-policy) — L283
-- [Roadmap / Progress / Build History](#roadmap--progress--build-history) — L295
-- [OpenCode working rule](#opencode-working-rule) — L311
-- [Updating the next state](#updating-the-next-state) — L327
-- [Long-term record system for performance experiments (after 0.9.4.27 D1)](#long-term-record-system-for-performance-experiments-after-09427-d1) — L342
-- [Detailed Record (moved)](#detailed-record-moved) — L394
+- [Completed Major Milestones](#completed-major-milestones) — L88
+- [Current Status](#current-status) — L106
+- [Development flow status](#development-flow-status) — L116
+- [Node B/C/D detailed-design state](#node-bcd-detailed-design-state) — L146
+- [Node A — Foundation / Terminology / Instrumentation](#node-a--foundation--terminology--instrumentation) — L162
+- [Recovery branch recording](#recovery-branch-recording) — L194
+- [Version progression policy](#version-progression-policy) — L295
+- [Roadmap / Progress / Build History](#roadmap--progress--build-history) — L307
+- [OpenCode working rule](#opencode-working-rule) — L323
+- [Updating the next state](#updating-the-next-state) — L339
+- [Long-term record system for performance experiments (after 0.9.4.27 D1)](#long-term-record-system-for-performance-experiments-after-09427-d1) — L354
+- [Detailed Record (moved)](#detailed-record-moved) — L406
 
 <!-- END TOC -->
 
@@ -67,11 +67,23 @@ Completed per-version detail is split into [`docs/development-progress-detail.en
 | Visible-range thumbnail traversal | DEFERRED (risk-contained) |
 | Thumbnail priority/prefetch for pages first seen during a scan | DEFERRED (2026-10-20) |
 | Video semantics / V5 video tab | DEFERRED (after V0–V4) |
-| Black-leader / ad-insertion video reading algorithm | **RECORDED NEED (2026-12-21)** — 0.9.4.183 measurement: lead variants 0/150, clips 2/44, overall recall 36.97% (FP 0). Recorded in `V-video-content-matching` §11; not started without a separate instruction |
+| Black-leader / ad-insertion video reading algorithm | **RECORDED NEED / DEFERRED (2026-12-21)** — 0.9.4.183 measurement: lead variants 0/150, clips 2/44, overall recall 36.97% (FP 0). Recorded in `V-video-content-matching` §11; per user 2026-12-21, discuss later and not started now |
 | burst-shot refinement / pipeline throughput / scheduler bottleneck | POST-1.0 |
 
 > **Boundary:** Do not reopen sparse production, NVDEC production adoption, or utilization-only GPU tuning. Existing rejection/deferred evidence stays authoritative.
 > **Detailed history:** `docs/development-progress-detail.en.md` (milestones, per-version records) and `docs/worklog/0.9.4.en.md` (experiment index).
+
+### Other improvement goals (2026-12-21)
+
+> User constraints (2026-12-21): additional hardware is unavailable, so integrated/low-end GPU validation is deferred; ad/black-leader video discussion is deferred. Current samples may be used for 5-run cold tests when needed. Default sparse/NVDEC policy and all existing verdicts remain unchanged.
+
+| Goal | Target / acceptance | Notes |
+| --- | --- | --- |
+| **G1 Adaptive probe hardening** (next code candidate) | Probe only a representative eligible video (duration/resolution/decoded-frame thresholds fixed after measurement); repeat/median timing to reduce noise; never persist a global SW decision from a tiny/short first file; keep `MSF_VIDEO_HW` overrides, profile reuse, `gpuEnabled=false` SW forcing, and fingerprint parity. Pass synthetic tiny+normal policy tests, existing 219 parity, and CPU/GPU CTest | Resolves the `.184` known limitation without requiring another GPU; scan-wall claim on RTX 3080 Ti remains neutral |
+| **G2 Exact sparse production-readiness proof** | Close exactness/fallback gaps for 4K H.264, HEVC, and AV1 using generated/permitted clips plus the existing 219/1,000 sets; require 100% sequential-equivalent fingerprints/timestamps and explicit fallback telemetry, then request a separate Gate/policy review. Do not auto-promote default policy | Highest measured upside (`.183` opt-in: 2.272× on 1,000, 3.985× on 219); no extra GPU or ad/black-leader samples required |
+| **G3 5-run cold statistical baseline** | Run current `.184` on fresh-index cold scans of the 219 and 1,000 sets, recording median/min/max/range for wall, decode, decoded frames, HW files, and parity | Run when needed as the acceptance gate for G1/G2 or other performance changes; user permitted 2026-12-21 |
+
+Deferred: actual integrated/low-end GPU validation (no additional GPU), ad/black-leader algorithm (later discussion), NVDEC production adoption (F-1 CONDITIONAL), GPU MAX share boost documentation gap.
 
 ## Completed Major Milestones
 
