@@ -538,17 +538,30 @@ bool VideoDecoder::framesAt96Plus32(const std::vector<double>& seconds,std::vect
     return true;
 }
 
-bool VideoDecoder::framesAt96Plus32ExactSparse(const std::vector<double>& seconds,std::vector<VideoFrame>& out96,std::vector<VideoFrame>& out32,SparseSeekStats* st){
+bool VideoDecoder::framesAt96Plus32ExactSparse(const std::vector<double>& seconds,std::vector<VideoFrame>& out96,std::vector<VideoFrame>& out32,
+                                               SparseSeekStats* st,const std::atomic<bool>* cancel,
+                                               std::size_t* errorOut,std::size_t* noptsOut){
     // E-3B executor timing helper, file-local so it cannot be mistaken for a
     // shared API.
     const auto msSince=[](const std::chrono::steady_clock::time_point& t){
         return std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-t).count();
     };
     out96.clear(); out32.clear();
-    derive32Ms_=0;
+    derive32Ms_=0; hwDownloadMs_=swsMs_=0;
+    if(errorOut) *errorOut=0;
+    if(noptsOut) *noptsOut=0;
     if(path_.empty()||seconds.empty()) return false;
+    if(cancel && cancel->load(std::memory_order_relaxed)) return false;
 #ifdef MSF_HAS_FFMPEG
     if(!fmt_ || !codec_ || stream_<0) return false;
+    // Same target normalization as framesAt(): the executor must select exactly
+    // the frames the production sweep would select for the same plan.
+    std::vector<double> targets;
+    targets.reserve(seconds.size());
+    for(double v:seconds) if(std::isfinite(v)&&v>=0.0) targets.push_back(v);
+    if(targets.empty()) return false;
+    std::sort(targets.begin(),targets.end());
+    targets.erase(std::unique(targets.begin(),targets.end(),[](double a,double b){return std::abs(a-b)<1e-6;}),targets.end());
     AVFormatContext* fmt=reinterpret_cast<AVFormatContext*>(fmt_);
     AVCodecContext* cc=reinterpret_cast<AVCodecContext*>(codec_);
     AVStream* strm=fmt->streams[stream_];
@@ -562,94 +575,210 @@ bool VideoDecoder::framesAt96Plus32ExactSparse(const std::vector<double>& second
     AVFrame* xfr=av_frame_alloc();
     if(!xfr){av_packet_free(&pkt);av_frame_free(&fr);return false;}
     SwsCache swsCache;
-
-    for(double target:seconds){
+    bool failed=false, cancelled=false, anyDecoded=false;
+    double lastDecodedT=0.0;
+    const double offSec=info_.startOffsetSec;
+    std::size_t ti=0;
+    bool landingChecked=false;
+    bool landingViolationThisSeek=false;
+    bool firstPktSeen=false;
+    int64_t firstPktTs=AV_NOPTS_VALUE;
+    bool done=false;
+    double curTarget=0.0;
+    int64_t curBackPts=0;
+    auto consumeFrame=[&](AVFrame* frame)->bool{
+        ++local.decoded; anyDecoded=true;
+        const bool nopts=frame->best_effort_timestamp==AV_NOPTS_VALUE;
+        if(!landingChecked){
+            landingChecked=true;
+            // The executor contract. If the decoder's first output is later
+            // than what we asked for, production's frame may be unreachable.
+            // Do not fail immediately: the caller retries one keyframe earlier
+            // because B-frame DTS can put a keyframe's packet before the seek
+            // request while its first output PTS is after target-0.05.
+            if(!nopts && frame->best_effort_timestamp>curBackPts){
+                landingViolationThisSeek=true;
+                return true;
+            }
+        }
+        // 0.9.4.167 (P1): compare in video time (stream PTS minus the
+        // recorded offset), so offset containers select the same
+        // content as zero-start ones. NOPTS falls back to the target.
+        double ft;
+        if(nopts){ ft=curTarget; if(noptsOut) ++(*noptsOut); }
+        else ft=frame->best_effort_timestamp*tbSec-offSec;
+        lastDecodedT=ft;
+        if(ft+0.05<curTarget) return true;
+        const auto tc0=std::chrono::steady_clock::now();
+        // 0.9.4.170 (F-2): download HW frames before conversion.
+        // A failed download rejects the candidate (the planner
+        // then uses the sequential path), never a partial sample.
+        AVFrame* src=frame; bool downloadFailed=false;
+        if(hwActive_ && isHwPixFmt(frame->format)){
+            av_frame_unref(xfr);
+            const auto td=std::chrono::steady_clock::now();
+            const int dtr=av_hwframe_transfer_data(xfr,frame,0);
+            hwDlMs+=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-td).count();
+            if(dtr<0) downloadFailed=true;
+            else { if(!hwUsed_) hwUsed_=true; src=xfr; }
+        }
+        if(downloadFailed){
+            if(out96.empty()) hwFailedPreEmit_=true;
+            if(errorOut) ++(*errorOut);
+            return false;
+        }
+        AVFrame* dst=av_frame_alloc();
+        bool converted=false;
+        if(dst){
+            dst->format=AV_PIX_FMT_GRAY8; dst->width=96; dst->height=96;
+            SwsContext* sws=swsCache.get(src,96,96);
+            if(sws&&av_frame_get_buffer(dst,1)>=0){
+                const auto ts=std::chrono::steady_clock::now();
+                sws_scale(sws,src->data,src->linesize,0,src->height,dst->data,dst->linesize);
+                swsOutMs+=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-ts).count();
+                VideoFrame vf; vf.timestamp=ft; vf.width=96; vf.height=96; vf.gray.resize((size_t)96*96);
+                for(int y=0;y<96;++y) std::copy(dst->data[0]+y*dst->linesize[0],dst->data[0]+y*dst->linesize[0]+96,vf.gray.begin()+size_t(y)*96);
+                out96.push_back(std::move(vf));
+                converted=true;
+            }
+            av_frame_free(&dst);
+        }
+        local.convertMs+=msSince(tc0);
+        if(!converted){
+            if(errorOut) ++(*errorOut);
+            return false;
+        }
+        ++local.emitted; done=true; return true;
+    };
+    while(ti<targets.size() && !failed && !cancelled){
+        if(cancel && cancel->load(std::memory_order_relaxed)){ cancelled=true; break; }
+        curTarget=targets[ti];
         // Seek to target - 0.05, not target. The predicate admits a frame up to
         // 0.05 s EARLIER than the target, so landing on a keyframe at or before
         // target is not enough to reach the frame production would pick. Landing
         // at or before target-0.05 guarantees it is reachable. This is the E-2B
         // fix; the predicate, tolerance and target are all unchanged.
         // 0.9.4.167 (P1): seek in stream time (video-time target + offset).
-        const double offSec=info_.startOffsetSec;
-        const int64_t backPts=av_rescale_q(
-            (int64_t)((std::max(0.0,target-0.05)+offSec)*1000000.0),AV_TIME_BASE_Q,strm->time_base);
-        const auto ts0=std::chrono::steady_clock::now();
-        if(av_seek_frame(fmt,stream_,backPts,AVSEEK_FLAG_BACKWARD)<0){++local.seekFailures;break;}
-        avcodec_flush_buffers(cc);
-        ++local.seeks; local.seekMs+=msSince(ts0);
-        VideoFrame vf; vf.timestamp=target; bool done=false,landingChecked=false;
-        while(!done && av_read_frame(fmt,pkt)>=0){
-            if(pkt->stream_index!=stream_){av_packet_unref(pkt);continue;}
-            const auto td0=std::chrono::steady_clock::now();
-            const int sent=avcodec_send_packet(cc,pkt);
-            local.decodeMs+=msSince(td0);
-            av_packet_unref(pkt);
-            if(sent<0) continue;
-            for(;;){
-                const auto tr0=std::chrono::steady_clock::now();
-                const int got=avcodec_receive_frame(cc,fr);
-                local.decodeMs+=msSince(tr0);
-                if(got<0) break;
-                ++local.decoded;
-                if(!landingChecked){
-                    landingChecked=true;
-                    // The executor contract. If the decoder's first output is
-                    // later than what we asked for, production's frame may be
-                    // unreachable and the whole result is untrustworthy.
-                    if(fr->best_effort_timestamp>backPts) ++local.landingViolations;
+        int64_t seekPts=av_rescale_q(
+            (int64_t)((std::max(0.0,curTarget-0.05)+offSec)*1000000.0),AV_TIME_BASE_Q,strm->time_base);
+        bool exhausted=false;
+        int landingRetries=0;
+        for(;;){
+            if(cancel && cancel->load(std::memory_order_relaxed)){ cancelled=true; break; }
+            curBackPts=seekPts;
+            const auto ts0=std::chrono::steady_clock::now();
+            if(av_seek_frame(fmt,stream_,curBackPts,AVSEEK_FLAG_BACKWARD)<0){++local.seekFailures;failed=true;break;}
+            avcodec_flush_buffers(cc);
+            ++local.seeks; local.seekMs+=msSince(ts0);
+            done=false; landingChecked=false; landingViolationThisSeek=false;
+            firstPktSeen=false; firstPktTs=AV_NOPTS_VALUE;
+            const long long decodedBeforeSeek=local.decoded;
+            int readRc=0;
+            while(!done && !failed && !cancelled && !landingViolationThisSeek){
+                if(cancel && cancel->load(std::memory_order_relaxed)){ cancelled=true; break; }
+                readRc=av_read_frame(fmt,pkt);
+                if(readRc<0) break;
+                if(pkt->stream_index!=stream_){av_packet_unref(pkt);continue;}
+                if(!firstPktSeen){
+                    firstPktSeen=true;
+                    firstPktTs = pkt->dts!=AV_NOPTS_VALUE ? pkt->dts : pkt->pts;
                 }
-                // 0.9.4.167 (P1): compare in video time (stream PTS minus the
-                // recorded offset), so offset containers select the same
-                // content as zero-start ones. NOPTS falls back to the target.
-                const double ft=fr->best_effort_timestamp==AV_NOPTS_VALUE?target:fr->best_effort_timestamp*tbSec-offSec;
-                if(ft+0.05>=target){
-                    const auto tc0=std::chrono::steady_clock::now();
-                    // 0.9.4.170 (F-2): download HW frames before conversion.
-                    // A failed download rejects the candidate (the planner
-                    // then uses the sequential path), never a partial sample.
-                    AVFrame* src=fr;
-                    if(hwActive_ && isHwPixFmt(fr->format)){
-                        av_frame_unref(xfr);
-                        const auto td0=std::chrono::steady_clock::now();
-                        const int dtr=av_hwframe_transfer_data(xfr,fr,0);
-                        hwDlMs+=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-td0).count();
-                        if(dtr<0) break;
-                        if(!hwUsed_) hwUsed_=true;
-                        src=xfr;
-                    }
-                    AVFrame* dst=av_frame_alloc();
-                    if(dst){
-                        dst->format=AV_PIX_FMT_GRAY8; dst->width=96; dst->height=96;
-                        SwsContext* sws=swsCache.get(src,96,96);
-                        if(sws&&av_frame_get_buffer(dst,1)>=0){
-                            const auto ts0=std::chrono::steady_clock::now();
-                            sws_scale(sws,src->data,src->linesize,0,src->height,dst->data,dst->linesize);
-                            swsOutMs+=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-ts0).count();
-                            vf.width=96; vf.height=96; vf.gray.resize((size_t)96*96);
-                            for(int y=0;y<96;++y) std::copy(dst->data[0]+y*dst->linesize[0],dst->data[0]+y*dst->linesize[0]+96,vf.gray.begin()+size_t(y)*96);
-                        }
-                        av_frame_free(&dst);
-                    }
-                    local.convertMs+=msSince(tc0);
-                    out96.push_back(vf); ++local.emitted; done=true; break;
+                const auto td0=std::chrono::steady_clock::now();
+                const int sent=avcodec_send_packet(cc,pkt);
+                local.decodeMs+=msSince(td0);
+                av_packet_unref(pkt);
+                if(sent<0){ if(errorOut) ++(*errorOut); continue; }
+                for(;;){
+                    const auto tr0=std::chrono::steady_clock::now();
+                    const int got=avcodec_receive_frame(cc,fr);
+                    local.decodeMs+=msSince(tr0);
+                    if(got<0) break;
+                    if(!consumeFrame(fr)){ failed=true; break; }
+                    if(done || landingViolationThisSeek) break;
                 }
             }
+            if(failed||cancelled) break;
+            // EOF flush/drain: B-frames and reordered frames are held inside the
+            // decoder until a NULL packet is sent. Production framesAt() drains the
+            // tail; without doing the same here the last sample(s) silently vanish.
+            if(!done && !landingViolationThisSeek && readRc<0){
+                if(readRc!=AVERROR_EOF){ if(errorOut) ++(*errorOut); }
+                const auto td0=std::chrono::steady_clock::now();
+                const int sentEnd=avcodec_send_packet(cc,nullptr);
+                local.decodeMs+=msSince(td0);
+                if(sentEnd<0){ if(errorOut) ++(*errorOut); }
+                else {
+                    for(;;){
+                        const auto tr0=std::chrono::steady_clock::now();
+                        const int got=avcodec_receive_frame(cc,fr);
+                        local.decodeMs+=msSince(tr0);
+                        if(got<0) break;
+                        if(!consumeFrame(fr)){ failed=true; break; }
+                        if(done || landingViolationThisSeek) break;
+                    }
+                }
+            }
+            if(failed||cancelled) break;
+            if(landingViolationThisSeek){
+                ++landingRetries;
+                if(landingRetries>8 || !firstPktSeen || firstPktTs==AV_NOPTS_VALUE){
+                    ++local.landingViolations; failed=true; break;
+                }
+                // Step behind the landed keyframe so the demuxer returns the
+                // previous keyframe. A B-frame keyframe can have DTS <= request
+                // while its first output PTS is after target-0.05 (seen on 30fps
+                // H.264); retrying one keyframe earlier preserves the production
+                // frame from target-0.05 onward.
+                const int64_t margin=std::max<int64_t>(1,(int64_t)std::llround(0.5/std::max(1e-9,tbSec)));
+                int64_t nextPts = firstPktTs>margin ? firstPktTs-margin : 0;
+                if(nextPts>=curBackPts) nextPts = curBackPts>margin ? curBackPts-margin : 0;
+                if(nextPts>=seekPts || seekPts<=0){
+                    ++local.landingViolations; failed=true; break;
+                }
+                seekPts=nextPts;
+                continue;
+            }
+            if(!done){
+                // Match framesAt()'s endpoint tail tolerance: trailing targets within
+                // slack of the last decoded frame are excused, not emitted. Only a
+                // seek that actually decoded frames can vouch for the last frame.
+                double slack=0.5;
+                if(info_.fps>0.5) slack=std::clamp(1.5/info_.fps,0.15,1.5);
+                bool excusable = anyDecoded && local.decoded>decodedBeforeSeek;
+                if(excusable){
+                    for(std::size_t k=ti;k<targets.size();++k){
+                        if(!(targets[k]<=lastDecodedT+slack)){ excusable=false; break; }
+                    }
+                }
+                if(!excusable){ failed=true; break; }
+                exhausted=true; break;
+            }
+            break;
         }
+        if(failed||cancelled) break;
+        if(exhausted){ ti=targets.size(); break; }
+        ++ti;
     }
     av_packet_free(&pkt); av_frame_free(&fr); av_frame_free(&xfr);
     hwDownloadMs_=hwDlMs; swsMs_=swsOutMs;
     local.totalMs=msSince(tAll);
     if(st)*st=local;
-    // The executor contract. A candidate is usable only when it is COMPLETE and
-    // PROVABLY EQUAL to production, so both failure modes discard the result
-    // rather than returning a smaller set of hashes.
-    //
-    // This is not defensive padding. A read that runs out of packets before a
-    // target is reached leaves out96 short, and an earlier version returned
-    // success for that truncated set ??which would have silently fingerprinted a
-    // file with fewer samples than production and changed search results.
-    if(local.landingViolations>0) { out96.clear(); out32.clear(); return false; }
-    if(out96.size()!=seconds.size()){ out96.clear(); out32.clear(); return false; }
+    if(cancelled || (cancel && cancel->load(std::memory_order_relaxed))){
+        out96.clear(); out32.clear(); return false;
+    }
+    // The executor contract. A candidate is usable only when every non-excused
+    // target was produced with the production predicate, with no landing
+    // violation and no partial/truncated result. Trailing endpoint targets
+    // excused by the framesAt() tolerance are deliberately absent from both
+    // output vectors, exactly as in the production sweep.
+    if(failed || local.landingViolations>0 || !anyDecoded || out96.empty()){
+        out96.clear(); out32.clear(); return false;
+    }
+    if(out96.size()>targets.size()){ out96.clear(); out32.clear(); return false; }
+    for(std::size_t i=0;i<out96.size();++i){
+        if(!(out96[i].timestamp+0.05>=targets[i])){ out96.clear(); out32.clear(); return false; }
+        if(i>0 && out96[i].timestamp+1e-6<out96[i-1].timestamp){ out96.clear(); out32.clear(); return false; }
+    }
     const auto deriveT0=std::chrono::steady_clock::now();
     out32.reserve(out96.size());
     for(const auto& f:out96){
@@ -666,9 +795,10 @@ bool VideoDecoder::framesAt96Plus32ExactSparse(const std::vector<double>& second
     derive32Ms_=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-deriveT0).count();
     // A partial 32x32 derivation would also be a wrong fingerprint, so the
     // counts are re-checked rather than trusting the skip above.
-    return out32.size()==seconds.size();
+    if(out32.size()!=out96.size() || out32.empty()){ out96.clear(); out32.clear(); return false; }
+    return true;
 #else
-    (void)st;
+    (void)st; (void)cancel; (void)errorOut; (void)noptsOut;
     return false;  // no FFmpeg: exact sparse seek is unavailable, never faked
 #endif
 }

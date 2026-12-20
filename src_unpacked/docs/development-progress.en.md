@@ -12,16 +12,16 @@
 - [Active Build Queue / Current Work Priority](#active-build-queue--current-work-priority) — L45
 - [Completed Major Milestones](#completed-major-milestones) — L75
 - [Current Status](#current-status) — L93
-- [Development flow status](#development-flow-status) — L101
-- [Node B/C/D detailed-design state](#node-bcd-detailed-design-state) — L131
-- [Node A — Foundation / Terminology / Instrumentation](#node-a--foundation--terminology--instrumentation) — L147
-- [Recovery branch recording](#recovery-branch-recording) — L179
-- [Version progression policy](#version-progression-policy) — L280
-- [Roadmap / Progress / Build History](#roadmap--progress--build-history) — L292
-- [OpenCode working rule](#opencode-working-rule) — L308
-- [Updating the next state](#updating-the-next-state) — L324
-- [Long-term record system for performance experiments (after 0.9.4.27 D1)](#long-term-record-system-for-performance-experiments-after-09427-d1) — L339
-- [Detailed Record (moved)](#detailed-record-moved) — L391
+- [Development flow status](#development-flow-status) — L102
+- [Node B/C/D detailed-design state](#node-bcd-detailed-design-state) — L132
+- [Node A — Foundation / Terminology / Instrumentation](#node-a--foundation--terminology--instrumentation) — L148
+- [Recovery branch recording](#recovery-branch-recording) — L180
+- [Version progression policy](#version-progression-policy) — L281
+- [Roadmap / Progress / Build History](#roadmap--progress--build-history) — L293
+- [OpenCode working rule](#opencode-working-rule) — L309
+- [Updating the next state](#updating-the-next-state) — L325
+- [Long-term record system for performance experiments (after 0.9.4.27 D1)](#long-term-record-system-for-performance-experiments-after-09427-d1) — L340
+- [Detailed Record (moved)](#detailed-record-moved) — L392
 
 <!-- END TOC -->
 
@@ -44,8 +44,8 @@ Completed per-version detail is split into [`docs/development-progress-detail.en
 
 ## Active Build Queue / Current Work Priority
 
-> Baseline version **0.9.4.182**. This table is the current queue; per-version change history lives in `docs/version-index.md` and `docs/build-history/`.
-> 0.9.4.169–.182 cover the V/TemporalAnchor, GPU pipeline, scan-stage instrumentation, and parallel fingerprint/dispatch line; experimental/performance changes with LegacyV3 default. No gate PASS was declared.
+> Baseline version **0.9.4.183**. This table is the current queue; per-version change history lives in `docs/version-index.md` and `docs/build-history/`.
+> 0.9.4.169–.183 cover the V/TemporalAnchor, GPU pipeline, scan-stage instrumentation, parallel fingerprint/dispatch, and sparse-candidate validation line; experimental/performance changes with LegacyV3 default. No gate PASS was declared.
 
 | Priority | Work item | Status |
 | --- | --- | --- |
@@ -84,7 +84,7 @@ This section keeps **node-level completion state** only. The full per-version ta
 | C | **CLOSED** | Calibration / INI Performance Profile C1–C4 completed |
 | D | **CLOSED** | Pipeline / Queue Optimization completed; measured addressable ceiling 0.044% |
 | I | **COMPLETE** | Analyze / Matching Performance completed |
-| E | **CLOSED / NOT ACCEPTED** | Production exactness was not proven for sparse decode; `ExactnessPolicy::RefuseAll`, production Sequential retained |
+| E | **CLOSED / NOT ACCEPTED** | Production exactness was not proven for sparse decode; `ExactnessPolicy::RefuseAll`, production Sequential retained (0.9.4.183 opt-in validation PASS, default not promoted) |
 | F-1 | **CONDITIONAL / PRODUCTION ADOPTION NO** | NVIDIA NVDEC investigation completed; production integration prohibited |
 | S0–S3 | **CLOSED** | Initial Validation / Benchmark track infrastructure completed |
 | S4 | **CLOSED** | GUI Detailed Logs + functional acceptance PASS (0.9.4.112) + product acceptance ACCEPTED (per status board) |
@@ -92,7 +92,8 @@ This section keeps **node-level completion state** only. The full per-version ta
 
 ## Current Status
 
-- Baseline version: **0.9.4.182**
+- Baseline version: **0.9.4.183**
+- 0.9.4.183: exact sparse/sample-only candidate **opt-in validation PASS** (1,000-sample 931.702→410.044 s = 2.272×, historical 219-sample 343.644→86.241 s = 3.985×, fingerprint/match/score parity fully identical). Default remains `ExactnessPolicy::RefuseAll`/sequential; default adoption deferred pending 4K H.264/HEVC/AV1 proof. Added `.182` to permanent archive (174·181·182)
 - 80-line current-state summary: [`docs/state/current.en.md`](state/current.en.md)
 - Completed per-version detail: [`docs/development-progress-detail.en.md`](development-progress-detail.en.md)
 

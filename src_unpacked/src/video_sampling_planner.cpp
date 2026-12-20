@@ -82,16 +82,21 @@ ExactnessPolicy& policyRef() {
 void setExactnessPolicy(ExactnessPolicy p) { policyRef() = p; }
 ExactnessPolicy exactnessPolicy() { return policyRef(); }
 
+bool sparseCandidateCodecAllowed(const std::string& codec) {
+    if (codec.empty()) return false;
+    if (codecUnsupported(codec)) return false;
+    // HEVC is blocked by measurement, not by preference.
+    if (codecExactnessBlocked(codec)) return false;
+    return true;
+}
+
 bool canExactSparseSeek(const SamplingPlanInputs& in) {
     // E-3B: the whole capability gate is behind an explicit policy, and the
     // default refuses. Cost and confidence below are irrelevant until a codec
     // has a production-parity proof, because a fast inexact result is worth
     // nothing.
     if (exactnessPolicy() == ExactnessPolicy::RefuseAll) return false;
-    if (in.codec.empty()) return false;
-    if (codecUnsupported(in.codec)) return false;
-    // HEVC is blocked by measurement, not by preference.
-    if (codecExactnessBlocked(in.codec)) return false;
+    if (!sparseCandidateCodecAllowed(in.codec)) return false;
     // Without a trustworthy GOP the seek cost cannot be estimated at all, and
     // the brief forbids estimating it from a guess.
     if (in.gopConfidence == GopConfidence::Unavailable) return false;

@@ -1,7 +1,7 @@
 # Node Status / Gate Matrix — 0.9.4 개발선 통합 상태판
 
-기준: `0.9.4.182` (크기 기준 LPT 동영상 디스패치 · 1,000 샘플 cold 930.785→931.702 s=+0.099% 중립 · 과거 219 샘플 413.332→343.644 s=16.860% 단축·평균 동시 build 6.956→8.372/9 · 양 세트 지문/매치 132쌍·점수 완전 동일 · 장기 아카이브 174·181만 유지) · CPU CTest 145/145 · GPU CTest 146/146
-최종 갱신: 2026-12-20
+기준: `0.9.4.183` (exact sparse/sample-only opt-in 검증 · 1,000 샘플 cold 931.702→410.044 s=2.272× · 과거 219 샘플 343.644→86.241 s=3.985× · 평균 동시 build 8.372→8.953/9 · 양 세트 지문/매치 132쌍·점수 완전 동일 · 기본은 RefuseAll/sequential 유지, 장기 아카이브 174·181·182) · CPU CTest 145/145 · GPU CTest 146/146
+최종 갱신: 2026-12-21
 
 ## 이 문서의 역할
 
@@ -109,7 +109,7 @@
 ## 현재 초점 / Current Focus
 
 ```text
-기준선           0.9.4.182 (CPU CTest 145/145, GPU CTest 146/146)
+기준선           0.9.4.183 (CPU CTest 145/145, GPU CTest 146/146)
 활성 상태        프로세스 분리 P1–P4 완료 + G4/G6 검증 완료(.111) + S4 저장/종료 acceptance 완료(.112) + 독립 감사 B1~B3·B7 반영(.113) + 불러오기/검색 시작 크래시 핫픽스(.114/.115) + 유령 그룹 자동 정리(.116) + 대량 결과 적용 정지 제거(.117) + churn 제거(.118) + 처리량 표기 명확화(.119) + GUI-less 복구·런북(.120) + 상세정보 폭주 수정(.121) + 우클릭 경로 I/O 제거(.122) + 뷰모드 플레이크 수정·PDB·덤프(.123) + 주석 정정(.124) + 파이프 유실 방지·color_thumb 확정(.125) + recover CLI(.126) + Test Mode XMP 회귀(.127) + 디코드 공유 소스 통합(.128) + 자동(AB) 라이브 매치 유실 수정(.129) + 매치 베이스라인 자가치유(.130) + 표시 집합 카운터 통일(.131) + Load 검색 요약 채움(.132) + CPU 지표 교정(.133) + 빠른 재스캔+강제 재검증(.134) + Test Mode 차이·채택(.135) + 미리보기 게이지(.136/.137) + 셀 폭 텍스트(.138) + EXE 아이콘+정렬 개편(.139) + 스캔 시작 미리보기 유지(.140) + 목록·선택 유지(.141) + 화면 동결(.142) + 변경 쌍 제거·조용한 재적용(.143) + 실패 파일 사유(.144) + 합계 실패 수(.145) + 정렬 표시 일치·단일 인스턴스(.146) + None 순서 기억(.147) + 재검증 배치 누락 수정(.148) + 불러오기/재검증 단일 슬롯(.149) + 날짜 정렬(.150) + 감사 지적 결함 수정(.151) + 지시 재검토 결함 수정(.152) + P1-A·P1-B 종료 경로 수정(.153) + 킬 내구성 D1 crash marker 구현(.154) + decodedFrames 정직화(.155) + V 동영상 탭 1차(.156) + 썸네일 수정·AV1(.157); 제품 acceptance ACCEPTED(18/18, 2026-10-18) → S4 최종 CLOSED → S5 GATE OPEN
 다음             현장 GUI acceptance 잔여(수동 확인) → XMP full-corpus coverage → S5 반복 측정·임계값 결정 → S6 gate
 G4/G6 검증 완료  G4: 스트레스 PASS — 3초 소비자 정지에서 무손실(갭 0·600건 전달)·무교착·RSS 유계(20/20/21 MB). 결함 미확정(설계 검토: GUI→Backend pending 상한, Backend→GUI 백로그=산출물 크기).
@@ -154,6 +154,7 @@ vcpkg 이동                            하지 않음 (project-local 유지)
 |---|---|---|
 | `ExactnessPolicy::RefuseAll` (E) | 채택 — production 전 파일 Sequential | `build-history/0.9.4.42.*` |
 | sparse seek | `NOT ACCEPTED` — 재검토 조건 명시됨 | `build-history/0.9.4.42.*` |
+| sparse candidate (0.9.4.183, opt-in) | **검증 모드 PASS** — 기본 채택 보류(`RefuseAll`/sequential 유지) | `build-history/0.9.4.183.*` |
 | `exactnessVerified` 필수조건 (F-1) | `CONDITIONAL` | `implementation-briefs/F-random-access-safety.*` |
 | XMP Orientation Fallback | `CONDITIONAL` | `build-history/0.9.4.45.*`, `implementation-briefs/I-xmp-orientation-fallback.*` |
 | 제품 acceptance (Search/Index/Comparison) | **ACCEPTED (2026-10-18 실기 보고, 18/18)** — 과거 `NOT ACCEPTED` → 0.9.4.46 결함 수정 → 실기 항목 해소 | `build-history/0.9.4.46.*`, `worklog/0.9.4.*` acceptance audit 항목 |

@@ -69,14 +69,20 @@ public:
     // production sequential sweep would have produced. Concretely the product
     // predicate (ft + 0.05 >= target) selects the first frame with
     // pts >= target - 0.05, so that frame is only reachable if the seek landed
-    // at or before it. The landing invariant is therefore CHECKED here, and any
-    // violation makes this return false rather than return a plausible but
-    // different sample. That is what stops a fallback from being used to excuse
-    // a pixel mismatch: a violated candidate is never produced at all.
+    // at or before it. The landing invariant is therefore CHECKED here; on a
+    // violation (for example a B-frame keyframe whose DTS preceded the request
+    // while its first output PTS followed it) the executor retries one
+    // keyframe earlier. If it still cannot land at or before target - 0.05
+    // within the retry bound, it returns false rather than return a plausible
+    // but different sample. That is what stops a fallback from being used to
+    // excuse a pixel mismatch: a violated candidate is never produced at all.
     //
-    // It never falls back internally. The caller decides, so a fallback is
-    // visible in telemetry instead of being hidden inside the decoder.
-    bool framesAt96Plus32ExactSparse(const std::vector<double>& seconds,std::vector<VideoFrame>& out96,std::vector<VideoFrame>& out32,SparseSeekStats* stats=nullptr);
+    // It never falls back to sequential internally. The caller decides, so a
+    // fallback is visible in telemetry instead of being hidden inside the
+    // decoder.
+    bool framesAt96Plus32ExactSparse(const std::vector<double>& seconds,std::vector<VideoFrame>& out96,std::vector<VideoFrame>& out32,
+                                     SparseSeekStats* stats=nullptr,const std::atomic<bool>* cancel=nullptr,
+                                     std::size_t* errorOut=nullptr,std::size_t* noptsOut=nullptr);
     // E-3B: cheap facts the planner needs, computed from the already-open
     // format context. Neither decodes anything, and gopFramesFromIndex() reads
     // the container index rather than scanning packets, so planning stays far

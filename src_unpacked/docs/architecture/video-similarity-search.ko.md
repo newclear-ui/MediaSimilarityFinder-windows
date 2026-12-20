@@ -399,7 +399,7 @@ introInterval, mainContentInterval, creditsInterval, postCreditsInterval을 구�
 
 ### 16.7 Node E / decoder 경계
 
-Node E는 exactness 문제로 production sparse seek를 채택하지 않았고 ExactnessPolicy::RefuseAll을 유지한다. 역방향 timestamp 선택은 역재생 디코드나 random seek 정확성 보장이 아니다.
+Node E는 exactness 문제로 production sparse seek를 채택하지 않았고 ExactnessPolicy::RefuseAll을 유지한다. 역방향 timestamp 선택은 역재생 디코드나 random seek 정확성 보장이 아니다. 0.9.4.183에서는 `MSF_VIDEO_SAMPLING=sparse-candidate` opt-in 검증 경로에서 실행기 계약을 보완해 1,000/과거 219 샘플 패리티 PASS를 확인했으나, 4K H.264/HEVC/AV1 증명 전까지 기본 RefuseAll/sequential은 유지한다.
 
 - 첫 prototype은 현행 sequential decoder를 기준으로 한다.
 - timestamp 주변 seek, keyframe jump, window decode는 별도 prototype/계측 경로에서만 시험한다.

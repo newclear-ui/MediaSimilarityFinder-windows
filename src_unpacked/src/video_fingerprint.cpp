@@ -498,6 +498,7 @@ bool VideoFingerprintEngine::build(const std::string&p,VideoFingerprint&o,GpuBac
   // executor contract guarantees a candidate is only produced when it provably
   // matches production, so a fallback here can never be hiding a mismatch.
   bool sparseUsed=false;
+  double sparseElapsedMs=0.0;
   // 0.9.4.155: honestly-decoded frame count for VideoBuildStats.
   // Sequential path from the sweep itself; sparse path from the
   // executor stats (SparseSeekStats.decoded, same receive_frame basis).
@@ -511,7 +512,41 @@ bool VideoFingerprintEngine::build(const std::string&p,VideoFingerprint&o,GpuBac
     const char* mode=std::getenv("MSF_VIDEO_SAMPLING");
     const bool plannerOn = mode && std::strcmp(mode,"off")!=0;
     const bool forced    = mode && std::strcmp(mode,"forced-sparse")==0;
-    if(plannerOn){
+    // 0.9.4.183: explicit validation-only candidate mode. It exercises the
+    // repaired exact-sparse/sample-only executor on eligible codecs without
+    // changing the default RefuseAll policy or the enabled-by-default path.
+    const bool sparseCandidate = mode && std::strcmp(mode,"sparse-candidate")==0;
+    if(sparseCandidate){
+      const std::string codec=d.codecName();
+      // The executor carries its own landing/completeness contract and falls
+      // back to the sequential sweep when it returns false. GOP confidence is
+      // not used to pick files here (validation measures the candidate across
+      // all eligible files); telemetry marks the decision as unverified.
+      const bool attempt = sparseCandidateCodecAllowed(codec) && !anchorArmed;
+      if(stats){
+        stats->planDecision=(int)(attempt ? SamplingDecision::SparseSeekCandidate
+                                          : SamplingDecision::SequentialPreferred);
+        stats->planReason=(int)SamplingReason::ExactnessUnverified;
+      }
+      if(attempt){
+        SparseSeekStats ss;
+        const auto spT0=std::chrono::steady_clock::now();
+        const bool spOk=d.framesAt96Plus32ExactSparse(plan.timestamps,frames96,frames32,&ss,cancel,&sweepErrors,&sweepNopts);
+        sparseElapsedMs+=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-spT0).count();
+        if(spOk){
+          sparseUsed=true; sparseDecoded=ss.decoded;
+          if(stats){ stats->planSparseAccepted=true; stats->planSparseSeeks=ss.seeks;
+                     stats->planSparseDecoded=ss.decoded; stats->planSparseLandingViolations=ss.landingViolations; }
+        } else {
+          if(cancel && cancel->load(std::memory_order_relaxed)){ d.close(); return false; }
+          if(stats){
+            stats->planSparseRejected=true;
+            stats->planSparseSeeks=ss.seeks; stats->planSparseDecoded=ss.decoded;
+            stats->planSparseLandingViolations=ss.landingViolations;
+          }
+        }
+      }
+    } else if(plannerOn){
       SamplingPlanInputs in;
       // Taken from the already-open decoder so the file is not opened twice.
       in.codec = d.codecName();
@@ -536,10 +571,14 @@ bool VideoFingerprintEngine::build(const std::string&p,VideoFingerprint&o,GpuBac
                               && canExactSparseSeek(in);
       if(wantSparse){
         SparseSeekStats ss;
-        if(d.framesAt96Plus32ExactSparse(plan.timestamps,frames96,frames32,&ss)){
+        const auto spT0=std::chrono::steady_clock::now();
+        const bool spOk=d.framesAt96Plus32ExactSparse(plan.timestamps,frames96,frames32,&ss,cancel,&sweepErrors,&sweepNopts);
+        sparseElapsedMs+=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-spT0).count();
+        if(spOk){
           sparseUsed=true; sparseDecoded=ss.decoded;
           if(stats){ stats->planSparseAccepted=true; stats->planSparseSeeks=ss.seeks;
                      stats->planSparseDecoded=ss.decoded; stats->planSparseLandingViolations=ss.landingViolations; }
+        } else if(cancel && cancel->load(std::memory_order_relaxed)){ d.close(); return false;
         } else if(stats){
           stats->planSparseRejected=true;
           stats->planSparseSeeks=ss.seeks; stats->planSparseDecoded=ss.decoded;
@@ -586,7 +625,7 @@ bool VideoFingerprintEngine::build(const std::string&p,VideoFingerprint&o,GpuBac
     }
     frames96.swap(v96); frames32.swap(v32);
   }
-  const double sweepMs=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-sweepT0).count();
+  const double sweepMs=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-sweepT0).count()+sparseElapsedMs;
   // 0.9.4.158 (P0/P1): the decoder owns the completeness contract (cancel,
   // truncation, decode errors, EOF flush/drain, endpoint tail tolerance),
   // so a true result is used as-is. The store below is still guarded: a

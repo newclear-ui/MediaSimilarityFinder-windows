@@ -12,16 +12,16 @@
 - [현재 작업 우선순위 / Active Build Queue](#현재-작업-우선순위--active-build-queue) — L45
 - [완료된 주요 이정표](#완료된-주요-이정표) — L75
 - [현재 상태](#현재-상태) — L93
-- [개발 순서 상태](#개발-순서-상태) — L101
-- [Node B/C/D 상세 설계 상태](#node-bcd-상세-설계-상태) — L131
-- [Node A — Foundation / Terminology / Instrumentation](#node-a--foundation--terminology--instrumentation) — L144
-- [Recovery branch 기록](#recovery-branch-기록) — L176
-- [버전 진행 규칙](#버전-진행-규칙) — L275
-- [Roadmap / Progress / Build History](#roadmap--progress--build-history) — L287
-- [OpenCode 작업 원칙](#opencode-작업-원칙) — L303
-- [다음 상태 갱신](#다음-상태-갱신) — L319
-- [성능 실험 장기 기록 체계 (0.9.4.27 D1 이후)](#성능-실험-장기-기록-체계-09427-d1-이후) — L334
-- [상세 기록 (이관)](#상세-기록-이관) — L380
+- [개발 순서 상태](#개발-순서-상태) — L102
+- [Node B/C/D 상세 설계 상태](#node-bcd-상세-설계-상태) — L132
+- [Node A — Foundation / Terminology / Instrumentation](#node-a--foundation--terminology--instrumentation) — L145
+- [Recovery branch 기록](#recovery-branch-기록) — L177
+- [버전 진행 규칙](#버전-진행-규칙) — L276
+- [Roadmap / Progress / Build History](#roadmap--progress--build-history) — L288
+- [OpenCode 작업 원칙](#opencode-작업-원칙) — L304
+- [다음 상태 갱신](#다음-상태-갱신) — L320
+- [성능 실험 장기 기록 체계 (0.9.4.27 D1 이후)](#성능-실험-장기-기록-체계-09427-d1-이후) — L335
+- [상세 기록 (이관)](#상세-기록-이관) — L381
 
 <!-- END TOC -->
 
@@ -44,8 +44,8 @@ Roadmap은 개발 방향의 뼈대이고, Progress는 실제 위치, 문제, 회
 
 ## 현재 작업 우선순위 / Active Build Queue
 
-> 기준 버전 **0.9.4.182**. 현재 큐는 이 표가 기준이며, 버전별 변경 이력은 `docs/version-index.md` · `docs/build-history/`에 있다.
-> 0.9.4.169–.182는 V/TemporalAnchor·GPU 파이프라인·스캔 단계 계측·병렬 fingerprint/디스패치 계열이고 전부 실험/성능 개선이며 기본값 LegacyV3이다. Gate PASS 선언은 없다.
+> 기준 버전 **0.9.4.183**. 현재 큐는 이 표가 기준이며, 버전별 변경 이력은 `docs/version-index.md` · `docs/build-history/`에 있다.
+> 0.9.4.169–.183는 V/TemporalAnchor·GPU 파이프라인·스캔 단계 계측·병렬 fingerprint/디스패치·sparse 후보 검증 계열이고 전부 실험/성능 개선이며 기본값 LegacyV3이다. Gate PASS 선언은 없다.
 
 | 우선순위 | 작업 | 상태 |
 | --- | --- | --- |
@@ -84,7 +84,7 @@ Roadmap은 개발 방향의 뼈대이고, Progress는 실제 위치, 문제, 회
 | C | **CLOSED** | Calibration / INI Performance Profile C1~C4 완료 |
 | D | **CLOSED** | Pipeline / Queue Optimization 완료; 측정된 addressable ceiling 0.044% |
 | I | **COMPLETE** | Analyze / Matching Performance 완료 |
-| E | **CLOSED / NOT ACCEPTED** | Sparse exactness를 production에서 입증하지 못해 `ExactnessPolicy::RefuseAll`, production Sequential 유지 |
+| E | **CLOSED / NOT ACCEPTED** | Sparse exactness를 production에서 입증하지 못해 `ExactnessPolicy::RefuseAll`, production Sequential 유지(0.9.4.183 opt-in 검증 PASS, 기본 미승격) |
 | F-1 | **CONDITIONAL / PRODUCTION ADOPTION NO** | NVIDIA NVDEC 조사 완료; production integration 금지 |
 | S0–S3 | **CLOSED** | Validation / Benchmark track의 초기 인프라 완료 |
 | S4 | **CLOSED** | GUI Detailed Logs 구현 + 기능 acceptance PASS(0.9.4.112) + 제품 acceptance ACCEPTED (상태판 근거) |
@@ -92,7 +92,8 @@ Roadmap은 개발 방향의 뼈대이고, Progress는 실제 위치, 문제, 회
 
 ## 현재 상태
 
-- 기준 버전: **0.9.4.182**
+- 기준 버전: **0.9.4.183**
+- 0.9.4.183: exact sparse/sample-only 후보 **opt-in 검증 PASS**(1,000 샘플 931.702→410.044 s=2.272×, 과거 219 샘플 343.644→86.241 s=3.985×, 지문·매치·점수 패리티 완전 동일). 기본은 `ExactnessPolicy::RefuseAll`/sequential 유지, 4K H.264/HEVC/AV1 증명 전 기본 채택 보류. `.182` 영구 아카이브 추가(174·181·182)
 - 80줄 현재 상태 요약: [`docs/state/current.ko.md`](state/current.ko.md)
 - 완료된 버전별 상세: [`docs/development-progress-detail.ko.md`](development-progress-detail.ko.md)
 

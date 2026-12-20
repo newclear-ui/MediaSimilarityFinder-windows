@@ -107,4 +107,9 @@ SamplingPlanResult planSampling(const SamplingPlanInputs& in);
 // evaluated first and never overridden by cost.
 bool canExactSparseSeek(const SamplingPlanInputs& in);
 
+// 0.9.4.183: codec-only gate for the controlled sparse-candidate validation
+// mode. It does not assert production exactness; that remains behind the
+// ExactnessPolicy gate (default RefuseAll).
+bool sparseCandidateCodecAllowed(const std::string& codec);
+
 }  // namespace msf

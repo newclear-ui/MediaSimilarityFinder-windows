@@ -1,7 +1,7 @@
 # Node Status / Gate Matrix — 0.9.4 Development Line Integrated Status Board
 
-Baseline: `0.9.4.182` (size-based LPT video dispatch; 1,000-sample cold 930.785→931.702 s = +0.099% neutral; historical 219-sample 413.332→343.644 s = 16.860% shorter, mean concurrent builds 6.956→8.372/9; all fingerprints, 132 matches and scores identical on both sets; long-term archive keeps only 174/181) - CPU CTest 145/145 - GPU CTest 146/146
-Last updated: 2026-12-20
+Baseline: `0.9.4.183` (exact sparse/sample-only opt-in validation; 1,000-sample cold 931.702→410.044 s = 2.272×; historical 219-sample 343.644→86.241 s = 3.985×; mean concurrent builds 8.372→8.953/9; all fingerprints, 132 matches and scores identical on both sets; default remains RefuseAll/sequential, permanent archive 174/181/182) - CPU CTest 145/145 - GPU CTest 146/146
+Last updated: 2026-12-21
 
 ## Role of this document
 
@@ -112,7 +112,7 @@ Dependency chain: `S0 -> S1 -> S2 -> S3 -> S4 -> S5 -> S6 -> S7 -> S8`
 ## Current focus
 
 ```text
-baseline          0.9.4.182 (CPU CTest 145/145, GPU CTest 146/146)
+baseline          0.9.4.183 (CPU CTest 145/145, GPU CTest 146/146)
 active status     Process split P1-P4 complete + G4/G6 verified (.111) + S4 save/exit acceptance done (.112) + independent-audit items B1-B3/B7 applied (.113) + crash hotfixes (.114/.115) + phantom-group auto-repair (.116) + bulk-apply stall removed (.117) + churn removed (.118) + throughput labels clarified (.119) + GUI-less restore + runbook (.120) + detail-pane widening (.121) + right-click-path I/O removal (.122) + view-flake fix + PDBs + dumps (.123) + comment correction (.124) + pipe loss-proofing + color_thumb keep-as-is (.125) + recover CLI (.126) + Test Mode XMP regression (.127) + shared decode source (.128) + Auto(AB) live-match fix (.129) + match-baseline self-heal (.130) + displayed-set counters (.131) + Load summary fill (.132) + CPU metric fix (.133) + fast-rescan + forced re-verify (.134) + Test Mode diff/adopt (.135) + preview gauge (.136/.137) + cell-width text (.138) + EXE icons + sort overhaul (.139) + scan-start thumb keep (.140) + list/selection keep (.141) + view freeze (.142) + stale-pair prune + silent re-apply (.143) + failed-file reasons (.144) + total failed count (.145) + sort agreement + single instance (.146) + None order memory (.147) + reverify placement fix (.148) + Load/Re-verify single slot (.149) + Date sort (.150) + audit finding fixes (.151) + directed re-review fixes (.152) + P1-A/P1-B exit-path fixes (.153) + kill-durability D1 crash marker (.154) + honest decodedFrames (.155) + V video tab round 1 (.156) + thumbnail fix and AV1 (.157); product acceptance ACCEPTED (18/18, 2026-10-18) -> S4 final CLOSED -> S5 GATE OPEN
 next              remaining field GUI acceptance (manual check) -> XMP full-corpus coverage -> S5 repeated measurement + threshold decision -> S6 gate
 G4/G6 verified    G4: stress PASS — a 3 s consumer stall stays lossless (0 gaps, 600 delivered), no deadlock, bounded RSS (20/20/21 MB). No defect confirmed (design review: GUI->Backend bounded by pending cap; Backend->GUI backlog = output size).
@@ -158,6 +158,7 @@ stay in the origin documents.
 |---|---|---|
 | `ExactnessPolicy::RefuseAll` (E) | adopted — production sequential for all files | `build-history/0.9.4.42.*` |
 | sparse seek | `NOT ACCEPTED` — revisit conditions recorded | `build-history/0.9.4.42.*` |
+| sparse candidate (0.9.4.183, opt-in) | **validation-mode PASS** — default adoption deferred (`RefuseAll`/sequential retained) | `build-history/0.9.4.183.*` |
 | `exactnessVerified` required condition (F-1) | `CONDITIONAL` | `implementation-briefs/F-random-access-safety.*` |
 | XMP Orientation Fallback | `CONDITIONAL` | `build-history/0.9.4.45.*`, `implementation-briefs/I-xmp-orientation-fallback.*` |
 | product acceptance (Search/Index/Comparison) | **ACCEPTED (2026-10-18 field report, 18/18)** — past `NOT ACCEPTED` -> 0.9.4.46 defect fixes -> field items resolved | `build-history/0.9.4.46.*`, the acceptance audit entry in `worklog/0.9.4.*` |
