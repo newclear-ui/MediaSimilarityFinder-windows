@@ -85,6 +85,7 @@ Each scan root gets one application-owned index directory (`src/index_manager.cp
 | sha256 | TEXT | full-file SHA-256 |
 
 - Lets a rescan re-hash only changed/new files when the file set changes.
+- 0.9.4.181: cold full re-hash is parallelized across up to 8 workers (per-file SHA-256). Cache get/put and progress callbacks stay on the calling thread, and the sorted manifest/fingerprint value is unchanged (diagnostic `MSF_DATASET_FP_THREADS`).
 
 ### 2.6 `meta` — key/value
 

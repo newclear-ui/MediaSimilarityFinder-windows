@@ -85,6 +85,7 @@
 | sha256 | TEXT | 파일 전체 SHA-256 |
 
 - 파일셋이 바뀌어도 변경/신규 파일만 재해시하게 한다.
+- 0.9.4.181: cold 전체 재해시는 최대 8 worker(파일별 SHA-256)로 병렬화한다. cache get/put·진행 콜백은 호출 스레드에서 실행하고, 정렬 manifest와 지문 값은 그대로다(진단용 `MSF_DATASET_FP_THREADS`).
 
 ### 2.6 `meta` — key/value
 

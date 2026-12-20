@@ -5,9 +5,14 @@
 #include <array>
 #include <atomic>
 #include <chrono>
+#include <condition_variable>
+#include <cstdlib>
 #include <cstring>
+#include <deque>
 #include <fstream>
+#include <mutex>
 #include <system_error>
+#include <thread>
 
 namespace msf {
 namespace {
@@ -93,15 +98,19 @@ struct Sha256 {
 // silently hashing a prefix: a dataset identity must cover all the bytes.
 // cancel is honored during the read so a multi-gigabyte file cannot pin a
 // stop request for minutes; cancellation returns false immediately.
+// abort is the internal pool stop signal (a sibling file failed or a cancel
+// landed); either flag terminates the read without producing a partial hash.
 bool hashWholeFile(const fs::path& p, std::string& outHex, std::uint64_t& sizeOut,
-                   const std::atomic_bool* cancel = nullptr) {
+                   const std::atomic_bool* cancel = nullptr,
+                   const std::atomic_bool* abort = nullptr) {
     std::ifstream f(p, std::ios::binary);
     if (!f) return false;
     Sha256 s;
     std::vector<unsigned char> buf(1 << 16);
     std::uint64_t total = 0;
     while (f) {
-        if (cancel && cancel->load(std::memory_order_relaxed)) return false;
+        if ((cancel && cancel->load(std::memory_order_relaxed)) ||
+            (abort && abort->load(std::memory_order_relaxed))) return false;
         f.read(reinterpret_cast<char*>(buf.data()), static_cast<std::streamsize>(buf.size()));
         const std::streamsize got = f.gcount();
         if (got > 0) { s.update(buf.data(), static_cast<std::size_t>(got)); total += static_cast<std::uint64_t>(got); }
@@ -110,6 +119,24 @@ bool hashWholeFile(const fs::path& p, std::string& outHex, std::uint64_t& sizeOu
     outHex = s.finish();
     sizeOut = total;
     return true;
+}
+
+// 0.9.4.181: whole-file hashing is embarrassingly parallel across files, and
+// the single-threaded walk previously left the CPU idle on a multi-GB dataset.
+// The cap stays at 8 because 16 workers regressed (disk seek/contention) on
+// both the 1,000-sample (6.68 GB) and 18.48 GB field sets while 8 was fastest
+// (5.19x / 4.15x vs single-thread). MSF_DATASET_FP_THREADS is a diagnostic
+// override only; unset keeps the product default and never changes results.
+unsigned datasetHashThreads(std::size_t pendingCount) {
+    unsigned wanted = std::min<unsigned>(8u, std::max<unsigned>(1u, std::thread::hardware_concurrency()));
+    if (const char* v = std::getenv("MSF_DATASET_FP_THREADS")) {
+        char* end = nullptr;
+        const long n = std::strtol(v, &end, 10);
+        if (end && end != v && n >= 1 && n <= 64) wanted = static_cast<unsigned>(n);
+    }
+    if (pendingCount == 0) return 0;
+    if (wanted > pendingCount) wanted = static_cast<unsigned>(pendingCount);
+    return std::max<unsigned>(1u, wanted);
 }
 
 }
@@ -162,12 +189,22 @@ DatasetFingerprint computeDatasetFingerprint(const std::string& root,
     };
     if (!fs::is_directory(rootPath, ec)) { stampEmpty(); return out; }   // stays not_available
 
-    struct Entry { std::string rel; std::uint64_t size; std::string hash; };
+    struct Entry { std::string rel; std::uint64_t size = 0; std::string hash; };
+    struct PendingFile {
+        std::size_t entryIndex = 0;
+        fs::path path;
+        std::string rel;
+        std::uint64_t size = 0;
+        std::int64_t modified = 0;
+        bool haveStat = false;
+    };
     std::vector<Entry> entries;
+    std::vector<PendingFile> pending;
     // bytesRead accumulates fully hashed files. On success it equals
     // totalBytes; on cancel/failure it is less. Partial chunk reads inside a
     // cancelled file are not counted: only complete file hashes are honest.
     std::uint64_t bytesRead = 0;
+    std::size_t completedFiles = 0;
     const auto stampDuration = [&] {
         out.durationMs = std::chrono::duration<double, std::milli>(
             std::chrono::steady_clock::now() - t0).count();
@@ -208,26 +245,102 @@ DatasetFingerprint computeDatasetFingerprint(const std::string& root,
         if (haveStat && cache.get && cache.get(rel, (std::uint64_t)stSize, stMod, e.hash)) {
             e.size = (std::uint64_t)stSize;
             ++out.cachedFiles;
+            bytesRead += e.size;
+            entries.push_back(std::move(e));
+            ++completedFiles;
+            if (progress) progress(completedFiles, bytesRead, file);
         } else {
-            if (!hashWholeFile(it->path(), e.hash, e.size, cancel)) {
-                // Cancellation and read failure are different outcomes. A cancelled
-                // walk must not be reported as a corrupt dataset.
-                out.state = cancelled() ? "cancelled" : "failed";
-                stampDuration();
-                return out;
-            }
-            if (haveStat && cache.put) cache.put(rel, (std::uint64_t)stSize, stMod, e.hash);
+            PendingFile pf;
+            pf.entryIndex = entries.size();
+            pf.path = it->path();
+            pf.rel = rel;
+            pf.size = (std::uint64_t)stSize;
+            pf.modified = stMod;
+            pf.haveStat = haveStat;
+            entries.push_back(std::move(e));
+            pending.push_back(std::move(pf));
         }
-        bytesRead += e.size;
-        entries.push_back(std::move(e));
-        // Live progress for the UI. Fired per hashed file; the caller
-        // throttles. Reports what has actually been hashed, never estimates.
-        if (progress) progress(entries.size(), bytesRead, file);
     }
     if (ec) { out.state = "failed"; stampDuration(); return out; }
+    if (cancelled()) { out.state = "cancelled"; stampDuration(); return out; }
+
+    if (!pending.empty()) {
+        struct HashResult { std::string hex; std::uint64_t size = 0; bool ok = false; };
+        std::vector<HashResult> results(pending.size());
+        const unsigned threadCount = datasetHashThreads(pending.size());
+        std::atomic<std::size_t> nextIndex{0};
+        std::atomic_bool abort{false};
+        std::mutex doneMu;
+        std::condition_variable doneCv;
+        std::deque<std::size_t> doneQ;
+        std::vector<std::thread> workers;
+        workers.reserve(threadCount);
+        for (unsigned t = 0; t < threadCount; ++t) {
+            workers.emplace_back([&]() {
+                for (;;) {
+                    if (abort.load(std::memory_order_relaxed) || cancelled()) return;
+                    const std::size_t idx = nextIndex.fetch_add(1, std::memory_order_relaxed);
+                    if (idx >= pending.size()) return;
+                    HashResult r;
+                    r.ok = hashWholeFile(pending[idx].path, r.hex, r.size, cancel, &abort);
+                    results[idx] = std::move(r);
+                    {
+                        std::lock_guard<std::mutex> lk(doneMu);
+                        doneQ.push_back(idx);
+                    }
+                    doneCv.notify_one();
+                }
+            });
+        }
+        std::size_t finished = 0;
+        bool failed = false;
+        bool wasCancelled = false;
+        while (finished < pending.size()) {
+            if (cancelled()) { wasCancelled = true; break; }
+            std::size_t idx = 0;
+            bool have = false;
+            {
+                std::unique_lock<std::mutex> lk(doneMu);
+                if (doneCv.wait_for(lk, std::chrono::milliseconds(20),
+                                    [&]() { return !doneQ.empty(); })) {
+                    idx = doneQ.front();
+                    doneQ.pop_front();
+                    have = true;
+                }
+            }
+            if (!have) continue;
+            if (!results[idx].ok) {
+                wasCancelled = cancelled();
+                failed = true;
+                break;
+            }
+            // Only the calling thread touches the cache callbacks, so SQLite
+            // and UI-facing progress stay on their original thread. Workers
+            // only read file bytes and return hashes.
+            const PendingFile& pf = pending[idx];
+            Entry& e = entries[pf.entryIndex];
+            e.size = results[idx].size;
+            e.hash = std::move(results[idx].hex);
+            if (pf.haveStat && cache.put) cache.put(pf.rel, pf.size, pf.modified, e.hash);
+            bytesRead += e.size;
+            ++completedFiles;
+            if (progress) progress(completedFiles, bytesRead, path_to_utf8(pf.path));
+            ++finished;
+        }
+        if (failed || wasCancelled) abort.store(true, std::memory_order_relaxed);
+        for (auto& w : workers) w.join();
+        if (failed || wasCancelled || cancelled()) {
+            // Cancellation and read failure are different outcomes. A cancelled
+            // walk must not be reported as a corrupt dataset.
+            out.state = (wasCancelled || cancelled()) ? "cancelled" : "failed";
+            stampDuration();
+            return out;
+        }
+    }
 
     // Byte-order sort on the canonical path: locale independent, and it is
-    // what makes the fingerprint independent of walk order.
+    // what makes the fingerprint independent of walk order and of the worker
+    // completion order.
     std::sort(entries.begin(), entries.end(),
               [](const Entry& a, const Entry& b) { return a.rel < b.rel; });
 

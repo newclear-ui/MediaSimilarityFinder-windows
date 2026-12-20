@@ -4,7 +4,7 @@
 > 이 문서는 요약/인덱스이며, 판정과 수치의 **원본은 아래 링크된 문서**다.
 
 - 갱신: 2026-12-20
-- 버전: **0.9.4.180**
+- 버전: **0.9.4.181**
 - engine **1.5.2** / cache format **11** (출처: `BUILD_STATUS.md`)
 - DB **1.0.6** / benchmark schema **9** (출처: `src/database.h`, `docs/llms.txt`)
 - CPU CTest **145/145**, GPU CTest **146/146**
@@ -13,6 +13,7 @@
 ## 지금 하는 일
 
 - 프로세스 분리 **P1-P4 완료**, G4/G6 검증 완료(.111)
+- **0.9.4.181**: dataset fingerprint 8-worker 병렬 해싱 — `computeDatasetFingerprint` cache miss 파일 SHA-256을 최대 `min(8, hardware_concurrency)` worker로 분할(정렬 manifest·cache callback·progress는 호출 스레드 유지, `MSF_DATASET_FP_THREADS` 진단). 1,000 샘플 cold 962.060→930.785 s(3.251% 단축, dataset fingerprint 27.731→5.010 s=5.535×), 과거 219 샘플 cold 481.530→413.332 s(14.163% 단축), 지문/판정 완전 동일(과거 매치 132쌍·TP 132/FP 0·recall 36.97%). NVDEC opt-in 교차: 1,000 무이득(+0.27%), 과거 1.975× 느림·매치 132→127로 기본 채택 부적격(기본 D3D11VA 유지). 엔진/DB/schema/cache/판정 불변
 - **0.9.4.180**: P2 비동기 동영상 디스패치 + 스캔 단계 프로파일링 — 고정 wave 대기를 rolling worker window로 교체, `VideoBuildStats`/JSON `videos.*`에 open/derive32/fingerprint/select/phashWall/crop/cacheLoad/cacheSave/persist 추가, 헤드리스 `--scan`이 `stages ...` 출력. 1,000 mp4 샘플 cold 1,017.569→962.060 s(5.455% 단축, 1.0577×; `.175` 대비 28.571% 단축). 지문/후보 135/그룹 0/실패 1개 동일, worker 점유 95.04%, decode sweep이 build의 99.85%(decode core 97.54%). `MSF_VIDEO_THREADS` 진단은 차이 없음(단일 실행). 엔진/DB/schema/cache/기본값 불변
 - **0.9.4.179**: P3 NVDEC/Vulkan Video — FFmpeg에 `nvcodec`·`vulkan` 추가, `MSF_VIDEO_HW=nvdec|vulkan` opt-in(기본 D3D11VA 유지). 필드 50 검색 빌드+1225쌍 비교 총시간 SW 447.322 s→NVDEC 170.564 s(2.623×, 최고), D3D11VA 181.517 s(2.464×), D3D12VA 176.874 s(2.529×), Vulkan 199.272 s(2.245×). HW 50/50, 지문은 f07 1파일 2비트 외 동일, 1225쌍 점수 합 43.0569 동일. QSV/AMF는 하드웨어 부재로 미검증. 엔진/DB/schema/cache/판정 불변
 - **0.9.4.178**: P2 행 병합 GPU SSIM 배치 — `video_similarity`가 32행 블록의 후보를 모아 최대 4096쌍 공유 `ssimBatchPair` 배치로 처리, 결과 역매핑·DP/통계/CPU fallback 계약 유지. `video_sim_perf_test` 400회 중앙값 329.71→103.27 ms(3.193×), DTW GPU 4.9277→2.0456 ms(2.409×), 40×140 경계 시험 통과. pinned staging은 대용량 이득 없음으로 보류. 기본값·엔진/DB/schema/cache 불변

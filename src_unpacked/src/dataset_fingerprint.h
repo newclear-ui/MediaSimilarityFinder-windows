@@ -52,7 +52,7 @@ struct DatasetFingerprint {
 // 0.9.4.89: optional per-file full-content hash cache so the fingerprint only
 // re-reads changed/new files. get returns true and fills sha256 when a stored
 // hash matches (rel, size, modified); put stores a freshly computed hash. Both
-// are called from the walk thread and must not throw.
+// are called from the calling thread and must not throw.
 struct DatasetHashCache {
     std::function<bool(const std::string& rel, std::uint64_t size, std::int64_t modified, std::string& sha256)> get;
     std::function<void(const std::string& rel, std::uint64_t size, std::int64_t modified, const std::string& sha256)> put;
@@ -83,8 +83,12 @@ std::string canonicalRelativePath(const std::string& root, const std::string& fi
 // Telemetry-only; scan behavior never depends on the result.
 // progress: optional per-hashed-file reporter (files hashed so far, bytes
 // hashed so far, current path). The fingerprint phase otherwise reports
-// nothing for minutes on huge datasets. Called synchronously, no throttling
-// inside; the UI throttles.
+// nothing for minutes on huge datasets. Called synchronously on the calling
+// thread, no throttling inside; the UI throttles.
+// 0.9.4.181: cache hits stay on the calling thread; misses are read/SHA-256
+// hashed by up to min(8, hardware_concurrency) workers (MSF_DATASET_FP_THREADS
+// 1..64 overrides for diagnostics only). Completion order never changes the
+// sorted manifest, and cache callbacks/progress still run on the calling thread.
 // scanImages/scanVideos: restrict hashing to the scan's media scope. An
 // images-only scan must not hash hundreds of gigabytes of video before any
 // walk begins. Defaults preserve the historical all-files behavior, so the

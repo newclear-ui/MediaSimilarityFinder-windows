@@ -3,10 +3,13 @@
 #include "path_utils.h"
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <string>
+#include <thread>
+#include <unordered_map>
 #include <vector>
 
 // D8a regression: the reproducibility properties the D4b / Full D3 / D8
@@ -291,6 +294,71 @@ int main() {
     fs::remove_all(scopeBase, sec);
   }
   if (!gFail.empty()) { std::cerr << "G section: " << gFail << "\n"; return 8; }
+  {
+    // H: 0.9.4.181 parallel whole-file hashing. The manifest is sorted, so
+    // worker completion order cannot change the fingerprint; cache callbacks
+    // must stay on the caller's thread (SQLite/UI contract) and cached files
+    // must not be re-read. The serial=1 result is the pre-change reference.
+    auto setThreadEnv = [](const char* value) {
+#ifdef _WIN32
+      _putenv_s("MSF_DATASET_FP_THREADS", value ? value : "");
+#else
+      if (value) setenv("MSF_DATASET_FP_THREADS", value, 1);
+      else unsetenv("MSF_DATASET_FP_THREADS");
+#endif
+    };
+    setThreadEnv("1");
+    const auto serial = msf::computeDatasetFingerprint(baseRoot);
+    setThreadEnv("4");
+    const auto parallel = msf::computeDatasetFingerprint(baseRoot);
+    setThreadEnv(nullptr);
+    const auto defaulted = msf::computeDatasetFingerprint(baseRoot);
+    expect(serial.state == "measured" && parallel.state == "measured" &&
+               defaulted.state == "measured",
+           "H: serial/parallel/default all measured");
+    expect(serial.fingerprint == parallel.fingerprint &&
+               parallel.fingerprint == a1.fingerprint,
+           "H: parallel fingerprint equals serial and the pre-change value");
+    expect(defaulted.fingerprint == parallel.fingerprint,
+           "H: unset thread env uses the parallel default identically");
+    expect(serial.fileCount == parallel.fileCount &&
+               serial.totalBytes == parallel.totalBytes &&
+               parallel.bytesRead == parallel.totalBytes,
+           "H: parallel counts/bytes match serial");
+
+    std::unordered_map<std::string, std::string> stored;
+    const auto mainTid = std::this_thread::get_id();
+    bool offMainThread = false;
+    msf::DatasetHashCache cache;
+    cache.get = [&](const std::string& rel, std::uint64_t, std::int64_t,
+                    std::string& sha) {
+      if (std::this_thread::get_id() != mainTid) offMainThread = true;
+      const auto it = stored.find(rel);
+      if (it == stored.end()) return false;
+      sha = it->second;
+      return true;
+    };
+    cache.put = [&](const std::string& rel, std::uint64_t, std::int64_t,
+                    const std::string& sha) {
+      if (std::this_thread::get_id() != mainTid) offMainThread = true;
+      stored[rel] = sha;
+    };
+    const auto cold = msf::computeDatasetFingerprint(
+        baseRoot, nullptr, nullptr, true, true, cache);
+    expect(cold.state == "measured" && cold.fingerprint == a1.fingerprint,
+           "H: parallel cold cache run matches the fixture identity");
+    expect(cold.cachedFiles == 0 && stored.size() == cold.fileCount,
+           "H: cold run stores one content hash per file");
+    const auto warm = msf::computeDatasetFingerprint(
+        baseRoot, nullptr, nullptr, true, true, cache);
+    expect(warm.state == "measured" && warm.fingerprint == a1.fingerprint,
+           "H: parallel warm cache run matches the fixture identity");
+    expect(warm.cachedFiles == warm.fileCount,
+           "H: warm run reuses every stored content hash");
+    expect(!offMainThread, "H: cache callbacks stay on the calling thread");
+    setThreadEnv(nullptr);
+  }
+  if (!gFail.empty()) { std::cerr << "H section: " << gFail << "\n"; return 9; }
 
   std::error_code ec;
   fs::remove_all(base, ec);
