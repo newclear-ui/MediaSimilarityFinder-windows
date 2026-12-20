@@ -44,8 +44,8 @@ Completed per-version detail is split into [`docs/development-progress-detail.en
 
 ## Active Build Queue / Current Work Priority
 
-> Baseline version **0.9.4.181**. This table is the current queue; per-version change history lives in `docs/version-index.md` and `docs/build-history/`.
-> 0.9.4.169–.181 cover the V/TemporalAnchor, GPU pipeline, scan-stage instrumentation, and dataset-fingerprint parallelization line; experimental/performance changes with LegacyV3 default. No gate PASS was declared.
+> Baseline version **0.9.4.182**. This table is the current queue; per-version change history lives in `docs/version-index.md` and `docs/build-history/`.
+> 0.9.4.169–.182 cover the V/TemporalAnchor, GPU pipeline, scan-stage instrumentation, and parallel fingerprint/dispatch line; experimental/performance changes with LegacyV3 default. No gate PASS was declared.
 
 | Priority | Work item | Status |
 | --- | --- | --- |
@@ -92,7 +92,7 @@ This section keeps **node-level completion state** only. The full per-version ta
 
 ## Current Status
 
-- Baseline version: **0.9.4.181**
+- Baseline version: **0.9.4.182**
 - 80-line current-state summary: [`docs/state/current.en.md`](state/current.en.md)
 - Completed per-version detail: [`docs/development-progress-detail.en.md`](development-progress-detail.en.md)
 

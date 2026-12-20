@@ -839,13 +839,25 @@ SearchReport MediaSearchEngine::scan(const std::string& root,unsigned maxDistanc
  std::vector<FileState> changedVideos;
   std::vector<std::string> imageBatch; imageBatch.reserve(gpuBatch);
   // 0.9.4.180 (P2 async dispatch): rolling video job state. Jobs are kept in
-  // admission order in changedVideos; videoNext is the next unsubmitted index.
+  // changedVideos; videoNext is the next unsubmitted index.
+  // 0.9.4.182: video builds are deferred until the walk input is complete so
+  // the rolling window can dispatch largest files first (size-based LPT).
   std::size_t videoNext=0;
   std::vector<ActiveVideoJob> activeVideoJobs;
   std::vector<VideoGroupStat> videoGroups;
   bool videoWindowOpen=false;
   std::chrono::steady_clock::time_point videoWindowT0{};
   bool videoInputComplete=false;
+  bool videoOrderFinalized=false;
+  auto finalizeVideoOrder=[&](){
+    if(videoOrderFinalized) return;
+    videoOrderFinalized=true;
+    std::sort(changedVideos.begin(),changedVideos.end(),
+      [](const FileState&a,const FileState&b){
+        if(a.size!=b.size) return a.size>b.size;
+        return a.path<b.path;
+      });
+  };
   std::size_t videoStartsSinceCheckpoint=0;
   std::exception_ptr videoWorkerException;
   // D3-Minimal: bounded walker queue (test override or production default).
@@ -1223,6 +1235,7 @@ SearchReport MediaSearchEngine::scan(const std::string& root,unsigned maxDistanc
       if(!progressed || cancelled || failed) break;
     }
     while(!failed && !cancelled &&
+          videoInputComplete && videoOrderFinalized &&
           !(control && control->pause.load(std::memory_order_relaxed)) &&
           activeVideoJobs.size()<static_cast<std::size_t>(workers) &&
           videoNext<changedVideos.size()){
@@ -1343,14 +1356,12 @@ SearchReport MediaSearchEngine::scan(const std::string& root,unsigned maxDistanc
     } else {
      FileState v=x; v.kind=(int)MediaKind::Video; changedVideos.push_back(std::move(v));
      videoScopeSeen.insert(x.path);
-     pumpVideos();
-     // Bounded admission (same memory shape as the old wave): allow active
-     // workers plus at most `workers` not-yet-submitted videos. When full,
-     // wait for any one worker slot instead of the whole wave.
-     while(!failed && !cancelled &&
-           changedVideos.size()>videoNext+static_cast<std::size_t>(workers) &&
-           activeVideoJobs.size()>=static_cast<std::size_t>(workers)){
-       waitOneVideo();
+     // 0.9.4.182: hold changed-video metadata until walk input completes so
+     // the rolling window can dispatch largest-first (LPT). Skeleton rows and
+     // admission traces stay committed at the old worker-group cadence so a
+     // crash preserves the admitted frontier.
+     if(changedVideos.size()%static_cast<std::size_t>(workers)==0){
+       if(!checkpoint()){ failed=true; return; }
      }
    }
    if(!failed && scanned-lastCommitScanned>=1000){ if(!checkpoint()) failed=true; }
@@ -1421,7 +1432,9 @@ SearchReport MediaSearchEngine::scan(const std::string& root,unsigned maxDistanc
    // consumer side (including the current unit) made zero progress.
    while(!failed && !cancelled){
    if(checkWatchdog()) break;
-   if(walkDone.load(std::memory_order_relaxed) && queue.empty()) videoInputComplete=true;
+   if(walkDone.load(std::memory_order_relaxed) && queue.empty()){
+     if(!videoInputComplete){ videoInputComplete=true; finalizeVideoOrder(); }
+   }
    pumpVideos();
    if(failed || cancelled) break;
    FileState x; bool have=false;
@@ -1476,7 +1489,7 @@ SearchReport MediaSearchEngine::scan(const std::string& root,unsigned maxDistanc
     if(!processImageBatch(imageBatch)) failed=true;
     imageBatch.clear();
   }
-   videoInputComplete=true;
+   if(!videoOrderFinalized){ videoInputComplete=true; finalizeVideoOrder(); }
    drainVideos();
    if(!failed){
      // D1b/D2: record worker-sized submission groups whose jobs all settled.

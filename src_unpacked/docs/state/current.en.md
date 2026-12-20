@@ -4,7 +4,7 @@
 > This document is a summary/index; the **originals of verdicts and figures are the linked documents**.
 
 - Updated: 2026-12-20
-- Version: **0.9.4.181**
+- Version: **0.9.4.182**
 - engine **1.5.2** / cache format **11** (source: `BUILD_STATUS.md`)
 - DB **1.0.6** / benchmark schema **9** (source: `src/database.h`, `docs/llms.txt`)
 - CPU CTest **145/145**, GPU CTest **146/146**
@@ -13,6 +13,7 @@
 ## Current work
 
 - Process split **P1-P4 complete**, G4/G6 verified (.111)
+- **0.9.4.182**: size-based LPT video dispatch — collects changed video metadata during the walk with worker-group skeleton checkpoints, sorts by descending `size`/ascending `path` after walk input completes, then feeds the existing rolling worker window. 1,000-sample cold 931.702 s (+0.10% neutral vs `.181` 930.785), historical 219-sample cold 413.332→343.644 s (**16.86% shorter**, 1.2028×), mean concurrent builds 6.956→8.372/9, all 132 matches/scores and fingerprints identical. Engine/DB/schema/cache/verdicts unchanged. Long-term archive keeps only 174 and 181 (175-180 recycled)
 - **0.9.4.181**: 8-worker parallel dataset fingerprint hashing — `computeDatasetFingerprint` splits cache-miss file SHA-256 work across up to `min(8, hardware_concurrency)` workers (sorted manifest, cache callbacks, and progress stay on the calling thread; diagnostic `MSF_DATASET_FP_THREADS`). 1,000-sample cold 962.060→930.785 s (3.251% shorter; dataset fingerprint 27.731→5.010 s = 5.535×), historical 219-sample cold 481.530→413.332 s (14.163% shorter), fingerprints/verdicts identical (132 historical matches, TP 132/FP 0, recall 36.97%). NVDEC opt-in cross-check: no 1,000 gain (+0.27%), historical 1.975× slower with matches 132→127 → not default-adoption eligible (D3D11VA remains default). Engine/DB/schema/cache/verdicts unchanged
 - **0.9.4.180**: P2 rolling async video dispatch + scan stage profiling — replaced fixed-wave joins with a rolling worker window, added open/derive32/fingerprint/select/phashWall/crop/cacheLoad/cacheSave/persist to `VideoBuildStats`/JSON `videos.*`, and the headless `--scan` `stages ...` line. 1,000 mp4 sample cold 1,017.569→962.060 s (5.455% shorter, 1.0577×; 28.571% shorter than `.175`). Fingerprints / 135 candidates / 0 groups / same 1 failure identical; worker occupancy 95.04%; decode sweep is 99.85% of build (decode core 97.54%). `MSF_VIDEO_THREADS` diagnostic showed no material difference (single runs). Engine/DB/schema/cache/defaults unchanged
 - **0.9.4.179**: P3 NVDEC/Vulkan Video — added `nvcodec`/`vulkan` to FFmpeg, opt-in `MSF_VIDEO_HW=nvdec|vulkan` (D3D11VA default unchanged). Field-50 build + 1225-pair comparison total: SW 447.322 s → NVDEC 170.564 s (2.623×, best), D3D11VA 181.517 s (2.464×), D3D12VA 176.874 s (2.529×), Vulkan 199.272 s (2.245×). HW 50/50; fingerprints differ only on f07 (2 bits), 1225-pair score sum 43.0569 identical. QSV/AMF unmeasured (hardware absent). Engine/DB/schema/cache/verdicts unchanged
