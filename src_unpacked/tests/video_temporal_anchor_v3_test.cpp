@@ -141,12 +141,12 @@ int main() {
     double r = msf::refineOffsetBySupport(a, b, 47.0, -10.0, 10.0);
     check(std::abs(r - 45.0) < 0.6, "refine to true offset", code);
   }
-  // V3-4. Ending-first DUP on synthetic same content + 45 s leader.
+  // V3-4. Ending-first DUP on synthetic same content + 45 s leader (long >=20m).
   {
-    auto h = hashes(504, 700);
-    msf::TemporalAnchorIndex ref = seqIdx(h, 0.0, 1.0, 700.0);
+    auto h = hashes(504, 1300);
+    msf::TemporalAnchorIndex ref = seqIdx(h, 0.0, 1.0, 1300.0);
     msf::TemporalAnchorIndex cand;
-    cand.duration = 745.0;
+    cand.duration = 1345.0;
     for (int i = 0; i < 45; ++i) cand.seq.push_back(flatA((double)i));
     for (std::size_t i = 0; i < h.size(); ++i) cand.seq.push_back(mkA(45.0 + i, h[i]));
     cand.built = true;
@@ -156,6 +156,67 @@ int main() {
     check(std::abs(r.endOffset - 45.0) < 3.0, "V3 offset ~45", code);
     check(s >= 87.5, "V3 leader score", code);
     check(r.bandPass, "V3 band pass", code);
+  }
+  // V3-4b. Ending probe pool uses the first 4 of the last-6 pool: one
+  // corrupted frame (the 4th) is tolerated by the 3-of-4 skip rule even when
+  // both start probes are flat and cannot rescue the pair.
+  {
+    auto h = hashes(514, 700);
+    msf::TemporalAnchorIndex ref;  // A: flat 0..599, content 600..1299
+    ref.duration = 1300.0;
+    for (int i = 0; i < 600; ++i) ref.seq.push_back(flatA((double)i));
+    for (std::size_t i = 0; i < h.size(); ++i) ref.seq.push_back(mkA(600.0 + i, h[i]));
+    ref.built = true;
+    msf::TemporalAnchorIndex cand;  // B: flat 0..644, content 645..1344
+    cand.duration = 1345.0;
+    for (int i = 0; i < 645; ++i) cand.seq.push_back(flatA((double)i));
+    for (std::size_t i = 0; i < h.size(); ++i) cand.seq.push_back(mkA(645.0 + i, h[i]));
+    auto bad = hashes(914, 1)[0];
+    cand.seq[1342].phash = bad;  // 4th of ending pool (content 697)
+    cand.seq[1342].mirror = ~bad;
+    cand.built = true;
+    msf::TemporalAnchorV3Result r;
+    msf::temporalAnchorSimilarityV3(ref, cand, r);
+    check(r.endFound, "ending 3-of-4 skip tolerated", code);
+    check(r.verdict == msf::AnchorVerdictKind::Dup, "ending skip DUP", code);
+  }
+  // V3-4c. Symmetric pair order: both (ref, cand) and (cand, ref) are DUP
+  // with opposite-sign offsets, so file/scan order cannot change the verdict.
+  {
+    auto h = hashes(524, 1300);
+    msf::TemporalAnchorIndex ref = seqIdx(h, 0.0, 1.0, 1300.0);
+    msf::TemporalAnchorIndex cand;
+    cand.duration = 1345.0;
+    for (int i = 0; i < 45; ++i) cand.seq.push_back(flatA((double)i));
+    for (std::size_t i = 0; i < h.size(); ++i) cand.seq.push_back(mkA(45.0 + i, h[i]));
+    cand.built = true;
+    msf::TemporalAnchorV3Result r1, r2;
+    msf::temporalAnchorSimilarityV3(ref, cand, r1);
+    msf::temporalAnchorSimilarityV3(cand, ref, r2);
+    check(r1.verdict == msf::AnchorVerdictKind::Dup, "forward order DUP", code);
+    check(r2.verdict == msf::AnchorVerdictKind::Dup, "reverse order DUP", code);
+    check(std::abs(r1.endOffset - 45.0) < 3.0, "forward offset ~45", code);
+    check(std::abs(r2.endOffset + 45.0) < 3.0, "reverse offset ~-45", code);
+  }
+  // V3-7. Short-form simple path: 60 s content + 30 s leader is DUP;
+  // different content is not.
+  {
+    auto h = hashes(531, 60);
+    msf::TemporalAnchorIndex a = seqIdx(h, 0.0, 1.0, 60.0);
+    msf::TemporalAnchorIndex lead;
+    lead.duration = 90.0;
+    for (int i = 0; i < 30; ++i) lead.seq.push_back(flatA((double)i));
+    for (std::size_t i = 0; i < h.size(); ++i) lead.seq.push_back(mkA(30.0 + i, h[i]));
+    lead.built = true;
+    msf::TemporalAnchorV3Result r;
+    msf::temporalAnchorSimilarityV3(a, lead, r);
+    check(r.verdict == msf::AnchorVerdictKind::Dup, "short leader DUP", code);
+    check(std::abs(r.endOffset - 30.0) < 3.0, "short offset ~30", code);
+    auto h2 = hashes(532, 60);
+    msf::TemporalAnchorIndex other = seqIdx(h2, 0.0, 1.0, 60.0);
+    msf::TemporalAnchorV3Result r2;
+    msf::temporalAnchorSimilarityV3(a, other, r2);
+    check(r2.verdict != msf::AnchorVerdictKind::Dup, "short stranger not DUP", code);
   }
   // V3-5. Dark pair: UNCERTAIN, never DIFF.
   {
@@ -171,11 +232,11 @@ int main() {
     msf::temporalAnchorSimilarityV3(a, b, r);
     check(r.verdict == msf::AnchorVerdictKind::Uncertain, "dark pair Uncertain", code);
   }
-  // V3-6. Different content: never DUP.
+  // V3-6. Different content: never DUP (long path).
   {
-    auto ha = hashes(507, 700), hb = hashes(508, 700);
-    msf::TemporalAnchorIndex a = seqIdx(ha, 0.0, 1.0, 700.0);
-    msf::TemporalAnchorIndex b = seqIdx(hb, 0.0, 1.0, 700.0);
+    auto ha = hashes(507, 1300), hb = hashes(508, 1300);
+    msf::TemporalAnchorIndex a = seqIdx(ha, 0.0, 1.0, 1300.0);
+    msf::TemporalAnchorIndex b = seqIdx(hb, 0.0, 1.0, 1300.0);
     msf::TemporalAnchorV3Result r;
     msf::temporalAnchorSimilarityV3(a, b, r);
     check(r.verdict != msf::AnchorVerdictKind::Dup, "stranger not DUP", code);

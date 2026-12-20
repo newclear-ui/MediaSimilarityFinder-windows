@@ -58,6 +58,8 @@ int main(int argc, char** argv) {
   fs::create_directories(d / "a1", ec);
   fs::create_directories(d / "m2", ec);
   fs::create_directories(d / "a2", ec);
+  fs::create_directories(d / "m3", ec);
+  fs::create_directories(d / "a3", ec);
   const std::string o1 = (d / "m1" / "o.mp4").string();
   const std::string c1 = (d / "m1" / "c.mp4").string();
   const std::string r1 = (d / "m1" / "r.mp4").string();
@@ -79,21 +81,29 @@ int main(int argc, char** argv) {
   if (cp(c1, (d / "m2" / "c.mp4").string()) != 0) return 1;
   if (cp(r1, (d / "m2" / "r.mp4").string()) != 0) return 1;
   if (cp(t1, (d / "m2" / "t.mp4").string()) != 0) return 1;
+  if (cp(o1, (d / "m3" / "o.mp4").string()) != 0) return 1;
+  if (cp(c1, (d / "m3" / "c.mp4").string()) != 0) return 1;
+  if (cp(r1, (d / "m3" / "r.mp4").string()) != 0) return 1;
+  if (cp(t1, (d / "m3" / "t.mp4").string()) != 0) return 1;
   auto mLegacy = runScan((d / "m1").string(), (d / "a1").string(), msf::VideoReadStrategy::LegacyV3);
   // Armed TemporalAnchorV2 scan: must yield the identical match set.
   setEnv("MSF_VIDEO_ANCHOR", "1");
   auto mAnchor = runScan((d / "m2").string(), (d / "a2").string(), msf::VideoReadStrategy::TemporalAnchorV2);
+  // Armed TemporalAnchorV3 scan: same product path, same match set (report-only).
+  auto mAnchorV3 = runScan((d / "m3").string(), (d / "a3").string(), msf::VideoReadStrategy::TemporalAnchorV3);
   setEnv("MSF_VIDEO_ANCHOR", nullptr);
-  std::cout << "  [info] legacy=" << mLegacy.size() << " anchor=" << mAnchor.size() << "\n";
+  std::cout << "  [info] legacy=" << mLegacy.size() << " anchor=" << mAnchor.size()
+            << " anchorV3=" << mAnchorV3.size() << "\n";
   for (const auto& m : mLegacy) std::cout << "  [legacy] " << m.first << " <> " << m.second << "\n";
   for (const auto& m : mAnchor) std::cout << "  [anchor] " << m.first << " <> " << m.second << "\n";
-  if (mAnchor != mLegacy) {
+  for (const auto& m : mAnchorV3) std::cout << "  [anchorV3] " << m.first << " <> " << m.second << "\n";
+  if (mAnchor != mLegacy || mAnchorV3 != mLegacy) {
     std::cerr << "anchor scan changed the match set\n";
     return 2;
   }
   // The duplicate pair must be found on the real product path in both modes.
   // (Normalized pair order is alphabetical: "c.mp4" < "o.mp4".)
-  if (mAnchor.count({"c.mp4", "o.mp4"}) == 0) {
+  if (mAnchor.count({"c.mp4", "o.mp4"}) == 0 || mAnchorV3.count({"c.mp4", "o.mp4"}) == 0) {
     std::cerr << "duplicate pair missing on anchor path\n";
     return 3;
   }

@@ -949,7 +949,10 @@ TolRun orderedSearchTol(const TemporalAnchorIndex& ref, const TemporalAnchorInde
 }
 
 namespace {
+constexpr double kV3OffsetTol = 3.0;
 // Frame-pass at an exact reference time against the candidate at +off.
+// The actual frame-time difference must also stay within the V3 offset
+// tolerance (the measured reference checks abs((tB-tA)-off) <= 3 s).
 bool repPassAt(const TemporalAnchorIndex& a, const TemporalAnchorIndex& b,
                double tRef, double off) {
   const std::size_t ri = nearestAt(a.seq, tRef, 3.0);
@@ -958,9 +961,26 @@ bool repPassAt(const TemporalAnchorIndex& a, const TemporalAnchorIndex& b,
   const auto& rf = a.seq[ri];
   const auto& cf = b.seq[ci];
   if (rf.lowInfo || cf.lowInfo) return false;
+  if (std::abs((cf.timestamp - rf.timestamp) - off) > kV3OffsetTol) return false;
   return framePass(rf, cf);
 }
-// Count passing reps among explicit reference times (2-of-3 style).
+// 9 s run check used by both ladders: 3 frames at 0/3/6 s, >=2 must pass.
+int run3Hits(const TemporalAnchorIndex& a, const TemporalAnchorIndex& b,
+             double ta, double off) {
+  int h = 0;
+  for (double dt : {0.0, 3.0, 6.0})
+    if (repPassAt(a, b, ta + dt, off)) ++h;
+  return h;
+}
+// Center ladder: spots at center-120/0/+120 s, each needing a 2-of-3 run.
+int centerLadderSpots(const TemporalAnchorIndex& a, const TemporalAnchorIndex& b,
+                      double cA, double off) {
+  int n = 0;
+  for (double dt : {-120.0, 0.0, 120.0})
+    if (run3Hits(a, b, cA + dt, off) >= 2) ++n;
+  return n;
+}
+// Count passing single-frame reps among explicit reference times (2-of-3).
 int countRepHits(const TemporalAnchorIndex& a, const TemporalAnchorIndex& b,
                  const std::vector<double>& tRefs, double off) {
   int n = 0;
@@ -968,128 +988,43 @@ int countRepHits(const TemporalAnchorIndex& a, const TemporalAnchorIndex& b,
     if (repPassAt(a, b, t, off)) ++n;
   return n;
 }
-}  // namespace
-
-double refineOffsetBySupport(const TemporalAnchorIndex& a, const TemporalAnchorIndex& b,
-                             double off, double lo, double hi) {
-  auto scoreAt = [&](double o) {
-    int n = 0;
-    const double cA = a.duration / 2.0;
-    for (double t : {cA - 120.0, cA, cA + 120.0})
-      if (repPassAt(a, b, t, o)) ++n;
-    for (int i = 0; i < 3; ++i) {
-      // last-non-low tail triple is located by the caller convention:
-      // reuse the last content frames symmetrically.
-      const double t = a.duration - (2 - i) * 3.0;
-      if (repPassAt(a, b, t, o)) ++n;
-    }
-    return n;
-  };
-  double best = off;
-  int bestS = scoreAt(off);
-  for (double d = lo; d <= hi + 1e-9; d += 1.0) {
-    if (std::abs(d) < 1e-9) continue;
-    const int s = scoreAt(off + d);
-    if (s > bestS) {
-      bestS = s;
-      best = off + d;
+// First textured 3-frame run at/after tMin and within tMax (tMax=1e18 when
+// unbounded). Used by the short-form zones and the center-triple reps.
+bool findTexturedTriple(const TemporalAnchorIndex& idx, double tMin, double span,
+                        std::vector<std::size_t>& probe, double tMax = 1e18) {
+  for (std::size_t i = 0; i + 2 < idx.seq.size(); ++i) {
+    if (idx.seq[i].timestamp < tMin - 1e-9) continue;
+    if (idx.seq[i].timestamp > tMax + 1e-9) break;
+    if (!idx.seq[i].lowInfo && !idx.seq[i + 1].lowInfo && !idx.seq[i + 2].lowInfo &&
+        idx.seq[i + 2].timestamp - idx.seq[i].timestamp <= span) {
+      probe = {i, i + 1, i + 2};
+      return true;
     }
   }
-  return best;
+  return false;
 }
-
-double temporalAnchorSimilarityV3(const TemporalAnchorIndex& a, const TemporalAnchorIndex& b,
-                                  TemporalAnchorV3Result& out) {
-  const auto t0 = std::chrono::steady_clock::now();
-  out = TemporalAnchorV3Result();
-  out.strategyId = TemporalAnchorV3Result::kV3StrategyId;
-  out.cacheIdentity = "anchor-v3";
-  out.bandPass = anchorBandPass(a.duration, b.duration);
-  if (!a.built || !b.built || a.seq.empty() || b.seq.empty()) {
-    out.verdict = AnchorVerdictKind::Uncertain;
-    return 0;
-  }
-  const double kWindow = 300.0;
-  out.leadingSearchWindow = kWindow;
-  // Tolerant start: first textured triple + 5 s non-low pool, 3-of-4, cadence 4.5.
-  std::vector<std::size_t> probe;
-  {
-    const std::size_t ps = probeStartIndex(a);
-    const std::size_t ps0 = (ps < a.seq.size()) ? ps : 0;
-    const double t0p = a.seq.empty() ? 0.0 : a.seq[ps0].timestamp;
-    for (std::size_t i = ps0; i < a.seq.size() && a.seq[i].timestamp <= t0p + 5.0 + 1e-9; ++i)
-      if (!a.seq[i].lowInfo) probe.push_back(i);
-  }
-  const TolRun start = orderedSearchTol(a, b, probe, kWindow, 4.5, 3, 1);
-  // Ending-first: last textured triple within the last 60 s as the probe,
-  // searched inside B's last 1200 s.
+// Last n non-low frame times at/after fromTime; false unless n exist.
+bool lastNonLowTimes(const TemporalAnchorIndex& idx, double fromTime, std::size_t n,
+                     std::vector<double>& times) {
+  std::vector<double> all;
+  for (const auto& f : idx.seq)
+    if (!f.lowInfo && f.timestamp >= fromTime - 1e-9) all.push_back(f.timestamp);
+  if (all.size() < n) return false;
+  times.assign(all.end() - static_cast<std::ptrdiff_t>(n), all.end());
+  return true;
+}
+// Last 3 non-low frames within the trailing 60 s (ending probe for shorts).
+bool findLastNonLowTriple(const TemporalAnchorIndex& idx, std::vector<std::size_t>& probe) {
   std::vector<std::size_t> tail;
-  for (std::size_t i = 0; i < a.seq.size(); ++i)
-    if (!a.seq[i].lowInfo && a.seq[i].timestamp >= a.duration - 60.0) tail.push_back(i);
-  const std::vector<std::size_t> epool =
-      (tail.size() > 6) ? std::vector<std::size_t>(tail.end() - 6, tail.end()) : tail;
-  TolRun end;
-  if (epool.size() >= 3) {
-    // Search B's last 1200 s: restrict candidate starts to that range.
-    std::vector<std::size_t> eprobe(epool.end() - std::min<std::size_t>(3, epool.size()), epool.end());
-    const double tLoB = (b.duration > 1200.0) ? b.duration - 1200.0 : 0.0;
-    end = orderedSearchTol(a, b, eprobe, b.duration, 4.5, 3, 1, tLoB);
-    if (end.found) {
-      // Window check: the ending hit must lie in B's last 1200 s.
-      const double hitT = end.offset + a.seq[eprobe.front()].timestamp;
-      if (hitT < tLoB - 1e-9) end.found = false;
-    }
-  }
-  out.endFound = end.found;
-  double off = end.found ? end.offset : (start.found ? start.offset : 0.0);
-  if (end.found) off = refineOffsetBySupport(a, b, off, -10.0, 10.0);
-  out.endOffset = off;
-  out.alignmentOffset = off;
-  const auto t1 = std::chrono::steady_clock::now();
-  // Backward ladder from the ending anchor (anchor, -60, -180, -600).
-  int laddHits = 0;
-  double anchorT = a.duration;
-  if (end.found) {
-    // Re-derive the ending anchor time: last tail frame.
-    anchorT = a.seq[tail.back()].timestamp;
-    for (double dt : {0.0, 60.0, 180.0, 600.0}) {
-      const double t = anchorT - dt;
-      if (t < 0) continue;
-      int h = 0;
-      for (double ddt : {0.0, 3.0, 6.0}) {
-        const std::size_t ri = nearestAt(a.seq, t + ddt, 3.0);
-        const std::size_t ci = nearestAt(b.seq, t + ddt + off, 3.0);
-        if (ri < a.seq.size() && ci < b.seq.size() && !a.seq[ri].lowInfo &&
-            !b.seq[ci].lowInfo && framePass(a.seq[ri], b.seq[ci]))
-          ++h;
-      }
-      if (h >= 2) ++laddHits;
-    }
-  }
-  out.endLadderHits = laddHits;  // raw 0..4 backward spots
-  // Center ladder + fixed reps (2-of-3 each).
-  const double cA = a.duration / 2.0;
-  const int cRep = countRepHits(a, b, {cA - 120.0, cA, cA + 120.0}, off);
-  std::vector<double> tailTs;
-  for (int i = (int)tail.size() - 1; i >= 0 && (int)tailTs.size() < 3; --i)
-    tailTs.push_back(a.seq[tail[(std::size_t)i]].timestamp);
-  std::reverse(tailTs.begin(), tailTs.end());
-  const int eRep = countRepHits(a, b, tailTs, off);
-  out.centerLadderHits = cRep;  // raw 0..3
-  out.validAnchorCount = (laddHits >= 2 ? 1 : 0) + (cRep >= 2 ? 1 : 0) + (eRep >= 2 ? 1 : 0);
-  const bool laddOk = (laddHits >= 2) && (cRep >= 2);
-  const bool repsOk = (cRep >= 2) && (eRep >= 2);
-  // Offset consistency with the start run when both exist.
-  bool consistent = true;
-  if (start.found && end.found) consistent = std::abs(start.offset - off) <= 4.0;
-  const bool endingSupport = end.found;
-  out.endingMode = EndingMode::Uncertain;
-  out.score = anchorVerdictScore(std::min(out.validAnchorCount, 6), consistent, endingSupport);
-  // Measured mapping: DUP needs ending + ladders + reps + band; ending-only
-  // is UNCERTAIN; otherwise miss (never forced, never harsh DIFF on thin).
-  // Thin/dark inputs (either side flat-majority, dark-majority, or too few
-  // textured frames) cap the verdict at UNCERTAIN: darkness without
-  // counter-evidence is never DIFF (user directive §6.7, same as V2).
+  for (std::size_t i = 0; i < idx.seq.size(); ++i)
+    if (!idx.seq[i].lowInfo && idx.seq[i].timestamp >= idx.duration - 60.0) tail.push_back(i);
+  if (tail.size() < 3) return false;
+  probe = {tail[tail.size() - 3], tail[tail.size() - 2], tail[tail.size() - 1]};
+  return true;
+}
+// Thin/dark guard shared by the short and long V3 paths: darkness without
+// counter-evidence stays UNCERTAIN, never a forced DIFF.
+bool v3Thin(const TemporalAnchorIndex& a, const TemporalAnchorIndex& b) {
   std::size_t flatN = 0, darkN = 0, textN = 0;
   for (const auto& f : a.seq) {
     if (f.lowInfo)
@@ -1108,21 +1043,280 @@ double temporalAnchorSimilarityV3(const TemporalAnchorIndex& a, const TemporalAn
   }
   const bool flatMajor = (flatN * 2 > a.seq.size()) || (flatB * 2 > b.seq.size());
   const bool darkMajor = (darkN * 2 > a.seq.size()) || (darkB * 2 > b.seq.size());
-  const bool thin = (textN < 12 || textB < 12 || flatMajor || darkMajor);
-  if (!end.found) {
-    out.verdict = AnchorVerdictKind::Uncertain;  // hold: no ending evidence
-    if (!start.found && !thin) out.verdict = AnchorVerdictKind::Diff;
-  } else if (laddOk && repsOk && consistent && out.bandPass && !thin && out.score >= 87.5) {
-    out.verdict = AnchorVerdictKind::Dup;
-  } else {
-    out.verdict = AnchorVerdictKind::Uncertain;
+  return textN < 12 || textB < 12 || flatMajor || darkMajor;
+}
+// Rep times: first textured center triple (always) plus optional tail triple.
+std::vector<double> buildRepTimes(const TemporalAnchorIndex& a, bool center,
+                                  bool tail, double tailWindowSec) {
+  std::vector<double> rep;
+  if (center) {
+    std::vector<std::size_t> ctri;
+    if (findTexturedTriple(a, a.duration / 2.0 - 1.0, 9.5, ctri))
+      for (std::size_t i : ctri) rep.push_back(a.seq[i].timestamp);
   }
-  if (!out.bandPass && out.verdict == AnchorVerdictKind::Dup)
+  if (tail) {
+    std::vector<double> t;
+    if (lastNonLowTimes(a, a.duration - tailWindowSec, 3, t))
+      rep.insert(rep.end(), t.begin(), t.end());
+  }
+  return rep;
+}
+double refineOffsetCore(const TemporalAnchorIndex& a, const TemporalAnchorIndex& b,
+                        const std::vector<double>& repTimes, double off, double lo,
+                        double hi) {
+  if (repTimes.empty()) return off;
+  auto scoreAt = [&](double o) {
+    int n = 0;
+    for (double t : repTimes)
+      if (repPassAt(a, b, t, o)) ++n;
+    return n;
+  };
+  double best = off;
+  int bestS = scoreAt(off);
+  for (double d = lo; d <= hi + 1e-9; d += 1.0) {
+    if (std::abs(d) < 1e-9) continue;
+    const int s = scoreAt(off + d);
+    if (s > bestS) {
+      bestS = s;
+      best = off + d;
+    }
+  }
+  return best;
+}
+// Evidence of one direction (a = reference, b = candidate).
+struct V3DirEvidence {
+  bool confirmed = false;     // a counted branch passed
+  bool hasEvidence = false;   // start or ending found, or all short zones found
+  bool conflict = false;      // two branches/directions disagreed on offset
+  bool startFound = false;
+  bool endFound = false;
+  bool startBranch = false;   // center ladder + ending reps 2-of-3
+  bool endBranch = false;     // backward ladder + center ladder 2-of-3
+  int startCenterHits = 0;
+  int endCenterHits = 0;
+  int endLadderHits = 0;
+  int endRepHits = 0;
+  double offset = 0;          // chosen offset (tB - tA for a -> b)
+};
+// Short-form simple path (user-specified): start/mid/end textured triples,
+// each searched in its own zone, all three required with consistent offset.
+V3DirEvidence v3ShortDirection(const TemporalAnchorIndex& a,
+                               const TemporalAnchorIndex& b) {
+  V3DirEvidence d;
+  std::vector<std::size_t> pStart, pMid, pEnd;
+  if (!findTexturedTriple(a, 0.0, 3.5, pStart, 60.0)) return d;
+  if (!findTexturedTriple(a, a.duration / 2.0 - 1.0, 9.5, pMid)) return d;
+  if (!findLastNonLowTriple(a, pEnd)) return d;
+  auto zoneOffset = [&](const std::vector<std::size_t>& probe, double lo,
+                        double hi) -> double {
+    const TolRun tr = orderedSearchTol(a, b, probe, hi, 4.5, 3, 1, lo);
+    return tr.found ? tr.offset : std::numeric_limits<double>::quiet_NaN();
+  };
+  const double o0 = zoneOffset(pStart, 0.0, 60.0);
+  const double o1 = zoneOffset(pMid, a.duration / 2.0 - 60.0, a.duration / 2.0 + 60.0);
+  const double o2 = zoneOffset(pEnd, b.duration - 60.0, b.duration);
+  if (!std::isfinite(o0) || !std::isfinite(o1) || !std::isfinite(o2)) return d;
+  d.hasEvidence = true;  // all zones found (may still disagree)
+  d.endFound = true;
+  d.startFound = true;
+  d.startCenterHits = 3;
+  const double lo = std::min(o0, std::min(o1, o2));
+  const double hi = std::max(o0, std::max(o1, o2));
+  if (hi - lo <= kV3OffsetTol) {
+    d.confirmed = true;
+    d.offset = (o0 + o1 + o2) / 3.0;
+  }
+  return d;
+}
+// Long-form direction: union of the two measured confirmations.
+//   start branch: tolerant start -> refine +-10 (center+last300 tail) ->
+//                 center ladder 2-of-3 + ending last-300 reps 2-of-3.
+//   ending branch: last-6 pool in last 60 s -> search B's last 1200 s ->
+//                  refine +-3 (center+last60 tail) -> backward ladder
+//                  (-60/-180/-600) 2-of-3 + center ladder 2-of-3.
+V3DirEvidence v3LongDirection(const TemporalAnchorIndex& a,
+                              const TemporalAnchorIndex& b) {
+  V3DirEvidence d;
+  const double cA = a.duration / 2.0;
+  // Tolerant start: first textured triple + 5 s non-low pool, 3-of-4.
+  std::vector<std::size_t> probe;
+  const std::size_t ps = probeStartIndex(a);
+  const std::size_t ps0 = (ps < a.seq.size()) ? ps : 0;
+  const double t0p = a.seq.empty() ? 0.0 : a.seq[ps0].timestamp;
+  for (std::size_t i = ps0; i < a.seq.size() && a.seq[i].timestamp <= t0p + 5.0 + 1e-9; ++i)
+    if (!a.seq[i].lowInfo) probe.push_back(i);
+  const TolRun start = orderedSearchTol(a, b, probe, 300.0, 4.5, 3, 1);
+  // Ending-first pool: last 6 non-low frames within the last 60 s. The
+  // 3-of-4 run consumes the first 4, so one bad frame is tolerated. Searched
+  // inside the candidate's last 1200 s only.
+  std::vector<std::size_t> tail;
+  for (std::size_t i = 0; i < a.seq.size(); ++i)
+    if (!a.seq[i].lowInfo && a.seq[i].timestamp >= a.duration - 60.0) tail.push_back(i);
+  const std::vector<std::size_t> epool =
+      (tail.size() > 6) ? std::vector<std::size_t>(tail.end() - 6, tail.end()) : tail;
+  TolRun end;
+  if (epool.size() >= 3) {
+    const double tLoB = (b.duration > 1200.0) ? b.duration - 1200.0 : 0.0;
+    end = orderedSearchTol(a, b, epool, b.duration, 4.5, 3, 1, tLoB);
+  }
+  d.startFound = start.found;
+  d.endFound = end.found;
+  std::vector<std::size_t> ctri;
+  const bool haveCenter = findTexturedTriple(a, cA - 1.0, 9.5, ctri);
+  std::vector<double> tail300;
+  const bool haveTail300 = lastNonLowTimes(a, a.duration - 300.0, 3, tail300);
+  std::vector<double> tail60;
+  const bool haveTail60 = lastNonLowTimes(a, a.duration - 60.0, 3, tail60);
+  double startOff = 0.0, endOff = 0.0;
+  if (start.found) {
+    startOff = refineOffsetCore(a, b, buildRepTimes(a, true, true, 300.0), start.offset,
+                                -10.0, 10.0);
+    if (haveCenter && haveTail300) {
+      d.startCenterHits = centerLadderSpots(a, b, cA, startOff);
+      d.endRepHits = countRepHits(a, b, tail300, startOff);
+      d.startBranch = (d.startCenterHits >= 2) && (d.endRepHits >= 2);
+    }
+  }
+  if (end.found) {
+    endOff = refineOffsetCore(a, b, buildRepTimes(a, true, true, 60.0), end.offset, -3.0, 3.0);
+    const double anchorT = a.seq[epool.front()].timestamp;
+    int ladd = 0;
+    for (double dt : {60.0, 180.0, 600.0}) {
+      const double t = anchorT - dt;
+      if (t < 0) continue;
+      if (run3Hits(a, b, t, endOff) >= 2) ++ladd;
+    }
+    d.endLadderHits = ladd;
+    d.endCenterHits = centerLadderSpots(a, b, cA, endOff);
+    d.endBranch = (d.endLadderHits >= 2) && (d.endCenterHits >= 2);
+  }
+  if (d.startBranch && d.endBranch) {
+    if (std::abs(startOff - endOff) > kV3OffsetTol) {
+      d.conflict = true;
+      d.offset = startOff;
+    } else {
+      d.offset = startOff;
+      d.confirmed = true;
+    }
+  } else if (d.startBranch) {
+    d.offset = startOff;
+    d.confirmed = true;
+  } else if (d.endBranch) {
+    d.offset = endOff;
+    d.confirmed = true;
+  } else {
+    d.offset = end.found ? endOff : (start.found ? startOff : 0.0);
+  }
+  d.hasEvidence = start.found || end.found || d.conflict;
+  return d;
+}
+}  // namespace
+
+double refineOffsetBySupport(const TemporalAnchorIndex& a, const TemporalAnchorIndex& b,
+                             double off, double lo, double hi) {
+  // Public V3 refinement: center triple + last 3 non-low frames in the last
+  // 300 s (the measured improved-long support set).
+  return refineOffsetCore(a, b, buildRepTimes(a, true, true, 300.0), off, lo, hi);
+}
+
+double temporalAnchorSimilarityV3(const TemporalAnchorIndex& a, const TemporalAnchorIndex& b,
+                                  TemporalAnchorV3Result& out) {
+  const auto t0 = std::chrono::steady_clock::now();
+  out = TemporalAnchorV3Result();
+  out.strategyId = TemporalAnchorV3Result::kV3StrategyId;
+  out.cacheIdentity = "anchor-v3";
+  out.bandPass = anchorBandPass(a.duration, b.duration);
+  if (!a.built || !b.built || a.seq.empty() || b.seq.empty()) {
     out.verdict = AnchorVerdictKind::Uncertain;
+    return 0;
+  }
+  // Candidate-band gate: out-of-band pairs are not compared further (V3 is
+  // the report-only anchor path; the band is a candidate filter, not a
+  // verdict). Keep the gap explicit instead of spending the search budget.
+  if (!out.bandPass) {
+    out.verdict = AnchorVerdictKind::Uncertain;
+    return 0;
+  }
+  // V3 is symmetric: each direction treats its first argument as the
+  // reference, so the verdict no longer depends on scan/file ordering.
+  const bool isShort = std::min(a.duration, b.duration) < 1200.0;  // <20 min
+  if (isShort) {
+    const V3DirEvidence da = v3ShortDirection(a, b);
+    const V3DirEvidence db = v3ShortDirection(b, a);
+    const bool thin = v3Thin(a, b);
+    const bool anyConf = da.confirmed || db.confirmed;
+    bool conflict = false;
+    double off = 0.0;
+    if (da.confirmed) {
+      off = da.offset;
+      if (db.confirmed && std::abs(da.offset + db.offset) > kV3OffsetTol) conflict = true;
+    } else if (db.confirmed) {
+      off = -db.offset;
+    }
+    out.endFound = da.endFound || db.endFound;
+    out.endLadderHits = 0;
+    out.centerLadderHits = std::max(da.startCenterHits, db.startCenterHits);
+    out.alignmentOffset = off;
+    out.endOffset = off;
+    if (anyConf) {
+      out.validAnchorCount = conflict ? 1 : 3;
+      out.score = conflict ? 0.0 : 100.0;
+      out.verdict = (!conflict && !thin) ? AnchorVerdictKind::Dup : AnchorVerdictKind::Uncertain;
+    } else if (da.hasEvidence || db.hasEvidence) {
+      out.validAnchorCount = 1;
+      out.score = 0.0;
+      out.verdict = AnchorVerdictKind::Uncertain;
+    } else {
+      out.validAnchorCount = 0;
+      out.score = 0.0;
+      out.verdict = thin ? AnchorVerdictKind::Uncertain : AnchorVerdictKind::Diff;
+    }
+    out.anchorFrames = a.seq.size() + b.seq.size();
+    const auto t2 = std::chrono::steady_clock::now();
+    out.alignmentMs = std::chrono::duration<double, std::milli>(t2 - t0).count();
+    out.compareMs = 0.0;
+    return out.score;
+  }
+  out.leadingSearchWindow = 300.0;
+  const V3DirEvidence da = v3LongDirection(a, b);
+  const V3DirEvidence db = v3LongDirection(b, a);
+  const bool thin = v3Thin(a, b);
+  const bool anyConf = da.confirmed || db.confirmed;
+  bool conflict = da.conflict || db.conflict;
+  double off = 0.0;
+  if (da.confirmed) {
+    off = da.offset;
+    if (db.confirmed && std::abs(da.offset + db.offset) > kV3OffsetTol) {
+      conflict = true;
+      off = da.offset;
+    }
+  } else if (db.confirmed) {
+    off = -db.offset;
+  }
+  out.endFound = da.endFound || db.endFound;
+  out.endLadderHits = std::max(da.endLadderHits, db.endLadderHits);
+  out.centerLadderHits = std::max(std::max(da.startCenterHits, da.endCenterHits),
+                                  std::max(db.startCenterHits, db.endCenterHits));
+  out.endingMode = EndingMode::Uncertain;
+  out.alignmentOffset = off;
+  out.endOffset = off;
+  if (anyConf && !conflict) {
+    out.validAnchorCount = 2;
+    out.score = anchorVerdictScore(2, true, out.endFound);
+    out.verdict = thin ? AnchorVerdictKind::Uncertain : AnchorVerdictKind::Dup;
+  } else {
+    const bool evidence = da.hasEvidence || db.hasEvidence || conflict;
+    out.validAnchorCount = evidence ? 1 : 0;
+    out.score = anchorVerdictScore(evidence ? 1 : 0, false, out.endFound);
+    if (evidence)
+      out.verdict = AnchorVerdictKind::Uncertain;
+    else
+      out.verdict = thin ? AnchorVerdictKind::Uncertain : AnchorVerdictKind::Diff;
+  }
   out.anchorFrames = a.seq.size() + b.seq.size();
   const auto t2 = std::chrono::steady_clock::now();
-  out.alignmentMs = std::chrono::duration<double, std::milli>(t1 - t0).count();
-  out.compareMs = std::chrono::duration<double, std::milli>(t2 - t1).count();
+  out.alignmentMs = std::chrono::duration<double, std::milli>(t2 - t0).count();
+  out.compareMs = 0.0;
   return out.score;
 }
 }  // namespace msf

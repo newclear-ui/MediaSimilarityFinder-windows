@@ -166,19 +166,21 @@ AnchorVerdictKind anchorVerdictFor(int validMain, bool consistent, bool coveredF
 double temporalAnchorSimilarityV2(const TemporalAnchorIndex& a, const TemporalAnchorIndex& b,
                                   TemporalAnchorV2Result& out);
 // ---- TemporalAnchorV3 (user-specified duration-band + ending-first, measured) ----
-// V1/V2 entry points above are behavior-frozen. V3 is a separate orchestration
-// implementing the user-specified algorithm: duration-band candidate gate,
-// tolerant 3-of-4 start run, ending-first similarity with backward ladders,
-// fixed center/ending reps with 2-of-3 confirmation, offset refinement.
-// Measured on long-form ad captures (20 same pairs + 216 cross pairs):
-// DUP 15 / UNCERTAIN 0 / miss 5, FP 0. Report-only like V2 (no default change).
+// V1/V2 entry points above are behavior-frozen. V3 is a separate, symmetric
+// orchestration: duration-band gate, tolerant 3-of-4 start run, ending-first
+// ladder confirmation, fixed center/ending reps with 2-of-3 confirmation,
+// offset refinement, and a simple 3-zone short-form path.
+// On reference replay of the long-form ad-capture set (20 same pairs + 216
+// cross pairs), the union of the measured start-confirmed and ending-first
+// branches scored DUP 19 / UNCERTAIN 0 / miss 1 with cross FP 0. V3 remains
+// report-only opt-in (no default change, no gate PASS).
 struct TemporalAnchorV3Result : TemporalAnchorResult {
   static constexpr const char* kV3StrategyId = "TemporalAnchorV3";
   bool bandPass = true;       // duration band gate (candidate-level)
-  bool endFound = false;      // ending similarity located
-  double endOffset = 0;       // refined ending-side offset
+  bool endFound = false;      // ending similarity located (either direction)
+  double endOffset = 0;       // refined offset (tB - tA)
   int endLadderHits = 0;      // backward ladder spots hit (of 3)
-  int centerLadderHits = 0;    // center ladder spots hit (of 3)
+  int centerLadderHits = 0;   // center ladder spots hit (of 3)
 };
 // Duration-band gate: shorts (either side < 20 min) pass iff abs diff <= 90 s;
 // long-form passes iff max/min <= 1.2. Pure function (no index needed).
@@ -200,10 +202,12 @@ TolRun orderedSearchTol(const TemporalAnchorIndex& ref, const TemporalAnchorInde
 // frame support; ties keep the closest. Fixes near-miss locks (measured).
 double refineOffsetBySupport(const TemporalAnchorIndex& a, const TemporalAnchorIndex& b,
                              double off, double lo, double hi);
-// Full V3 comparison: band gate, tolerant start, ending-first ladders,
-// fixed center/ending reps with 2-of-3 confirmation, refined offset.
-// DUP requires bandPass + ending found + both ladders >= 2/3 with a
-// consistent offset; ending-found-only is UNCERTAIN; else miss (never forced).
+// Full V3 comparison (symmetric): band gate, short 3-zone or long union of
+// start-confirmed (center ladder + ending reps 2-of-3) and ending-first
+// (backward + center ladder 2-of-3) branches, refined offset, thin guard.
+// DUP requires bandPass, a confirmed branch, consistent offset, and non-thin
+// evidence; partial evidence or thin/dark input stays UNCERTAIN; no evidence
+// is miss (Diff).
 double temporalAnchorSimilarityV3(const TemporalAnchorIndex& a, const TemporalAnchorIndex& b,
                                    TemporalAnchorV3Result& out);
 // Test-visible thresholds.

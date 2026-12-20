@@ -46,12 +46,21 @@ int main() {
   const std::string lead = (d / "lead.mp4").string();
   const std::string reenc = (d / "reenc.mp4").string();
   const std::string other = (d / "other.mp4").string();
+  const std::string v3base = (d / "v3base.mp4").string();
+  const std::string v3lead = (d / "v3lead.mp4").string();
+  const std::string v3reenc = (d / "v3reenc.mp4").string();
   // 30 s textured content.
   if (run("ffmpeg -hide_banner -loglevel error -y -f lavfi -i \"testsrc=size=160x90:rate=10:duration=30,format=yuv420p\" -c:v mpeg4 \"" + base + "\"") != 0) return 1;
   // 10 s black leader + same content (single concat, re-encoded once).
   if (run("ffmpeg -hide_banner -loglevel error -y -f lavfi -i \"color=black:s=160x90:r=10:d=10\" -i \"" + base + "\" -filter_complex \"[0:v][1:v]concat=n=2:v=1:a=0[v]\" -map \"[v]\" -c:v mpeg4 \"" + lead + "\"") != 0) return 1;
   if (run("ffmpeg -hide_banner -loglevel error -y -i \"" + base + "\" -vf scale=128:72 -c:v mpeg4 -q:v 3 \"" + reenc + "\"") != 0) return 1;
   if (run("ffmpeg -hide_banner -loglevel error -y -f lavfi -i \"color=c=red:size=160x90:rate=10:duration=30,format=yuv420p\" -c:v mpeg4 \"" + other + "\"") != 0) return 1;
+  // 0.9.4.175: V3 uses a non-periodic textured fixture. testsrc/testsrc2
+  // repeat at 32x32 pHash resolution (measured short report -> honest
+  // UNCERTAIN); a real-file V3 pin needs content whose zone probes lock once.
+  if (run("ffmpeg -hide_banner -loglevel error -y -f lavfi -i \"mandelbrot=size=160x90:rate=10\" -t 30 -pix_fmt yuv420p -c:v mpeg4 \"" + v3base + "\"") != 0) return 1;
+  if (run("ffmpeg -hide_banner -loglevel error -y -f lavfi -i \"color=black:s=160x90:r=10:d=10\" -i \"" + v3base + "\" -filter_complex \"[0:v][1:v]concat=n=2:v=1:a=0[v]\" -map \"[v]\" -c:v mpeg4 \"" + v3lead + "\"") != 0) return 1;
+  if (run("ffmpeg -hide_banner -loglevel error -y -i \"" + v3base + "\" -vf scale=128:72 -c:v mpeg4 -q:v 3 \"" + v3reenc + "\"") != 0) return 1;
   setEnv("MSF_VIDEO_ANCHOR", "1");
   msf::VideoFingerprintEngine e;
   msf::VideoPolicy pol;
@@ -75,11 +84,16 @@ int main() {
     return ok;
   };
   msf::TemporalAnchorIndex iBase, iLead, iReenc, iOther;
+  msf::TemporalAnchorIndex iV3Base, iV3Lead, iV3Reenc;
   check(buildIdx(base, iBase), "base union index");
   check(buildIdx(lead, iLead), "lead union index");
   check(buildIdx(reenc, iReenc), "reenc union index");
   check(buildIdx(other, iOther), "other union index");
+  check(buildIdx(v3base, iV3Base), "v3 base union index");
+  check(buildIdx(v3lead, iV3Lead), "v3 lead union index");
+  check(buildIdx(v3reenc, iV3Reenc), "v3 reenc union index");
   check(iBase.built && iLead.built && iReenc.built && iOther.built, "all built");
+  check(iV3Base.built && iV3Lead.built && iV3Reenc.built, "all v3 built");
   // Default (unarmed) build must yield byte-identical V3 fingerprints:
   // the union sweep only ADDS anchor frames, never changes V3 samples.
   {
@@ -135,6 +149,32 @@ int main() {
     msf::TemporalAnchorV2Result r;
     msf::temporalAnchorSimilarityV2(iBase, iOther, r);
     check(r.verdict != msf::AnchorVerdictKind::Dup, "stranger not DUP");
+  }
+  // V3 short-form simple path on the non-periodic real decoded indexes.
+  {
+    msf::TemporalAnchorV3Result r;
+    msf::temporalAnchorSimilarityV3(iV3Base, iV3Base, r);
+    std::cout << "  [info] V3 base score=" << r.score << " verdict=" << (int)r.verdict
+              << " valid=" << r.validAnchorCount << " off=" << r.endOffset << "\n";
+    check(r.verdict == msf::AnchorVerdictKind::Dup && r.score >= 87.5, "V3 identical DUP");
+    msf::TemporalAnchorV3Result rLead;
+    msf::temporalAnchorSimilarityV3(iV3Base, iV3Lead, rLead);
+    std::cout << "  [info] V3 lead score=" << rLead.score << " verdict=" << (int)rLead.verdict
+              << " valid=" << rLead.validAnchorCount << " off=" << rLead.endOffset << "\n";
+    check(rLead.verdict == msf::AnchorVerdictKind::Dup, "V3 leader DUP");
+    check(std::abs(rLead.endOffset - 10.0) < 3.0, "V3 leader offset ~10 s");
+    msf::TemporalAnchorV3Result rLeadRev;
+    msf::temporalAnchorSimilarityV3(iV3Lead, iV3Base, rLeadRev);
+    check(rLeadRev.verdict == msf::AnchorVerdictKind::Dup, "V3 leader reverse DUP");
+    check(std::abs(rLeadRev.endOffset + 10.0) < 3.0, "V3 leader reverse offset ~-10 s");
+    msf::TemporalAnchorV3Result rRe;
+    msf::temporalAnchorSimilarityV3(iV3Base, iV3Reenc, rRe);
+    std::cout << "  [info] V3 reenc score=" << rRe.score << " verdict=" << (int)rRe.verdict
+              << " valid=" << rRe.validAnchorCount << "\n";
+    check(rRe.verdict == msf::AnchorVerdictKind::Dup, "V3 reenc DUP");
+    msf::TemporalAnchorV3Result rOther;
+    msf::temporalAnchorSimilarityV3(iV3Base, iOther, rOther);
+    check(rOther.verdict != msf::AnchorVerdictKind::Dup, "V3 stranger not DUP");
   }
   // Gating: default strategy + env on -> no union index.
   {

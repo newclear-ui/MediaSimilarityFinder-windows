@@ -44,8 +44,8 @@ Roadmap은 개발 방향의 뼈대이고, Progress는 실제 위치, 문제, 회
 
 ## 현재 작업 우선순위 / Active Build Queue
 
-> 기준 버전 **0.9.4.174**. 현재 큐는 이 표가 기준이며, 버전별 변경 이력은 `docs/version-index.md` · `docs/build-history/`에 있다.
-> 0.9.4.169–.174는 V/TemporalAnchor 계열이고 전부 실험 opt-in(기본값 LegacyV3)이다. Gate PASS 선언은 없다.
+> 기준 버전 **0.9.4.175**. 현재 큐는 이 표가 기준이며, 버전별 변경 이력은 `docs/version-index.md` · `docs/build-history/`에 있다.
+> 0.9.4.169–.175는 V/TemporalAnchor 계열이고 전부 실험 opt-in(기본값 LegacyV3)이다. Gate PASS 선언은 없다.
 
 | 우선순위 | 작업 | 상태 |
 | --- | --- | --- |
@@ -92,7 +92,7 @@ Roadmap은 개발 방향의 뼈대이고, Progress는 실제 위치, 문제, 회
 
 ## 현재 상태
 
-- 기준 버전: **0.9.4.174**
+- 기준 버전: **0.9.4.175**
 - 80줄 현재 상태 요약: [`docs/state/current.ko.md`](state/current.ko.md)
 - 완료된 버전별 상세: [`docs/development-progress-detail.ko.md`](development-progress-detail.ko.md)
 
