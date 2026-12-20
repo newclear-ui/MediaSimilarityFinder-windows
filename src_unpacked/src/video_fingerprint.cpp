@@ -29,8 +29,11 @@ static std::string quickIdentity(const std::string& path){std::ifstream f(path_f
 // over an async pool, so a shared static would race.
 struct VideoSimWorkspace{
   std::vector<double> hamming, ssim, out;
-  std::vector<std::size_t> map;
   std::vector<std::uint8_t> pa, pb;
+  // 0.9.4.178 (P2): block-coalesced SSIM row precompute. Reused buffers,
+  // same allocation policy as the row workspace above.
+  std::vector<double> blockHam, candScores;
+  std::vector<std::size_t> rowStart, rowCount, candCols, gpuRow, gpuCol, gpuRef;
 };
 static VideoSimWorkspace& simWorkspace(){ thread_local VideoSimWorkspace ws; return ws; }
 // 0.9.4.168 (decision: V3 adopted, legacy behind MSF_VIDEO_KEPT=legacy).
@@ -902,75 +905,130 @@ double video_similarity(const VideoFingerprint&a,const VideoFingerprint&b,const 
   std::vector<double> dumpHam, dumpSsim, dumpFin;
   if(dump){ dumpHam.assign(n*m,0); dumpSsim.assign(n*m,-1); dumpFin.assign(n*m,0); }
   VideoSimWorkspace& ws=simWorkspace();
-  for(std::size_t i=1;i<=n;++i){
-   cur[0]=0;
-   ws.hamming.assign(m,0); ws.ssim.assign(m,-1);
-   std::vector<double>& hamming=ws.hamming;
-   std::vector<double>& ssim=ws.ssim;
-   for(std::size_t j=1;j<=m;++j){
-    double sim=hash_similarity(x.hashes[i-1],y.hashes[j-1]);
-    std::uint64_t xm=(i-1<x.mirrorHashes.size()?x.mirrorHashes[i-1]:0), ym=(j-1<y.mirrorHashes.size()?y.mirrorHashes[j-1]:0);
-    if(xm) sim=std::max(sim,hash_similarity(xm,y.hashes[j-1]));
-    if(ym) sim=std::max(sim,hash_similarity(x.hashes[i-1],ym));
-    if(xm&&ym) sim=std::max(sim,hash_similarity(xm,ym));
-    hamming[j-1]=sim;
-    if(sim>=threshold){ rawRow[i-1]=1; rawCol[j-1]=1; }
-    if(dump) dumpHam[(i-1)*m+(j-1)]=sim;
-   }
-   if(useSsim&&options.gpu){
-    ws.map.clear(); ws.pa.clear(); ws.pb.clear();
-    std::vector<std::uint8_t>& pa=ws.pa;
-    std::vector<std::uint8_t>& pb=ws.pb;
-    std::vector<std::size_t>& map=ws.map;
-    for(std::size_t j=0;j<m;++j) if(hamming[j]>=threshold&&xHas[i-1]&&yHas[j]){
-      map.push_back(j);
-      pa.insert(pa.end(),&x.thumb48[(i-1)*kPx],&x.thumb48[i*kPx]);
-      pb.insert(pb.end(),&y.thumb48[j*kPx],&y.thumb48[(j+1)*kPx]);
+  // 0.9.4.178 (P2): coalesce ssimBatchPair work across rows. Each row used to
+  // issue its own upload/kernel/sync once it had >=8 gated cells; rows keep
+  // the same gate and accounting, but eligible rows in a 32-row block are
+  // packed into bounded GPU batches. Scores and DP order are unchanged.
+  constexpr std::size_t kRowBlock=32;
+  constexpr std::size_t kGpuPairBatch=4096;
+  const bool gpuSsimPath=useSsim&&options.gpu!=nullptr;
+  for(std::size_t block0=0;block0<n;block0+=kRowBlock){
+   const std::size_t block1=std::min(n,block0+kRowBlock);
+   if(gpuSsimPath){
+    const std::size_t blockRows=block1-block0;
+    ws.blockHam.resize(blockRows*m);
+    ws.rowStart.resize(blockRows);
+    ws.rowCount.assign(blockRows,0);
+    ws.candCols.clear();
+    for(std::size_t r=0;r<blockRows;++r){
+     const std::size_t i=block0+r;
+     ws.rowStart[r]=ws.candCols.size();
+     for(std::size_t j=0;j<m;++j){
+      double sim=hash_similarity(x.hashes[i],y.hashes[j]);
+      std::uint64_t xm=(i<x.mirrorHashes.size()?x.mirrorHashes[i]:0), ym=(j<y.mirrorHashes.size()?y.mirrorHashes[j]:0);
+      if(xm) sim=std::max(sim,hash_similarity(xm,y.hashes[j]));
+      if(ym) sim=std::max(sim,hash_similarity(x.hashes[i],ym));
+      if(xm&&ym) sim=std::max(sim,hash_similarity(xm,ym));
+      ws.blockHam[r*m+j]=sim;
+      if(sim>=threshold&&xHas[i]&&yHas[j]){ ws.candCols.push_back(j); ++ws.rowCount[r]; }
+     }
     }
-    if(!map.empty()){
-      // 0.9.4.158 (P2): account offered vs executed GPU work separately.
-      // gpuPairs stays as the legacy offered-count for telemetry continuity.
-      if(options.stats){ options.stats->gpuPairs+=map.size(); options.stats->gpuSubmitted+=map.size(); }
-      // 0.9.4.164 (P2): time ONLY the actual ssimBatch call. Previously the
-      // clock wrapped the size gate too, so sub-threshold rows added
-      // packing/branch time to gpuMs without ever touching the GPU.
-      // Sub-threshold and failed batches are attributed separately below.
-      bool ok=false;
-      if(map.size()>=8){
-        const auto t0=std::chrono::steady_clock::now();
-        ws.out.resize(map.size());
-        std::vector<double>& out=ws.out;
-        if(options.gpuActivity) options.gpuActivity->store(true,std::memory_order_relaxed);
-        ok=options.gpu->ssimBatchPair(pa.data(),pb.data(),map.size(),out.data());
-        if(options.gpuActivity) options.gpuActivity->store(false,std::memory_order_relaxed);
-        if(options.stats){ options.stats->gpuMs+=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-t0).count(); }
-        if(ok){
-         if(options.stats){ options.stats->gpuUsed=true; options.stats->gpuCompleted+=map.size(); }
-         for(std::size_t k=0;k<map.size();++k) ssim[map[k]]=100.0*out[k];
-        } else if(options.stats) options.stats->failedBatchPairs+=map.size();
-      } else if(options.stats) options.stats->smallBatchPairs+=map.size();
-      if(!ok && options.stats) options.stats->gpuFallback=true;
+    ws.gpuRow.clear(); ws.gpuCol.clear(); ws.gpuRef.clear();
+    for(std::size_t r=0;r<blockRows;++r){
+     const std::size_t count=ws.rowCount[r];
+     if(!count) continue;
+     // 0.9.4.158/164 (P2) accounting stays row-equivalent: offered pairs are
+     // submitted either to the small-batch CPU path or to a GPU batch below.
+     if(options.stats){ options.stats->gpuPairs+=count; options.stats->gpuSubmitted+=count; }
+     if(count>=8){
+      const std::size_t start=ws.rowStart[r];
+      for(std::size_t k=0;k<count;++k){
+       ws.gpuRow.push_back(block0+r);
+       ws.gpuCol.push_back(ws.candCols[start+k]);
+       ws.gpuRef.push_back(start+k);
+      }
+     } else if(options.stats){
+      options.stats->smallBatchPairs+=count;
+      options.stats->gpuFallback=true;
+     }
+    }
+    ws.candScores.assign(ws.candCols.size(),-1.0);
+    for(std::size_t c0=0;c0<ws.gpuRef.size();c0+=kGpuPairBatch){
+     const std::size_t cn=std::min(kGpuPairBatch,ws.gpuRef.size()-c0);
+     ws.pa.resize(cn*kPx); ws.pb.resize(cn*kPx);
+     for(std::size_t k=0;k<cn;++k){
+      const std::size_t idx=c0+k;
+      const std::size_t row=ws.gpuRow[idx], col=ws.gpuCol[idx];
+      std::memcpy(ws.pa.data()+k*kPx,&x.thumb48[row*kPx],kPx);
+      std::memcpy(ws.pb.data()+k*kPx,&y.thumb48[col*kPx],kPx);
+     }
+     ws.out.resize(cn);
+     const auto t0=std::chrono::steady_clock::now();
+     if(options.gpuActivity) options.gpuActivity->store(true,std::memory_order_relaxed);
+     const bool ok=options.gpu->ssimBatchPair(ws.pa.data(),ws.pb.data(),static_cast<std::uint64_t>(cn),ws.out.data());
+     if(options.gpuActivity) options.gpuActivity->store(false,std::memory_order_relaxed);
+     if(options.stats){ options.stats->gpuMs+=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-t0).count(); }
+     if(ok){
+      if(options.stats){ options.stats->gpuUsed=true; options.stats->gpuCompleted+=cn; }
+      for(std::size_t k=0;k<cn;++k) ws.candScores[ws.gpuRef[c0+k]]=ws.out[k];
+     } else if(options.stats){
+      options.stats->failedBatchPairs+=cn;
+      options.stats->gpuFallback=true;
+     }
     }
    }
-   for(std::size_t j=1;j<=m;++j){
-    double sim=hamming[j-1];
-    if(sim>=threshold&&useSsim&&xHas[i-1]&&yHas[j-1]){
+   for(std::size_t i=block0+1;i<=block1;++i){
+    const std::size_t r=i-1-block0;
+    cur[0]=0;
+    ws.hamming.assign(m,0); ws.ssim.assign(m,-1);
+    std::vector<double>& hamming=ws.hamming;
+    std::vector<double>& ssim=ws.ssim;
+    if(gpuSsimPath){
+     for(std::size_t j=0;j<m;++j){
+      const double sim=ws.blockHam[r*m+j];
+      hamming[j]=sim;
+      if(sim>=threshold){ rawRow[i-1]=1; rawCol[j]=1; }
+      if(dump) dumpHam[(i-1)*m+j]=sim;
+     }
+     if(ws.rowCount[r]>=8){
+      const std::size_t start=ws.rowStart[r];
+      for(std::size_t k=0;k<ws.rowCount[r];++k){
+       const double sc=ws.candScores[start+k];
+       if(sc>=0.0) ssim[ws.candCols[start+k]]=100.0*sc;
+      }
+     }
+    } else {
+     for(std::size_t j=0;j<m;++j){
+      double sim=hash_similarity(x.hashes[i-1],y.hashes[j]);
+      std::uint64_t xm=(i-1<x.mirrorHashes.size()?x.mirrorHashes[i-1]:0), ym=(j<y.mirrorHashes.size()?y.mirrorHashes[j]:0);
+      if(xm) sim=std::max(sim,hash_similarity(xm,y.hashes[j]));
+      if(ym) sim=std::max(sim,hash_similarity(x.hashes[i-1],ym));
+      if(xm&&ym) sim=std::max(sim,hash_similarity(xm,ym));
+      hamming[j]=sim;
+      if(sim>=threshold){ rawRow[i-1]=1; rawCol[j]=1; }
+      if(dump) dumpHam[(i-1)*m+j]=sim;
+     }
+    }
+    for(std::size_t j=1;j<=m;++j){
+     double sim=hamming[j-1];
+     if(sim>=threshold&&useSsim&&xHas[i-1]&&yHas[j-1]){
       double s=ssim[j-1];
       if(s<0){
-        // 0.9.4.162 (P1): CPU fallback MSSIM time. Runs when there is no
-        // GPU, the batch is sub-threshold, or ssimBatch failed.
-        const auto ft0=std::chrono::steady_clock::now();
-        s=100.0*std::max(frame_ssim(&x.thumb48[(i-1)*kPx],&y.thumb48[(j-1)*kPx],kT,kT),frame_ssim(&x.thumb48[(i-1)*kPx],&yFlip[(j-1)*kPx],kT,kT));
-        if(options.stats) options.stats->cpuMs+=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-ft0).count();
+       // 0.9.4.162 (P1): CPU fallback MSSIM time. Runs when there is no
+       // GPU, the batch is sub-threshold, or ssimBatch failed.
+       const auto ft0=std::chrono::steady_clock::now();
+       s=100.0*std::max(frame_ssim(&x.thumb48[(i-1)*kPx],&y.thumb48[(j-1)*kPx],kT,kT),frame_ssim(&x.thumb48[(i-1)*kPx],&yFlip[(j-1)*kPx],kT,kT));
+       if(options.stats) options.stats->cpuMs+=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-ft0).count();
       }
       if(dump) dumpSsim[(i-1)*m+(j-1)]=s;
       sim=0.4*sim+0.6*s;
+     }
+     if(sim>=covGate){ rowCovered[i-1]=1; colCovered[j-1]=1; }
+     if(dump) dumpFin[(i-1)*m+(j-1)]=sim;
+     double timePenalty=0;if(i-1<x.timestamps.size()&&j-1<y.timestamps.size()&&tol>0){if(i>1&&j>1){double dx=x.timestamps[i-1]-x.timestamps[i-2];double dy=y.timestamps[j-1]-y.timestamps[j-2];double dt=std::abs(dx-dy);timePenalty=std::min(20.0,20.0*dt/tol);}}double match=(sim>=threshold?sim:sim-100.0)-timePenalty;if(bonus>0&&xa[i-1]&&yb[j-1])match+=bonus;cur[j]=std::max({0.0,prev[j-1]+match,prev[j]-gap,cur[j-1]-gap});best=std::max(best,cur[j]);
     }
-    if(sim>=covGate){ rowCovered[i-1]=1; colCovered[j-1]=1; }
-    if(dump) dumpFin[(i-1)*m+(j-1)]=sim;
-    double timePenalty=0;if(i-1<x.timestamps.size()&&j-1<y.timestamps.size()&&tol>0){if(i>1&&j>1){double dx=x.timestamps[i-1]-x.timestamps[i-2];double dy=y.timestamps[j-1]-y.timestamps[j-2];double dt=std::abs(dx-dy);timePenalty=std::min(20.0,20.0*dt/tol);}}double match=(sim>=threshold?sim:sim-100.0)-timePenalty;if(bonus>0&&xa[i-1]&&yb[j-1])match+=bonus;cur[j]=std::max({0.0,prev[j-1]+match,prev[j]-gap,cur[j-1]-gap});best=std::max(best,cur[j]);
+    std::swap(prev,cur);
    }
-   std::swap(prev,cur);
   }
   // 0.9.4.167 (V4): coverage accounting (report-only by default). Short- and
   // long-side gated fractions plus the count of independent covered runs on

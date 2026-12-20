@@ -24,6 +24,7 @@
 
 - D3D11VA가 현재 vcpkg FFmpeg에서 바로 동작한다(실측: H.264 → `pix_fmt: d3d11`, 90프레임·0에러·26.3x, 디바이스 메모리 유지). h264_d3d11va 래퍼는 없으나 SW 디코더의 get_format hwaccel 경로로 고정기능 디코더가 동작한다. 벤더 중립(Intel/AMD/NVIDIA).
 - 0.9.4.176: vcpkg FFmpeg 9.0.2에 D3D12VA도 포함된다. `MSF_VIDEO_HW=d3d12va`로 `AV_HWDEVICE_TYPE_D3D12VA`/`AV_PIX_FMT_D3D12`를 opt-in 선택하며 기본값은 D3D11VA 유지. `video_hw_decode_test`가 H.264 픽스처에서 두 경로 모두 SW와 동일 지문임을 고정한다. 150파일 전체 처리량 비교는 미측정.
+- 0.9.4.178: temporal 검증의 GPU MSSIM은 행마다 `ssimBatchPair()`를 호출하지 않고 32행 블록의 후보를 최대 4096쌍 공유 배치로 묶어 호출한다(결과 역매핑, DP/통계/CPU fallback 동일). 12×14 400회 중앙값 329.71→103.27 ms(3.193×), DTW GPU 4.9277→2.0456 ms(2.409×). pinned host staging은 대용량 배치 이득 없음으로 보류.
 - 0.9.4.177: `framesAt()`은 디코드 프레임이 실제 샘플 타임스탬프에 맞을 때까지 `av_hwframe_transfer_data`를 지연한다(버려지는 중간 프레임은 다운로드 안 함). 필드 f44 decoded 26,860 vs sampled 113. 단계 분리 `hwDownloadMs`(D3D11VA 4.24초 / D3D12VA 0.45초)와 `swsMs`를 additive `videos.*` 텔레메트리로 노출. D3D11 VideoProcessor 96×96 GPU 스케일 시험은 gray 평균절대차 10.44·최대 121·해시 불일치로 기각·제거.
 - D3D11 → CUDA zero-copy 경로는 추가 SDK 없이 열려 있다(`cuGraphicsD3D11RegisterResource`, 설치된 툴킷의 `cuda.h`에 존재). D3D11VA 디코드 → D3D11 텍스처 → CUDA 등록 → 기존 pHash/SSIM 커널 직결.
 - 디바이스 상주 전처리 수단은 NPP를 사용한다(툴킷 포함: `nppiResizeSqrPixel_8u_C1R`, `nppiNV12ToRGB_*`, `nppiFilterBoxBorder_8u_C1R`). CV-CUDA는 네이티브 Windows 미지원으로 제외한다.

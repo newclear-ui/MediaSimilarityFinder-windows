@@ -76,6 +76,70 @@ int main() {
     if (st.cpuMs != 0.0) { std::cerr << "unexpected cpu fallback on gpu path\n"; return 5; }
   }
 
+  // 0.9.4.178 (P2): row-coalesced SSIM batches across both the 32-row block
+  // boundary and the 4096-pair chunk boundary (40x140 = 5600 candidates).
+  // CPU/GPU scores must agree and all eligible pairs must complete on GPU.
+  if (available) {
+    constexpr std::size_t BN = 40, BM = 140;
+    auto fillThumb = [](std::size_t idx) {
+      std::vector<std::uint8_t> t(kPx);
+      std::uint64_t s = 0x9E3779B97F4A7C15ULL ^ (idx * 0xBF58476D1CE4E5B9ULL);
+      for (std::size_t k = 0; k < kPx; ++k) {
+        s = s * 6364136223846793005ULL + 1442695040888963407ULL;
+        t[k] = static_cast<std::uint8_t>(1 + ((s >> 33) % 254));
+      }
+      return t;
+    };
+    msf::VideoFingerprint ba, bb;
+    ba.timestamps.resize(BN); bb.timestamps.resize(BM);
+    for (std::size_t i = 0; i < BN; ++i) {
+      ba.timestamps[i] = static_cast<double>(i);
+      ba.hashes.push_back(0x1111111111111111ULL);
+      ba.mirrorHashes.push_back(0);
+    }
+    ba.thumb48.reserve(BN * kPx);
+    for (std::size_t i = 0; i < BN; ++i) {
+      const auto t = fillThumb(i);
+      ba.thumb48.insert(ba.thumb48.end(), t.begin(), t.end());
+    }
+    bb.thumb48.reserve(BM * kPx);
+    for (std::size_t j = 0; j < BM; ++j) {
+      bb.timestamps[j] = static_cast<double>(j);
+      bb.hashes.push_back(0x1111111111111111ULL);
+      bb.mirrorHashes.push_back(0);
+      if (j < BN) {
+        bb.thumb48.insert(bb.thumb48.end(), ba.thumb48.begin() + j * kPx,
+                          ba.thumb48.begin() + (j + 1) * kPx);
+      } else {
+        const auto t = fillThumb(j);
+        bb.thumb48.insert(bb.thumb48.end(), t.begin(), t.end());
+      }
+    }
+    msf::VideoSimilarityOptions bo;
+    bo.thresholdPercent = 50.0;
+    const double cpuB = msf::video_similarity(ba, bb, bo);
+    msf::VideoSimilarityStats bst;
+    auto bgo = bo; bgo.gpu = &gpu; bgo.stats = &bst;
+    const double gpuB = msf::video_similarity(ba, bb, bgo);
+    if (!(cpuB > 50.0) || std::abs(cpuB - gpuB) > 0.2) {
+      std::cerr << "row-batch gpu mismatch cpu=" << cpuB << " gpu=" << gpuB << "\n"; return 6;
+    }
+    if (bst.gpuSubmitted != BN * BM || bst.gpuCompleted != BN * BM ||
+        bst.smallBatchPairs != 0 || bst.failedBatchPairs != 0 ||
+        bst.cpuMs != 0.0 || !bst.gpuUsed || bst.gpuFallback) {
+      std::cerr << "row-batch accounting wrong submitted=" << bst.gpuSubmitted
+                << " completed=" << bst.gpuCompleted << " small=" << bst.smallBatchPairs
+                << " failed=" << bst.failedBatchPairs << " cpuMs=" << bst.cpuMs << "\n";
+      return 6;
+    }
+    auto bgo2 = bo; bgo2.gpu = &gpu;
+    if (msf::video_similarity(ba, bb, bgo2) != gpuB) {
+      std::cerr << "row-batch gpu nondeterministic\n"; return 6;
+    }
+    std::cout << "  [ok] row-batch block+chunk pairs=" << bst.gpuCompleted
+              << " score=" << gpuB << "\n";
+  }
+
   // 0.9.4.162 (P1): CPU-fallback MSSIM time is measured, not zero.
   {
     msf::VideoSimilarityStats st;
