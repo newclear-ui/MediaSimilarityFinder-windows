@@ -522,6 +522,11 @@ SearchReport MediaSearchEngine::scan(const std::string& root,unsigned maxDistanc
   // C3: hoisted for finishScan (trigger needs path + identity + estimate).
   std::string profPath;
   ProfileIdentity profIdentity;
+  // 0.9.4.184: adaptive video-decode policy (AUTO HW/SW). The profile is the
+  // persistent baseline; without a usable stored probe the engine probes on
+  // the first uncached video file and persists the result at scan finish.
+  bool decodeProfileKnown = false;
+  bool decodePreferHardware = true;
   {
     ProfileIdentity profCur;
     profCur.cpuModel = detectCpuModel();
@@ -539,6 +544,12 @@ SearchReport MediaSearchEngine::scan(const std::string& root,unsigned maxDistanc
     ProfileMatch profVerdict = ProfileMatch::Missing;
     if (!profPath.empty() && profStore.load(profPath))
       profVerdict = profStore.classify(profCur, PerformanceProfile::kDefaultMaxAgeDays, nowSec);
+    if (profStore.hasProfile() &&
+        (profVerdict == ProfileMatch::Exact || profVerdict == ProfileMatch::Soft) &&
+        videoDecodeProfileUsable(profStore.profile().videoDecode)) {
+      decodeProfileKnown = true;
+      decodePreferHardware = profStore.profile().videoDecode.preferHardware;
+    }
     const bool profileMetricGap = profStore.hasProfile() && profileNeedsCalibration(profStore.profile(), policy_.gpuEnabled, schedHw.gpuAvailable);
     const bool needsCalibration = profVerdict == ProfileMatch::Missing || profVerdict == ProfileMatch::Hard || profVerdict == ProfileMatch::Stale || profileMetricGap;
     if (needsCalibration && !profPath.empty()) {
@@ -555,7 +566,11 @@ SearchReport MediaSearchEngine::scan(const std::string& root,unsigned maxDistanc
         profCalib = calibrator.run(ccfg, &videoGpu_);
         profCalibrated = true;
         ProfileStore writer;
-        writer.setProfile(profCalib.profile);
+        PerformanceProfile calibProfile = profCalib.profile;
+        // Recalibration for a throughput gap keeps an existing usable decode
+        // probe; a Hard/Missing/Stale identity must not inherit it.
+        if (decodeProfileKnown) calibProfile.videoDecode = profStore.profile().videoDecode;
+        writer.setProfile(std::move(calibProfile));
         // GPT Fix / C4.1: incomplete retry never overwrites an existing profile.
         const bool candidateComplete = calibrationUsableForUpdate(profCalib) || (!profStore.hasProfile() && profCalib.attempted && profCalib.failedStage.empty());
         if(candidateComplete) writer.save(profPath);
@@ -585,6 +600,10 @@ SearchReport MediaSearchEngine::scan(const std::string& root,unsigned maxDistanc
       }
     }
   }
+  // 0.9.4.184: hand the scan's decode policy to video workers. Unset-profile
+  // AUTO enables one bounded HW-vs-SW probe on the first uncached video;
+  // CPU-only/GPU-off policy forces software without probing.
+  videoEngine_.setAdaptiveDecodeConfig(policy_.gpuEnabled, decodeProfileKnown, decodePreferHardware);
   scheduler_.reset();
   schedCpuWin_.clear();
   schedGpuWin_.clear();
@@ -707,6 +726,38 @@ SearchReport MediaSearchEngine::scan(const std::string& root,unsigned maxDistanc
     // "pending" must not include files that settled as analysis failures: they are
     // accounted for separately as a failed state, not as work still outstanding.
     const std::size_t pending = (r.scanned > r.analyzed + r.failed) ? r.scanned - r.analyzed - r.failed : 0;
+    // 0.9.4.184: persist the AUTO video-decode probe into the machine-wide
+    // PerformanceProfile.ini (additive [videoDecode] section). Probe failure
+    // or explicit env overrides leave the existing profile untouched.
+    if (!profPath.empty()) {
+      try {
+        VideoDecodeProbeResult probe;
+        if (videoEngine_.takeDecodeProbeResult(probe) && probe.valid) {
+          ProfileStore writer;
+          PerformanceProfile p;
+          if (!writer.load(profPath)) {
+            p.identity = profIdentity;
+            p.id = ProfileStore::deriveId(p.identity);
+          } else {
+            p = writer.profile();
+          }
+          p.videoDecode.measured = true;
+          p.videoDecode.preferHardware = probe.preferHardware;
+          p.videoDecode.parityOk = probe.parityOk;
+          p.videoDecode.backend = probe.backend;
+          p.videoDecode.probeFrames = probe.frames;
+          p.videoDecode.hwProbeMs = probe.hwMs;
+          p.videoDecode.swProbeMs = probe.swMs;
+          p.videoDecode.hwFps = probe.hwFps;
+          p.videoDecode.swFps = probe.swFps;
+          p.videoDecode.measuredAt = (long long)std::time(nullptr);
+          writer.setProfile(std::move(p));
+          writer.save(profPath);
+        }
+      } catch (...) {
+        // A profile update must never fail a scan.
+      }
+    }
     telemetry_.setFileProgress(r.scanned, r.analyzed, pending);
     // B1: record the scheduler decision (initial == current; live adjustment
     // arrives in B2+). Fallbacks accumulate image + video backend fallbacks.

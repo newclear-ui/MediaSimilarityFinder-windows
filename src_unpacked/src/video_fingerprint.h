@@ -9,6 +9,7 @@
 #include <list>
 #include <unordered_map>
 #include <mutex>
+#include <condition_variable>
 #include <atomic>
 namespace msf {
 class GpuBackend;
@@ -91,6 +92,20 @@ struct VideoBuildStats {
   bool planSparseRejected=false;    // sparse was attempted and rejected
   long long planSparseSeeks=0, planSparseDecoded=0, planSparseLandingViolations=0;
 };
+// 0.9.4.184: result of the bounded D3D11VA-vs-software decode probe used by
+// AUTO video decode. PRE-REGISTERED: no user file is written; only a short
+// prefix window of the first uncached eligible video is decoded twice.
+struct VideoDecodeProbeResult {
+  bool valid=false;            // a usable timed comparison exists
+  bool preferHardware=false;   // HW decoded and was >= 5% faster (and parity OK)
+  bool hwUsed=false;           // the HW instance actually produced HW frames
+  bool parityOk=false;         // sampled HW/SW 96x96 + 32x32 frames identical
+  std::string backend;         // hardware backend tested (e.g. "d3d11va")
+  int frames=0;                // sampled frames in the probe window
+  double hwMs=0, swMs=0;       // total open+short-sweep+close wall per backend
+  double hwFps=0, swFps=0;     // decoded frames / second
+  std::string reason;          // measurement or fallback reason
+};
 struct VideoSimilarityStats { bool gpuUsed=false; bool gpuFallback=false; double gpuMs=0; std::size_t gpuPairs=0;
   // 0.9.4.158 (P2): gpuPairs historically counted every Hamming-gated pair
   // offered to the GPU path, including sub-threshold batches (<8) that ran
@@ -162,6 +177,15 @@ public:
   // 0.9.4.156: video comparison policy (GUI Video tab). Stored per engine
   // and applied at build start (run snapshot). Default = Auto recommended.
   void setVideoPolicy(const VideoPolicy& p) const;
+  // 0.9.4.184: configure AUTO video-decode policy for this scan. Unconfigured
+  // engines keep the legacy environment-only behavior (direct tests are
+  // unchanged). gpuEnabled=false (CPU-only / GPU off) forces software;
+  // profileKnown reuses a measured profile preference; otherwise the first
+  // uncached video is probed once (HW vs SW) and the decision is cached for
+  // the rest of the scan. takeDecodeProbeResult() returns the measurement for
+  // persistence into PerformanceProfile.ini.
+  void setAdaptiveDecodeConfig(bool gpuEnabled, bool profileKnown, bool profilePreferHardware) const;
+  bool takeDecodeProbeResult(VideoDecodeProbeResult& out) const;
  bool openPersistentCache(const std::string& sqlitePath) const;
  void closePersistentCache() const;
  void clearCache() const;
@@ -199,6 +223,20 @@ private:
   void savePersistent(const std::string&,std::uint64_t,std::uint64_t,const VideoFingerprint&,const VideoCropFingerprint*) const;
   bool memoryLookup(const std::string&,std::uint64_t,std::uint64_t,VideoFingerprint&,VideoCropFingerprint*,bool) const;
   void memoryStore(const std::string&,std::uint64_t,std::uint64_t,const VideoFingerprint&,const VideoCropFingerprint*,const TemporalAnchorIndex* anchor=nullptr) const;
+  // 0.9.4.184: adaptive decode state (protected by decodeMutex_). build() is
+  // called concurrently by video workers, so only one worker runs the probe
+  // while others wait for the scan-level decision.
+  mutable std::mutex decodeMutex_;
+  mutable std::condition_variable decodeCv_;
+  mutable bool decodeAdaptive_ = false;
+  mutable bool decodeGpuEnabled_ = true;
+  mutable bool decodeProfileKnown_ = false;
+  mutable bool decodePreferHardware_ = true;
+  mutable int decodeState_ = 2; // 0 undecided, 1 probing, 2 decided
+  mutable bool decodeProbeValid_ = false;
+  mutable VideoDecodeProbeResult decodeProbeResult_;
+  bool resolveDecodeMode(const std::string& path, const std::atomic<bool>* cancel, bool& forceSoftware) const;
+  VideoDecodeProbeResult probeDecodeBackends(const std::string& path) const;
 };
 double video_similarity(const VideoFingerprint&,const VideoFingerprint&,const VideoSimilarityOptions& options={});
 double video_crop_similarity(const VideoFingerprint&, const VideoCropFingerprint&, const VideoFingerprint&, const VideoCropFingerprint&, const VideoSimilarityOptions& options={});

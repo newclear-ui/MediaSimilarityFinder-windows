@@ -219,7 +219,7 @@ if (!std::strcmp(key,"help")) return S("도움말","Help");
   if (!std::strcmp(key,"hwOff")) return S("SW 디코드","SW decode");
   if (!std::strcmp(key,"hwLive")) return S("HW 처리 %1","HW processing %1");
   if (!std::strcmp(key,"hwDecode")) return S("하드웨어 디코드","Hardware decode");
-  if (!std::strcmp(key,"hwDecodeTip")) return S("가능하면 GPU/하드웨어로 영상 디코드 (끄면 CPU 소프트웨어 디코드)","Decode video with GPU/hardware when available (off = CPU software decode)");
+  if (!std::strcmp(key,"hwDecodeTip")) return S("가능하면 GPU/하드웨어로 영상 디코드, 실제 HW/SW 속도를 비교해 AUTO 선택 (끄면 CPU 소프트웨어 디코드)","Compare HW/SW decode speed and choose automatically when possible (off = CPU software decode)");
   if (!std::strcmp(key,"gpuAccel")) return S("가속 중","Accelerating");
   if (!std::strcmp(key,"gpuStop")) return S("정지","Stopped");
   if (!std::strcmp(key,"gpuWait")) return S("대기","Idle");

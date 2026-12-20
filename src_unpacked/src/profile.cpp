@@ -204,6 +204,17 @@ bool ProfileStore::load(const std::string& path) {
     else if (q == "lastUpdate.oldProfileId") { p.lastUpdate.oldProfileId = dval; p.lastUpdate.present = true; }
     else if (q == "lastUpdate.oldConfidence") { if (!parseDouble(dval, p.lastUpdate.oldConfidence)) return false; p.lastUpdate.present = true; }
     else if (q == "lastUpdate.newConfidence") { if (!parseDouble(dval, p.lastUpdate.newConfidence)) return false; p.lastUpdate.present = true; }
+    // 0.9.4.184: additive adaptive video-decode probe section.
+    else if (q == "videoDecode.measured") { long long v = 0; if (!parseLong(dval, v)) return false; p.videoDecode.measured = (v != 0); }
+    else if (q == "videoDecode.preferHardware") { long long v = 0; if (!parseLong(dval, v)) return false; p.videoDecode.preferHardware = (v != 0); }
+    else if (q == "videoDecode.parityOk") { long long v = 0; if (!parseLong(dval, v)) return false; p.videoDecode.parityOk = (v != 0); }
+    else if (q == "videoDecode.backend") p.videoDecode.backend = dval;
+    else if (q == "videoDecode.probeFrames") { long long v = 0; if (!parseLong(dval, v)) return false; p.videoDecode.probeFrames = (int)v; }
+    else if (q == "videoDecode.hwProbeMs") { if (!parseDouble(dval, p.videoDecode.hwProbeMs)) return false; }
+    else if (q == "videoDecode.swProbeMs") { if (!parseDouble(dval, p.videoDecode.swProbeMs)) return false; }
+    else if (q == "videoDecode.hwFps") { if (!parseDouble(dval, p.videoDecode.hwFps)) return false; }
+    else if (q == "videoDecode.swFps") { if (!parseDouble(dval, p.videoDecode.swFps)) return false; }
+    else if (q == "videoDecode.measuredAt") { long long v = 0; if (!parseLong(dval, v)) return false; p.videoDecode.measuredAt = v; }
     // Unknown keys/sections ignored: forward compatibility for new fields.
   }
   if (!seenVersion) return false;
@@ -257,6 +268,22 @@ bool ProfileStore::save(const std::string& path) {
       o << "oldProfileId=" << escapeIni(profile_.lastUpdate.oldProfileId) << "\n";
       o << "oldConfidence=" << profile_.lastUpdate.oldConfidence << "\n";
       o << "newConfidence=" << profile_.lastUpdate.newConfidence << "\n";
+    }
+    // 0.9.4.184: only write the adaptive video-decode probe section after a
+    // real measurement; unmeasured profiles keep the old file shape.
+    if (profile_.videoDecode.measured) {
+      const auto& vd = profile_.videoDecode;
+      o << "[videoDecode]\n";
+      o << "measured=1\n";
+      o << "preferHardware=" << (vd.preferHardware ? 1 : 0) << "\n";
+      o << "parityOk=" << (vd.parityOk ? 1 : 0) << "\n";
+      o << "backend=" << escapeIni(vd.backend) << "\n";
+      o << "probeFrames=" << vd.probeFrames << "\n";
+      o << "hwProbeMs=" << vd.hwProbeMs << "\n";
+      o << "swProbeMs=" << vd.swProbeMs << "\n";
+      o << "hwFps=" << vd.hwFps << "\n";
+      o << "swFps=" << vd.swFps << "\n";
+      o << "measuredAt=" << vd.measuredAt << "\n";
     }
     std::ofstream f(tmp, std::ios::binary | std::ios::trunc);
     if (!f) return false;

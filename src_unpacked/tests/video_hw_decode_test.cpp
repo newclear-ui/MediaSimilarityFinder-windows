@@ -114,6 +114,27 @@ int main(int argc, char** argv) {
   if (int rc = checkHw("nvdec", "nvdec", "nvdec", 16)) return rc;
   if (int rc = checkHw("vulkan", "vulkan", "vulkan", 20)) return rc;
   setEnv("MSF_VIDEO_HW", nullptr);
+  // 0.9.4.184: adaptive decode policy. With no explicit env, gpuEnabled=false
+  // (CPU-only / GPU-off policy) must force software even though a HW device
+  // exists, and a stored profile preference for SW must do the same. Output
+  // stays byte-identical to the baseline SW fingerprint.
+  auto checkPolicySw = [&](const char* tag, bool gpuEnabled, bool profileKnown,
+                           bool preferHardware, int rc) -> int {
+    msf::VideoFingerprintEngine e;
+    if (!e.openPersistentCache((d / (std::string(tag) + "_" + token + ".sqlite")).string()))
+      return rc;
+    e.setAdaptiveDecodeConfig(gpuEnabled, profileKnown, preferHardware);
+    msf::VideoFingerprint vf;
+    msf::VideoBuildStats st;
+    const bool ok = e.build(clip, vf, nullptr, nullptr, &st);
+    e.closePersistentCache();
+    if (!ok || !sameFingerprint(sw, vf)) { std::cerr << tag << " build/parity failed\n"; return rc + 1; }
+    if (st.hwUsed) { std::cerr << tag << " used HW despite policy/profile SW\n"; return rc + 2; }
+    printStats(tag, st, vf);
+    return 0;
+  };
+  if (int rc = checkPolicySw("policy_sw", false, false, true, 24)) return rc;
+  if (int rc = checkPolicySw("profile_sw", true, true, false, 28)) return rc;
   std::cout << "video_hw_decode=ok\n";
   return 0;
 }

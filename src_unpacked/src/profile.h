@@ -45,6 +45,28 @@ struct ProfileUpdateRecord {
   double newConfidence = 0;
   bool present = false;
 };
+// 0.9.4.184: adaptive video-decode backend probe (D3D11VA vs software).
+// Additive profile section [videoDecode]; absent in older profiles means
+// not measured (never a fabricated zero-throughput measurement).
+struct VideoDecodeProfile {
+  bool measured = false;
+  bool preferHardware = false;
+  bool parityOk = false;
+  std::string backend;       // probed HW backend (e.g. "d3d11va"), empty for none
+  int probeFrames = 0;       // decoded frames represented by the timed window
+  double hwProbeMs = 0.0;
+  double swProbeMs = 0.0;
+  double hwFps = 0.0;
+  double swFps = 0.0;
+  long long measuredAt = 0;
+};
+
+// Returns true when a stored video-decode probe is usable as the next scan's
+// initial AUTO choice. A HW-preferred result additionally requires parityOk.
+inline bool videoDecodeProfileUsable(const VideoDecodeProfile& v) {
+  return v.measured && (!v.preferHardware || v.parityOk);
+}
+
 struct PerformanceProfile {
   static constexpr int kProfileVersion = 1;
   // Normal development default for staleness checks (classify/initialEstimate
@@ -68,6 +90,7 @@ struct PerformanceProfile {
   ProfileMetric transferBandwidthMBps; // MB/s (C2 measures)
   ProfileMetric queueLatencyMs;   // ms (D1 instruments; C1: not_measured)
   ProfileUpdateRecord lastUpdate; // C3: last recalibration decision
+  VideoDecodeProfile videoDecode; // 0.9.4.184: AUTO HW/SW probe result (additive)
 };
 enum class ProfileMatch { Missing, Exact, Soft, Hard, Stale };
 struct InitialEstimate {

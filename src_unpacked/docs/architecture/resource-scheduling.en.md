@@ -208,6 +208,8 @@ The first hardware-decode implementation should reuse the existing FFmpeg abstra
 
 If hardware decode initialization, seek, frame mapping, or decode fails, the affected file/work can safely fall back to Software FFmpeg.
 
+> **0.9.4.184 implementation note — video decode AUTO:** When `MSF_VIDEO_HW` is unset, `VideoFingerprintEngine` measures D3D11VA and forced-SW open+decode+close on up to 8 s of the first uncached video of the scan, and selects HW only when 96x96/32x32 frames and timestamps match and HW is at least 5% faster. The result is stored in the additive `[videoDecode]` section of `PerformanceProfile.ini`. A `gpuEnabled=false` (CPU_ONLY/GPU OFF) policy forces SW without probing; explicit `MSF_VIDEO_HW` overrides (off/d3d12va/nvdec/vulkan) keep the legacy behavior. The current probe is a scan-level global choice; per-codec/resolution buckets remain follow-up work.
+
 ## 11. Correctness principles
 
 CPU and GPU are not separate algorithms with intentionally different answers.

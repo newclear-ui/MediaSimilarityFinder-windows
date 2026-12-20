@@ -89,6 +89,32 @@ int main() {
     check(q.resizeThroughput.value == 0.0 && q.resizeThroughput.state == MeasureState::Measured, "rt-zero-measured");
     check(!q.id.empty(), "rt-id");
     check(q.createdAt > 0 && q.updatedAt >= q.createdAt, "rt-stamps");
+    // 0.9.4.184: additive adaptive video-decode probe section round-trip.
+    check(!q.videoDecode.measured, "rt-vd-default-unmeasured");
+    p.videoDecode.measured = true;
+    p.videoDecode.preferHardware = true;
+    p.videoDecode.parityOk = true;
+    p.videoDecode.backend = "d3d11va";
+    p.videoDecode.probeFrames = 5;
+    p.videoDecode.hwProbeMs = 12.5;
+    p.videoDecode.swProbeMs = 48.0;
+    p.videoDecode.hwFps = 800.0;
+    p.videoDecode.swFps = 210.0;
+    p.videoDecode.measuredAt = 123456;
+    s.setProfile(p);
+    check(s.save(path), "vd-save");
+    ProfileStore vr;
+    check(vr.load(path), "vd-load");
+    const auto& vd = vr.profile().videoDecode;
+    check(vd.measured && vd.preferHardware && vd.parityOk && vd.backend == "d3d11va" &&
+          vd.probeFrames == 5 && vd.hwProbeMs == 12.5 && vd.swProbeMs == 48.0 &&
+          vd.hwFps == 800.0 && vd.swFps == 210.0 && vd.measuredAt == 123456, "vd-roundtrip");
+    check(msf::videoDecodeProfileUsable(vd), "vd-usable-hw");
+    msf::VideoDecodeProfile bad = vd;
+    bad.parityOk = false;
+    check(!msf::videoDecodeProfileUsable(bad), "vd-hw-parity-required");
+    bad.measured = false;
+    check(!msf::videoDecodeProfileUsable(bad), "vd-unmeasured-unusable");
   }
   // 3. exact identity reuse.
   {

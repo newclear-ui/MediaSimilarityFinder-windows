@@ -12,16 +12,16 @@
 - [Active Build Queue / Current Work Priority](#active-build-queue--current-work-priority) — L45
 - [Completed Major Milestones](#completed-major-milestones) — L76
 - [Current Status](#current-status) — L94
-- [Development flow status](#development-flow-status) — L103
-- [Node B/C/D detailed-design state](#node-bcd-detailed-design-state) — L133
-- [Node A — Foundation / Terminology / Instrumentation](#node-a--foundation--terminology--instrumentation) — L149
-- [Recovery branch recording](#recovery-branch-recording) — L181
-- [Version progression policy](#version-progression-policy) — L282
-- [Roadmap / Progress / Build History](#roadmap--progress--build-history) — L294
-- [OpenCode working rule](#opencode-working-rule) — L310
-- [Updating the next state](#updating-the-next-state) — L326
-- [Long-term record system for performance experiments (after 0.9.4.27 D1)](#long-term-record-system-for-performance-experiments-after-09427-d1) — L341
-- [Detailed Record (moved)](#detailed-record-moved) — L393
+- [Development flow status](#development-flow-status) — L104
+- [Node B/C/D detailed-design state](#node-bcd-detailed-design-state) — L134
+- [Node A — Foundation / Terminology / Instrumentation](#node-a--foundation--terminology--instrumentation) — L150
+- [Recovery branch recording](#recovery-branch-recording) — L182
+- [Version progression policy](#version-progression-policy) — L283
+- [Roadmap / Progress / Build History](#roadmap--progress--build-history) — L295
+- [OpenCode working rule](#opencode-working-rule) — L311
+- [Updating the next state](#updating-the-next-state) — L327
+- [Long-term record system for performance experiments (after 0.9.4.27 D1)](#long-term-record-system-for-performance-experiments-after-09427-d1) — L342
+- [Detailed Record (moved)](#detailed-record-moved) — L394
 
 <!-- END TOC -->
 
@@ -44,8 +44,8 @@ Completed per-version detail is split into [`docs/development-progress-detail.en
 
 ## Active Build Queue / Current Work Priority
 
-> Baseline version **0.9.4.183**. This table is the current queue; per-version change history lives in `docs/version-index.md` and `docs/build-history/`.
-> 0.9.4.169–.183 cover the V/TemporalAnchor, GPU pipeline, scan-stage instrumentation, parallel fingerprint/dispatch, and sparse-candidate validation line; experimental/performance changes with LegacyV3 default. No gate PASS was declared.
+> Baseline version **0.9.4.184**. This table is the current queue; per-version change history lives in `docs/version-index.md` and `docs/build-history/`.
+> 0.9.4.169–.184 cover the V/TemporalAnchor, GPU pipeline, scan-stage instrumentation, parallel fingerprint/dispatch, sparse-candidate validation, and adaptive video-decode line; experimental/performance changes with LegacyV3 default. No gate PASS was declared.
 
 | Priority | Work item | Status |
 | --- | --- | --- |
@@ -93,7 +93,8 @@ This section keeps **node-level completion state** only. The full per-version ta
 
 ## Current Status
 
-- Baseline version: **0.9.4.183**
+- Baseline version: **0.9.4.184**
+- 0.9.4.184: adaptive D3D11VA/SW video decode (AUTO + profile INI) **PASS** (single cold runs). Added additive `[videoDecode]` profile data and a bounded HW-vs-SW probe (parity required, HW ≥5% faster), profile reuse, `gpuEnabled=false` SW forcing, and explicit env override retention. Historical 219 cold 343.644→342.099 s (−0.45%, single-run variation; 132 matches / TP 132 / FP 0 / all fields and scores identical); 1,000 sample cold 931.702→917.062 s (−1.57%, single-run variation; 999 fingerprints / 135 candidates / 0 groups / same failure identical). Integrated/slow-GPU hardware validation remains pending
 - 0.9.4.183: exact sparse/sample-only candidate **opt-in validation PASS** (1,000-sample 931.702→410.044 s = 2.272×, historical 219-sample 343.644→86.241 s = 3.985×, fingerprint/match/score parity fully identical). Default remains `ExactnessPolicy::RefuseAll`/sequential; default adoption deferred pending 4K H.264/HEVC/AV1 proof. Added `.182` to permanent archive (174·181·182)
 - 80-line current-state summary: [`docs/state/current.en.md`](state/current.en.md)
 - Completed per-version detail: [`docs/development-progress-detail.en.md`](development-progress-detail.en.md)

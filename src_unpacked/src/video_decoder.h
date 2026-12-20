@@ -107,6 +107,9 @@ public:
     // Close + reopen the same path with hardware unconditionally disabled.
     // Used for the one software retry after a pre-emit HW failure.
     bool reopenSoftware();
+    // 0.9.4.184: per-instance software-only choice used by the adaptive
+    // decode probe/policy without mutating the process-wide environment.
+    void setForceSoftware(bool force) { hwForcedOff_ = force; }
     // Process-wide hardware device probe (Windows + FFmpeg only). Creates the
     // selected device once; later calls are free. Returns true when the
     // requested HW device is usable. Never throws, never decodes.

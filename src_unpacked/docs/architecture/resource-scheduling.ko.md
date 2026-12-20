@@ -208,6 +208,8 @@ GPU video decode는 별도의 VideoDecodeBackend 계층으로 취급한다.
 
 hardware decode 초기화, seek, frame mapping, decode 등에 실패하면 해당 파일 또는 작업을 Software FFmpeg 경로로 안전하게 전환할 수 있어야 한다.
 
+> **0.9.4.184 구현 메모 — 영상 디코드 AUTO:** `MSF_VIDEO_HW` 미설정 시 `VideoFingerprintEngine`이 스캔 첫 uncached 동영상의 최대 8초 구간으로 D3D11VA와 강제 SW를 각각 open+decode+close로 측정하고, 96x96/32x32 프레임·timestamp 패리티가 일치하며 HW가 5% 이상 빠를 때만 HW를 선택한다. 결과는 `PerformanceProfile.ini`의 additive `[videoDecode]` 섹션에 저장한다. `gpuEnabled=false`(CPU_ONLY/GPU OFF) 정책은 probe 없이 SW를 강제하고, 명시 `MSF_VIDEO_HW` override(off/d3d12va/nvdec/vulkan)는 기존 동작을 유지한다. 현재 probe는 스캔 단위 전역 선택이며 codec/resolution별 bucket은 후속이다.
+
 ## 11. 정확성 원칙
 
 CPU와 GPU는 서로 다른 결과를 내기 위한 별도 알고리즘이 아니다.
