@@ -3,6 +3,7 @@
 #include "crop_fingerprint.h"
 #include "video_policy.h"
 #include "temporal_anchor.h"
+#include "profile.h"
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -92,20 +93,40 @@ struct VideoBuildStats {
   bool planSparseRejected=false;    // sparse was attempted and rejected
   long long planSparseSeeks=0, planSparseDecoded=0, planSparseLandingViolations=0;
 };
-// 0.9.4.184: result of the bounded D3D11VA-vs-software decode probe used by
-// AUTO video decode. PRE-REGISTERED: no user file is written; only a short
-// prefix window of the first uncached eligible video is decoded twice.
+// 0.9.4.185: result of the bounded per-type D3D11VA-vs-software decode probe
+// used by AUTO video decode. No user file is written; a representative
+// eligible video of each unknown type bucket is measured with 3 alternating
+// HW/SW runs over a short prefix window before decode workers start.
 struct VideoDecodeProbeResult {
   bool valid=false;            // a usable timed comparison exists
   bool preferHardware=false;   // HW decoded and was >= 5% faster (and parity OK)
   bool hwUsed=false;           // the HW instance actually produced HW frames
   bool parityOk=false;         // sampled HW/SW 96x96 + 32x32 frames identical
+  std::string key;             // 0.9.4.185: per-type bucket key
   std::string backend;         // hardware backend tested (e.g. "d3d11va")
   int frames=0;                // sampled frames in the probe window
-  double hwMs=0, swMs=0;       // total open+short-sweep+close wall per backend
+  int runs=0;                  // 0.9.4.185: timed runs per backend (median used)
+  double hwMs=0, swMs=0;       // median open+short-sweep+close wall per backend
   double hwFps=0, swFps=0;     // decoded frames / second
   std::string reason;          // measurement or fallback reason
 };
+// 0.9.4.185: actual decode use in this scan for one representative type bucket.
+// Cache hits are excluded (nothing was decoded); CPU/GPU decode time is
+// accumulated separately so the profile can show the real per-type split.
+struct VideoDecodeBucketUsage {
+  long long files=0;
+  long long hwFiles=0;
+  long long hwFallbacks=0;
+  double hwDecodeMs=0.0;
+  double swDecodeMs=0.0;
+};
+// 0.9.4.185: small type bucket used by the adaptive decode policy. The key is
+// codec family + short-side resolution band (sd/hd/uhd) + optional "_10"
+// for >8-bit sources (examples: h264_hd, hevc_uhd_10, av1_hd).
+std::string videoDecodeBucketKey(const VideoInfo& info);
+// Probe only representative files: at least 8 s of content and a 360px short
+// side. Tiny/short first files must never decide the global/per-type policy.
+bool videoDecodeProbeEligible(const VideoInfo& info);
 struct VideoSimilarityStats { bool gpuUsed=false; bool gpuFallback=false; double gpuMs=0; std::size_t gpuPairs=0;
   // 0.9.4.158 (P2): gpuPairs historically counted every Hamming-gated pair
   // offered to the GPU path, including sub-threshold batches (<8) that ran
@@ -179,13 +200,24 @@ public:
   void setVideoPolicy(const VideoPolicy& p) const;
   // 0.9.4.184: configure AUTO video-decode policy for this scan. Unconfigured
   // engines keep the legacy environment-only behavior (direct tests are
-  // unchanged). gpuEnabled=false (CPU-only / GPU off) forces software;
-  // profileKnown reuses a measured profile preference; otherwise the first
-  // uncached video is probed once (HW vs SW) and the decision is cached for
-  // the rest of the scan. takeDecodeProbeResult() returns the measurement for
-  // persistence into PerformanceProfile.ini.
-  void setAdaptiveDecodeConfig(bool gpuEnabled, bool profileKnown, bool profilePreferHardware) const;
-  bool takeDecodeProbeResult(VideoDecodeProbeResult& out) const;
+  // unchanged). 0.9.4.185: the profile carries per-type buckets; known usable
+  // buckets are reused, unknown eligible buckets are probed once per scan on
+  // their first representative file, and actual per-type decode use is
+  // accumulated for the profile's last-scan record. gpuEnabled=false
+  // (CPU-only / GPU off) forces software; legacyProfileKnown/legacyPrefer
+  // keep the 0.9.4.184 global record only as ineligible/unknown fallback.
+  void setAdaptiveDecodeConfig(bool gpuEnabled,
+                               const std::vector<VideoDecodeProfile>& knownBuckets,
+                               bool legacyProfileKnown,bool legacyPreferHardware) const;
+  // 0.9.4.185: called after the walk with the pending video paths (largest
+  // first). Reads metadata only, picks one representative eligible file per
+  // unknown type bucket, and runs the short HW/SW probes sequentially before
+  // any decode worker starts, so probes never compete with scan decoding.
+  // Ineligible tiny/short files never create or decide a bucket.
+  void prepareAdaptiveDecode(const std::vector<std::string>& paths,
+                             const std::atomic<bool>* cancel=nullptr) const;
+  std::vector<VideoDecodeProbeResult> takeDecodeProbeResults() const;
+  std::vector<std::pair<std::string,VideoDecodeBucketUsage>> takeDecodeBucketUsage() const;
  bool openPersistentCache(const std::string& sqlitePath) const;
  void closePersistentCache() const;
  void clearCache() const;
@@ -223,20 +255,30 @@ private:
   void savePersistent(const std::string&,std::uint64_t,std::uint64_t,const VideoFingerprint&,const VideoCropFingerprint*) const;
   bool memoryLookup(const std::string&,std::uint64_t,std::uint64_t,VideoFingerprint&,VideoCropFingerprint*,bool) const;
   void memoryStore(const std::string&,std::uint64_t,std::uint64_t,const VideoFingerprint&,const VideoCropFingerprint*,const TemporalAnchorIndex* anchor=nullptr) const;
-  // 0.9.4.184: adaptive decode state (protected by decodeMutex_). build() is
-  // called concurrently by video workers, so only one worker runs the probe
-  // while others wait for the scan-level decision.
+  // 0.9.4.185: adaptive decode state (protected by decodeMutex_). build() is
+  // called concurrently by video workers. Per-bucket decisions are reused
+  // from the profile or learned once; only one probe runs at a time so its
+  // timing is not competing with another probe.
   mutable std::mutex decodeMutex_;
   mutable std::condition_variable decodeCv_;
   mutable bool decodeAdaptive_ = false;
   mutable bool decodeGpuEnabled_ = true;
-  mutable bool decodeProfileKnown_ = false;
-  mutable bool decodePreferHardware_ = true;
-  mutable int decodeState_ = 2; // 0 undecided, 1 probing, 2 decided
-  mutable bool decodeProbeValid_ = false;
-  mutable VideoDecodeProbeResult decodeProbeResult_;
-  bool resolveDecodeMode(const std::string& path, const std::atomic<bool>* cancel, bool& forceSoftware) const;
-  VideoDecodeProbeResult probeDecodeBackends(const std::string& path) const;
+  mutable bool decodeLegacyKnown_ = false;
+  mutable bool decodeLegacyPreferHardware_ = true;
+  mutable bool decodePrepared_ = false;
+  mutable bool decodeProbeBusy_ = false;
+  mutable std::unordered_map<std::string,bool> decodeBucketPref_; // usable decided buckets
+  mutable std::unordered_map<std::string,int> decodeBucketState_; // 1 probing, 3 unresolved this scan
+  mutable std::vector<VideoDecodeProbeResult> decodeProbeResults_;
+  mutable std::unordered_map<std::string,VideoDecodeBucketUsage> decodeBucketUsage_;
+  mutable std::unordered_map<std::string,std::string> decodePathKey_;
+  bool openDecoderWithDecodePolicy(const std::string& path,VideoDecoder& d,VideoInfo& info,
+                                   const std::atomic<bool>* cancel,double* openMs) const;
+  bool resolveDecodeMode(const std::string& path,const VideoInfo& info,
+                         const std::atomic<bool>* cancel,bool& forceSoftware) const;
+  VideoDecodeProbeResult probeDecodeBackends(const std::string& path,const VideoInfo& info,
+                                             const std::string& key) const;
+  void recordDecodeBucketUsage(const std::string& key,bool hwUsed,int hwFallbacks,double decodeMs) const;
 };
 double video_similarity(const VideoFingerprint&,const VideoFingerprint&,const VideoSimilarityOptions& options={});
 double video_crop_similarity(const VideoFingerprint&, const VideoCropFingerprint&, const VideoFingerprint&, const VideoCropFingerprint&, const VideoSimilarityOptions& options={});

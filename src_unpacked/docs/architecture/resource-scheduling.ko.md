@@ -208,7 +208,7 @@ GPU video decode는 별도의 VideoDecodeBackend 계층으로 취급한다.
 
 hardware decode 초기화, seek, frame mapping, decode 등에 실패하면 해당 파일 또는 작업을 Software FFmpeg 경로로 안전하게 전환할 수 있어야 한다.
 
-> **0.9.4.184 구현 메모 — 영상 디코드 AUTO:** `MSF_VIDEO_HW` 미설정 시 `VideoFingerprintEngine`이 스캔 첫 uncached 동영상의 최대 8초 구간으로 D3D11VA와 강제 SW를 각각 open+decode+close로 측정하고, 96x96/32x32 프레임·timestamp 패리티가 일치하며 HW가 5% 이상 빠를 때만 HW를 선택한다. 결과는 `PerformanceProfile.ini`의 additive `[videoDecode]` 섹션에 저장한다. `gpuEnabled=false`(CPU_ONLY/GPU OFF) 정책은 probe 없이 SW를 강제하고, 명시 `MSF_VIDEO_HW` override(off/d3d12va/nvdec/vulkan)는 기존 동작을 유지한다. 현재 probe는 스캔 단위 전역 선택이며 codec/resolution별 bucket은 후속이다.
+> **0.9.4.185 구현 메모 — 타입별 영상 디코드 AUTO:** `MSF_VIDEO_HW` 미설정 시 워크 완료 후 대기 동영상 경로를 메타데이터로 분류한다(codec family + short-side 해상도 band + >8-bit suffix; 예 `h264_hd`, `hevc_uhd_10`, `mpeg4_sd`). 아직 정책이 없는 타입마다 대표성 있는 적격 파일(길이 ≥8초, short side ≥360px) 하나를 골라, 어떤 디코드 워커도 시작하기 전에 최대 4초 구간을 D3D11VA와 강제 SW로 3회 교대 측정(중앙값)하고 96x96/32x32 프레임·timestamp 일치를 확인한다. HW가 실제 사용되고 5% 이상 빠를 때만 HW를 선택하며, HW가 한 번도 사용되지 않으면 명시적 SW 버킷으로 저장한다. 결과는 `PerformanceProfile.ini`의 additive `[videoDecodeBuckets]`에 저장하고 다음 스캔에서 재사용하며, 완료 스캔의 실제 타입별 `lastScanFiles/HwFiles/HwDecodeMs/SwDecodeMs`도 기록한다. `gpuEnabled=false`(CPU_ONLY/GPU OFF)는 probe 없이 SW를 강제하고 명시적 `MSF_VIDEO_HW` override는 기존 동작을 유지한다. 다른 PC/GPU/드라이버(하드웨어 identity 불일치)에서는 저장 버킷을 재사용하지 않고 다시 학습한다. 작은/짧은 파일은 버킷 정책을 결정하지 않으며 `.184`의 전역 `[videoDecode]`는 레거시 fallback으로만 남는다.
 
 ## 11. 정확성 원칙
 

@@ -12,16 +12,16 @@
 - [현재 작업 우선순위 / Active Build Queue](#현재-작업-우선순위--active-build-queue) — L45
 - [완료된 주요 이정표](#완료된-주요-이정표) — L88
 - [현재 상태](#현재-상태) — L106
-- [개발 순서 상태](#개발-순서-상태) — L116
-- [Node B/C/D 상세 설계 상태](#node-bcd-상세-설계-상태) — L146
-- [Node A — Foundation / Terminology / Instrumentation](#node-a--foundation--terminology--instrumentation) — L159
-- [Recovery branch 기록](#recovery-branch-기록) — L191
-- [버전 진행 규칙](#버전-진행-규칙) — L290
-- [Roadmap / Progress / Build History](#roadmap--progress--build-history) — L302
-- [OpenCode 작업 원칙](#opencode-작업-원칙) — L318
-- [다음 상태 갱신](#다음-상태-갱신) — L334
-- [성능 실험 장기 기록 체계 (0.9.4.27 D1 이후)](#성능-실험-장기-기록-체계-09427-d1-이후) — L349
-- [상세 기록 (이관)](#상세-기록-이관) — L395
+- [개발 순서 상태](#개발-순서-상태) — L117
+- [Node B/C/D 상세 설계 상태](#node-bcd-상세-설계-상태) — L147
+- [Node A — Foundation / Terminology / Instrumentation](#node-a--foundation--terminology--instrumentation) — L160
+- [Recovery branch 기록](#recovery-branch-기록) — L192
+- [버전 진행 규칙](#버전-진행-규칙) — L291
+- [Roadmap / Progress / Build History](#roadmap--progress--build-history) — L303
+- [OpenCode 작업 원칙](#opencode-작업-원칙) — L319
+- [다음 상태 갱신](#다음-상태-갱신) — L335
+- [성능 실험 장기 기록 체계 (0.9.4.27 D1 이후)](#성능-실험-장기-기록-체계-09427-d1-이후) — L350
+- [상세 기록 (이관)](#상세-기록-이관) — L396
 
 <!-- END TOC -->
 
@@ -44,8 +44,8 @@ Roadmap은 개발 방향의 뼈대이고, Progress는 실제 위치, 문제, 회
 
 ## 현재 작업 우선순위 / Active Build Queue
 
-> 기준 버전 **0.9.4.184**. 현재 큐는 이 표가 기준이며, 버전별 변경 이력은 `docs/version-index.md` · `docs/build-history/`에 있다.
-> 0.9.4.169–.184는 V/TemporalAnchor·GPU 파이프라인·스캔 단계 계측·병렬 fingerprint/디스패치·sparse 후보 검증·적응형 영상 디코드 계열이고 전부 실험/성능 개선이며 기본값 LegacyV3이다. Gate PASS 선언은 없다.
+> 기준 버전 **0.9.4.185**. 현재 큐는 이 표가 기준이며, 버전별 변경 이력은 `docs/version-index.md` · `docs/build-history/`에 있다.
+> 0.9.4.169–.185는 V/TemporalAnchor·GPU 파이프라인·스캔 단계 계측·병렬 fingerprint/디스패치·sparse 후보 검증·적응형/타입별 영상 디코드 계열이고 전부 실험/성능 개선이며 기본값 LegacyV3이다. Gate PASS 선언은 없다.
 
 | 우선순위 | 작업 | 상태 |
 | --- | --- | --- |
@@ -79,9 +79,9 @@ Roadmap은 개발 방향의 뼈대이고, Progress는 실제 위치, 문제, 회
 
 | 목표 | 목표 / 수용 기준 | 비고 |
 | --- | --- | --- |
-| **G1 적응형 probe 보강** (다음 코드 후보) | 대표성 있는 적격 동영상에서만 probe(측정 후 duration/해상도/디코드 프레임 임계값 확정), 반복/중앙값 timing으로 노이즈 완화, tiny/short 첫 파일로 전역 SW 결정을 저장하지 않음. `MSF_VIDEO_HW` override·profile 재사용·`gpuEnabled=false` SW 강제·지문 패리티 유지. 합성 tiny+normal 정책 테스트, 기존 219 패리티, CPU/GPU CTest 통과 | 추가 GPU 없이 `.184` 알려진 한계 해소; RTX 3080 Ti 스캔 wall은 중립 목표 |
-| **G2 Exact sparse production-readiness 증명** | 생성/허용 클립과 기존 219/1,000 세트로 4K H.264·HEVC·AV1의 정확도/fallback 공백을 닫고, sequential 동등 지문·timestamp 100% 및 명시적 fallback telemetry 확인 후 별도 Gate/정책 검토 요청. 기본 정책 자동 승격 금지 | 측정상 최대 이득(`.183` opt-in: 1,000 2.272×, 219 3.985×); 추가 GPU·광고/블랙 리더 샘플 불필요 |
-| **G3 5회 cold 통계 기준선** | 현재 `.184`로 219·1,000 세트를 fresh-index cold 5회씩 실행해 wall, decode, decoded frames, HW files, 패리티의 median/min/max/range 기록 | G1/G2 등 성능 변경의 수용 기준으로 필요 시 실행; 2026-12-21 사용자 허용 |
+| **G1 타입별 적응형 디코드 정책** — **PASS: 0.9.4.185 구현·검증 완료(단일 cold 실행; 속도 향상 주장 없음)** | walk 완료 후 메타데이터만으로 분류(codec family × short-side band, >8bit `_10`), 정책 없는 버킷은 적격 대표 파일(길이 ≥8초, short side ≥360px) 하나로 최대 4초·3회 교대 HW/SW 중앙값, 96/32 정확 패리티, HW ≥5% 빠름; HW가 한 번도 안 쓰이면 SW 버킷. 워커 시작 전 격리 실행, `[videoDecodeBuckets]` 저장, 완료 스캔 `lastScanFiles/HwFiles/HwDecodeMs/SwDecodeMs` 기록, 재사용(재probe 없음), CPU/GPU/드라이버 identity 불일치 시 재학습. profile/video-hw 테스트, 키/적격성, tiny-only/재사용/드라이버 변경 검증, 과거 219·1,000 패리티, CPU/GPU CTest 통과 | 추가 GPU 불필요; 실제 내장/저성능 GPU 타이밍 검증은 보류(2026-12-21 사용자). 알려진 비용: cold 1회성 사전분류/probe 약 8.4초(219)/20.6초(1,000) |
+| **G2 Exact sparse production-readiness 증명** | 생성/허용 클립과 기존 219/1,000 세트로 4K H.264·HEVC·AV1의 정확도/fallback 공백을 닫고, sequential 동등 지문·timestamp 100% 및 명시적 fallback telemetry 확인 후 별도 Gate/정책 검토 요청. 기본 정책 자동 승격 금지 | 측정상 최대 이득(`.183` opt-in: 1,000 2.272×, 219 3.985×); 추가 GPU·광고/블랙 리더 샘플 불필요; G1 다음 |
+| **G3 5회 cold 통계(선택 기준)** | 현재 빌드로 219·1,000 세트를 fresh-index cold 5회씩 실행해 wall, decode, decoded frames, HW files, 패리티의 median/min/max/range 기록 | 독립 목표 아님; 2026-12-21 사용자 허용; G2 등 성능 변경의 수용 기준으로만 사용 |
 
 보류: 실제 내장/저성능 GPU 검증(추가 GPU 없음), 광고/블랙 리더 알고리즘(추후 논의), NVDEC production adoption(F-1 CONDITIONAL), GPU MAX share boost 문서 gap.
 
@@ -105,7 +105,8 @@ Roadmap은 개발 방향의 뼈대이고, Progress는 실제 위치, 문제, 회
 
 ## 현재 상태
 
-- 기준 버전: **0.9.4.184**
+- 기준 버전: **0.9.4.185**
+- 0.9.4.185: 타입별 적응형 영상 디코드 정책 **PASS**(단일 cold 실행; 속도 향상 주장 없음). 메타데이터 사전 분류로 대기 동영상을 codec/해상도 타입별로 나누고, 워커 시작 전 정책 없는 버킷마다 격리 3회 교대 중앙값 probe(≤4초, 패리티, HW ≥5% 빠름 또는 명시적 SW) 수행; tiny-only 스캔은 정책 미생성; 프로파일 재사용 시 재probe 없음; CPU/GPU/드라이버 identity 불일치 시 재학습; 완료 스캔의 실제 타입별 파일 수/HW 파일 수/HW·SW 디코드 ms 기록. 과거 219 cold 패리티 완전 동일(전 필드·매치 132쌍·TP 132/FP 0·점수 차이 0); 6버킷(H.264 52 HW, MPEG-4 167 SW); cold wall 369.073 s vs `.184` 342.099 s(+7.885%, 1회성 사전분류/probe 약 8.4초 포함, 단일 실행 변동); 1,000 cold `.182` 대비 패리티 동일(999 지문·필드 차이 0, 후보 135/그룹 0/동일 f0332 실패; 3 H.264 버킷 873/114/12 모두 HW), wall 981.356 s(`.182` 대비 +5.329%, `.184` 대비 +7.011%; 1회성 사전분류/probe 약 20.6초 포함, 단일 실행·속도 향상 주장 없음)
 - 0.9.4.184: D3D11VA/SW 적응형 영상 디코드(AUTO + 프로파일 INI) **PASS**(단일 cold 실행). additive `[videoDecode]` 프로파일 데이터와 제한된 HW/SW probe(패리티 필수, HW ≥5% 빠름), profile 재사용, `gpuEnabled=false` SW 강제, 명시적 env override 유지 구현. 과거 219 cold 343.644→342.099 s(−0.45%, 단일 실행 변동; 매치 132/TP 132/FP 0·전 필드·점수 동일); 1,000 샘플 cold 931.702→917.062 s(−1.57%, 단일 실행 변동; 999 지문/후보 135/그룹 0/동일 실패). 내장/저성능 GPU 실기 검증은 후속
 - 0.9.4.183: exact sparse/sample-only 후보 **opt-in 검증 PASS**(1,000 샘플 931.702→410.044 s=2.272×, 과거 219 샘플 343.644→86.241 s=3.985×, 지문·매치·점수 패리티 완전 동일). 기본은 `ExactnessPolicy::RefuseAll`/sequential 유지, 4K H.264/HEVC/AV1 증명 전 기본 채택 보류. `.182` 영구 아카이브 추가(174·181·182)
 - 80줄 현재 상태 요약: [`docs/state/current.ko.md`](state/current.ko.md)

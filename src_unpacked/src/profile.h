@@ -13,6 +13,7 @@
 // thresholds. C1 stores the fields and classifies; it does not tune.
 #include <cstdint>
 #include <string>
+#include <vector>
 #include "benchmark.h" // MeasureState reuse (Node A rule: no duplicate states)
 namespace msf {
 std::string detectCpuModel();
@@ -52,19 +53,35 @@ struct VideoDecodeProfile {
   bool measured = false;
   bool preferHardware = false;
   bool parityOk = false;
+  // 0.9.4.185: bucket key (e.g. "h264_hd", "hevc_uhd_10"). Empty for the
+  // legacy 0.9.4.184 global [videoDecode] record.
+  std::string key;
   std::string backend;       // probed HW backend (e.g. "d3d11va"), empty for none
-  int probeFrames = 0;       // decoded frames represented by the timed window
+  int probeFrames = 0;       // sampled frames in the probe window
+  int probeRuns = 0;         // timed runs per backend (0 = legacy single-run)
   double hwProbeMs = 0.0;
   double swProbeMs = 0.0;
   double hwFps = 0.0;
   double swFps = 0.0;
   long long measuredAt = 0;
+  // 0.9.4.185: actual decode use in the last scan for this bucket. Only
+  // measured work is counted; cached rows and cache hits are excluded.
+  long long lastScanFiles = 0;
+  long long lastScanHwFiles = 0;
+  long long lastScanHwFallbacks = 0;
+  double lastScanHwDecodeMs = 0.0;
+  double lastScanSwDecodeMs = 0.0;
 };
 
 // Returns true when a stored video-decode probe is usable as the next scan's
 // initial AUTO choice. A HW-preferred result additionally requires parityOk.
 inline bool videoDecodeProfileUsable(const VideoDecodeProfile& v) {
   return v.measured && (!v.preferHardware || v.parityOk);
+}
+// 0.9.4.185: per-type bucket record must name its bucket and be measured;
+// a HW choice also requires exact probe parity.
+inline bool videoDecodeBucketUsable(const VideoDecodeProfile& v) {
+  return v.measured && !v.key.empty() && (!v.preferHardware || v.parityOk);
 }
 
 struct PerformanceProfile {
@@ -90,7 +107,8 @@ struct PerformanceProfile {
   ProfileMetric transferBandwidthMBps; // MB/s (C2 measures)
   ProfileMetric queueLatencyMs;   // ms (D1 instruments; C1: not_measured)
   ProfileUpdateRecord lastUpdate; // C3: last recalibration decision
-  VideoDecodeProfile videoDecode; // 0.9.4.184: AUTO HW/SW probe result (additive)
+  VideoDecodeProfile videoDecode; // 0.9.4.184: legacy AUTO HW/SW probe result (additive)
+  std::vector<VideoDecodeProfile> videoDecodeBuckets; // 0.9.4.185: per-type policy + last-scan use
 };
 enum class ProfileMatch { Missing, Exact, Soft, Hard, Stale };
 struct InitialEstimate {

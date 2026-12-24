@@ -115,6 +115,46 @@ int main() {
     check(!msf::videoDecodeProfileUsable(bad), "vd-hw-parity-required");
     bad.measured = false;
     check(!msf::videoDecodeProfileUsable(bad), "vd-unmeasured-unusable");
+    // 0.9.4.185: per-type bucket policy + last-scan actual-use round-trip.
+    msf::VideoDecodeProfile b1;
+    b1.key = "h264_hd"; b1.measured = true; b1.preferHardware = true; b1.parityOk = true;
+    b1.backend = "d3d11va"; b1.probeFrames = 5; b1.probeRuns = 3;
+    b1.hwProbeMs = 11.0; b1.swProbeMs = 30.0; b1.hwFps = 900.0; b1.swFps = 330.0;
+    b1.measuredAt = 222222;
+    b1.lastScanFiles = 12; b1.lastScanHwFiles = 10; b1.lastScanHwFallbacks = 1;
+    b1.lastScanHwDecodeMs = 150.5; b1.lastScanSwDecodeMs = 40.25;
+    msf::VideoDecodeProfile b2;
+    b2.key = "hevc_uhd_10"; b2.measured = true; b2.preferHardware = false; b2.parityOk = false;
+    b2.backend = "d3d11va"; b2.probeFrames = 5; b2.probeRuns = 3;
+    b2.hwProbeMs = 90.0; b2.swProbeMs = 60.0; b2.hwFps = 55.0; b2.swFps = 83.0;
+    b2.measuredAt = 333333;
+    b2.lastScanFiles = 3; b2.lastScanHwFiles = 0; b2.lastScanHwFallbacks = 0;
+    b2.lastScanHwDecodeMs = 0.0; b2.lastScanSwDecodeMs = 12.5;
+    p.videoDecodeBuckets = {b1, b2};
+    s.setProfile(p);
+    check(s.save(path), "vdb-save");
+    ProfileStore vbr;
+    check(vbr.load(path), "vdb-load");
+    const auto& bs = vbr.profile().videoDecodeBuckets;
+    check(bs.size() == 2, "vdb-count");
+    if (bs.size() == 2) {
+      check(bs[0].key == "h264_hd" && bs[0].measured && bs[0].preferHardware && bs[0].parityOk &&
+            bs[0].probeFrames == 5 && bs[0].probeRuns == 3 && bs[0].backend == "d3d11va" &&
+            bs[0].hwProbeMs == 11.0 && bs[0].swProbeMs == 30.0 &&
+            bs[0].hwFps == 900.0 && bs[0].swFps == 330.0 && bs[0].measuredAt == 222222 &&
+            bs[0].lastScanFiles == 12 && bs[0].lastScanHwFiles == 10 &&
+            bs[0].lastScanHwFallbacks == 1 && bs[0].lastScanHwDecodeMs == 150.5 &&
+            bs[0].lastScanSwDecodeMs == 40.25, "vdb-roundtrip-0");
+      check(bs[1].key == "hevc_uhd_10" && bs[1].measured && !bs[1].preferHardware &&
+            !bs[1].parityOk && bs[1].lastScanFiles == 3 && bs[1].lastScanSwDecodeMs == 12.5, "vdb-roundtrip-1");
+      check(msf::videoDecodeBucketUsable(bs[0]), "vdb-usable-hw");
+      check(msf::videoDecodeBucketUsable(bs[1]), "vdb-usable-sw-parity-optional");
+      msf::VideoDecodeProfile badb = bs[0];
+      badb.parityOk = false;
+      check(!msf::videoDecodeBucketUsable(badb), "vdb-hw-parity-required");
+      badb.key.clear();
+      check(!msf::videoDecodeBucketUsable(badb), "vdb-key-required");
+    }
   }
   // 3. exact identity reuse.
   {

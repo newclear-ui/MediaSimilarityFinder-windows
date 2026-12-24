@@ -4,7 +4,7 @@
 > This document is a summary/index; the **originals of verdicts and figures are the linked documents**.
 
 - Updated: 2026-12-21
-- Version: **0.9.4.184**
+- Version: **0.9.4.185**
 - engine **1.5.2** / cache format **11** (source: `BUILD_STATUS.md`)
 - DB **1.0.6** / benchmark schema **9** (source: `src/database.h`, `docs/llms.txt`)
 - CPU CTest **145/145**, GPU CTest **146/146**
@@ -13,9 +13,9 @@
 ## Current work
 
 - Process split **P1-P4 complete**, G4/G6 verified (.111)
+- **0.9.4.185**: per-type adaptive video decode (codec/resolution buckets + actual use) — metadata pre-scan classifies pending videos after walk; each unknown bucket gets one eligible representative (duration ≥8 s, short side ≥360 px) probed before any worker with 3 alternating HW/SW runs over ≤4 s (median, exact 96/32 parity, HW ≥5% faster; explicit SW when HW never ran); stored in additive `[videoDecodeBuckets]`, reused without re-probe, re-learned on CPU/GPU/driver identity mismatch; completed scans record per-type files/HW files/HW·SW decode ms; tiny/short files never decide policy; explicit `MSF_VIDEO_HW`/GPU-off behavior retained. Historical 219 cold parity fully identical (all fields / 132 matches / TP 132 / FP 0 / scores diff 0; 6 buckets: 52 H.264 files HW, 167 MPEG-4 files SW); cold wall 369.073 s vs `.184` 342.099 s (+7.885%, includes ~8.4 s one-time pre-scan/probe; single run, no speedup claim). 1,000 cold parity identical vs `.182` (999 fingerprints/fields diff 0, 135 candidates / 0 groups / same `f0332.mp4` failure; 3 H.264 buckets all HW), wall 981.356 s (+5.329% vs `.182`, includes ~20.6 s one-time pre-scan/probe; single run, no speedup claim). Engine/DB/schema/cache/verdicts unchanged
 - **0.9.4.184**: adaptive D3D11VA/SW video decode (AUTO + profile INI) — additive `[videoDecode]` profile result and scan-level HW/SW probe on the first uncached video (up to 8 s, parity required, HW ≥5% faster), profile reuse skips re-probing, `gpuEnabled=false` forces SW, explicit `MSF_VIDEO_HW` overrides retained. Historical 219 cold 343.644→342.099 s (−0.45%, single-run variation; all fields / 132 matches / scores identical, probe HW 3.06× faster); 1,000 cold 931.702→917.062 s (−1.57%, single-run variation; 999 fingerprints / 135 candidates / 0 groups / same `f0332.mp4` failure, probe HW 1.60× faster). Default D3D11VA/LegacyV3, engine/DB/schema/cache/verdicts unchanged. Integrated/slow-GPU validation pending
 - **0.9.4.183**: exact sparse/sample-only candidate validation (opt-in `MSF_VIDEO_SAMPLING=sparse-candidate`) — repaired executor timestamp, EOF flush/drain, endpoint tolerance, and landing retry from the previous keyframe. 1,000-sample 931.702→410.044 s (2.272×, fingerprints / 135 candidates / 0 groups / same failure identical), historical 219-sample 343.644→86.241 s (3.985×, decoded frames 12.20× fewer, 132 matches/scores fully identical). Default remains RefuseAll/sequential; `.182` added to permanent archive (174·181·182)
-- **0.9.4.182**: size-based LPT video dispatch — collects changed video metadata during the walk with worker-group skeleton checkpoints, sorts by descending `size`/ascending `path` after walk input completes, then feeds the existing rolling worker window. 1,000-sample cold 931.702 s (+0.10% neutral vs `.181` 930.785), historical 219-sample cold 413.332→343.644 s (**16.86% shorter**, 1.2028×), mean concurrent builds 6.956→8.372/9, all 132 matches/scores and fingerprints identical. Engine/DB/schema/cache/verdicts unchanged. Permanent archive keeps 174/181 (175-180 recycled), plus 182
 - **0.9.4.181**: 8-worker parallel dataset fingerprint hashing — `computeDatasetFingerprint` splits cache-miss file SHA-256 work across up to `min(8, hardware_concurrency)` workers (sorted manifest, cache callbacks, and progress stay on the calling thread; diagnostic `MSF_DATASET_FP_THREADS`). 1,000-sample cold 962.060→930.785 s (3.251% shorter; dataset fingerprint 27.731→5.010 s = 5.535×), historical 219-sample cold 481.530→413.332 s (14.163% shorter), fingerprints/verdicts identical (132 historical matches, TP 132/FP 0, recall 36.97%). NVDEC opt-in cross-check: no 1,000 gain (+0.27%), historical 1.975× slower with matches 132→127 → not default-adoption eligible (D3D11VA remains default). Engine/DB/schema/cache/verdicts unchanged
 - **0.9.4.179**: P3 NVDEC/Vulkan Video — added `nvcodec`/`vulkan` to FFmpeg, opt-in `MSF_VIDEO_HW=nvdec|vulkan` (D3D11VA default unchanged). Field-50 build + 1225-pair comparison total: SW 447.322 s → NVDEC 170.564 s (2.623×, best), D3D11VA 181.517 s (2.464×), D3D12VA 176.874 s (2.529×), Vulkan 199.272 s (2.245×). HW 50/50; fingerprints differ only on f07 (2 bits), 1225-pair score sum 43.0569 identical. QSV/AMF unmeasured (hardware absent). Engine/DB/schema/cache/verdicts unchanged
 - **CI reproducibility**: pinned vcpkg baseline, dav1d patch, binary caches; the four environment-dependent tests are no longer excluded and decide for themselves (SKIP exit 77)
@@ -23,13 +23,13 @@
 ## Continuation (next 3)
 
 1. Run and record the real-Windows acceptance items (LocalDumps+PDB, full user-dataset rescan, Test Mode toggle/scratch isolation, preview/selection, Tiles/ListMode, large-dataset traversal) — procedure: `docs/architecture/product-acceptance-runbook.en.md`
-2. **(G1)** Harden adaptive-decode probe representativeness/repeatability — prevent SW misclassification from tiny/short first files; actual integrated-GPU validation deferred (no extra GPU)
-3. **(G2)** Close exact sparse 4K H.264/HEVC/AV1 parity/fallback proof, then Gate review; use 5-run cold statistics as the acceptance gate for performance changes
+2. **(G2)** Close exact sparse 4K H.264/HEVC/AV1 parity/fallback proof, then Gate review; use 5-run cold statistics as the acceptance gate for performance changes
+3. Re-confirm the final Search/Index/Comparison acceptance
 
 ## Blockers
 
 - **Real Windows acceptance** not finished
-- **Adaptive decode AUTO**: validated once on RTX 3080 Ti; actual integrated/slow-GPU hardware validation **DEFERRED (2026-12-21 user, no additional GPU)** — code improvements can continue
+- **Adaptive decode AUTO**: `.185` per-type buckets implemented/validated on RTX 3080 Ti; actual integrated/slow-GPU hardware validation **DEFERRED (2026-12-21 user, no additional GPU)** — code improvements can continue
 - **Sparse production** stays blocked by `ExactnessPolicy::RefuseAll` by default; 0.9.4.183 opt-in parity PASS is validation-only pending 4K H.264/HEVC/AV1 proof before default adoption
 - **F-1 CONDITIONAL**: NVDEC production adoption **NO**
 - GPU MAX share boost: documented gap

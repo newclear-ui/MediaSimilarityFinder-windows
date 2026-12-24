@@ -10,7 +10,12 @@ struct VideoInfo { double duration=0; int width=0,height=0; double fps=0;
   // 0.9.4.167 (P1): stream start_time in seconds (0 when the stream starts
   // at zero or the value is unknown). Sampling targets are video-time
   // (0-based); the decoder converts to/from stream time with this offset.
-  double startOffsetSec=0; };
+  double startOffsetSec=0;
+  // 0.9.4.185: classification metadata for the per-type video-decode policy.
+  // codec is the FFmpeg decoder name (e.g. "h264", "hevc", "libdav1d");
+  // bitDepth is 8 or higher (10 for 10-bit/HDR sources). Empty/8 when unknown.
+  std::string codec;
+  int bitDepth=8; };
 // E-3B: executor-side counters. Kept separate from planner reasoning so the two
 // can be reported independently, and so a rejected candidate is visible.
 struct SparseSeekStats {
@@ -110,6 +115,10 @@ public:
     // 0.9.4.184: per-instance software-only choice used by the adaptive
     // decode probe/policy without mutating the process-wide environment.
     void setForceSoftware(bool force) { hwForcedOff_ = force; }
+    // 0.9.4.185: true when this open instance selected a hardware decode
+    // context (prior to any pre-emit software fallback). Lets the adaptive
+    // policy avoid reopening an already-software decoder.
+    bool hardwarePathActive() const;
     // Process-wide hardware device probe (Windows + FFmpeg only). Creates the
     // selected device once; later calls are free. Returns true when the
     // requested HW device is usable. Never throws, never decodes.

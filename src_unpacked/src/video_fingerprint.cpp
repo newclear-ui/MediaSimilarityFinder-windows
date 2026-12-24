@@ -17,6 +17,8 @@
 #include <mutex>
 #include <chrono>
 #include <cstdlib>
+#include <array>
+#include <cctype>
 namespace msf {
 static sqlite3* VDB(void* p){return reinterpret_cast<sqlite3*>(p);}
 static std::string quickIdentity(const std::string& path){std::ifstream f(path_from_utf8(path),std::ios::binary);if(!f)return{};unsigned char b[65536];f.read(reinterpret_cast<char*>(b),sizeof(b));const std::size_t n=static_cast<std::size_t>(f.gcount());std::uint64_t h=1469598103934665603ULL;for(std::size_t i=0;i<n;++i){h^=b[i];h*=1099511628211ULL;}return std::to_string(h);}
@@ -410,6 +412,7 @@ static void processVideoFrames(const std::vector<VideoFrame>& frames32, const st
 void VideoFingerprintEngine::setVideoPolicy(const VideoPolicy& p) const{ videoPolicy_=p; }
 
 // 0.9.4.184: adaptive video-decode selection helpers.
+// 0.9.4.185: per-type policy buckets + repeated median probe + actual use.
 static bool sameProbeFrames(const std::vector<VideoFrame>& a,const std::vector<VideoFrame>& b){
   if(a.size()!=b.size()) return false;
   for(std::size_t i=0;i<a.size();++i){
@@ -419,112 +422,366 @@ static bool sameProbeFrames(const std::vector<VideoFrame>& a,const std::vector<V
   }
   return true;
 }
-void VideoFingerprintEngine::setAdaptiveDecodeConfig(bool gpuEnabled,bool profileKnown,bool profilePreferHardware) const{
+std::string videoDecodeBucketKey(const VideoInfo& info){
+  std::string raw;
+  raw.reserve(info.codec.size());
+  for(char c: info.codec) raw.push_back(static_cast<char>(std::tolower(static_cast<unsigned char>(c))));
+  std::string codec;
+  auto has=[&](const char* s){ return raw.find(s)!=std::string::npos; };
+  if(has("h264") || has("avc")) codec="h264";
+  else if(has("hevc") || has("h265")) codec="hevc";
+  else if(has("av1") || has("dav1d")) codec="av1";
+  else if(has("vp9")) codec="vp9";
+  else if(has("vp8")) codec="vp8";
+  else if(has("mpeg4")) codec="mpeg4";
+  else if(has("mpeg2")) codec="mpeg2";
+  else{
+    for(char c: raw){
+      if((c>='a'&&c<='z')||(c>='0'&&c<='9')) codec.push_back(c);
+      else if((c=='_'||c=='-') && !codec.empty() && codec.back()!='_') codec.push_back('_');
+    }
+    if(codec.empty()) codec="unknown";
+  }
+  const int shortSide=std::min(info.width,info.height);
+  std::string band;
+  if(shortSide<=0) band="unknown";
+  else if(shortSide<=480) band="sd";
+  else if(shortSide<=1080) band="hd";
+  else band="uhd";
+  std::string key=codec+"_"+band;
+  if(info.bitDepth>8) key+="_10";
+  return key;
+}
+bool videoDecodeProbeEligible(const VideoInfo& info){
+  if(!(info.duration>=8.0) || info.width<=0 || info.height<=0) return false;
+  return std::min(info.width,info.height)>=360;
+}
+static double median3(const std::array<double,3>& v){
+  std::array<double,3> a=v;
+  std::sort(a.begin(),a.end());
+  return a[1];
+}
+void VideoFingerprintEngine::setAdaptiveDecodeConfig(bool gpuEnabled,
+    const std::vector<VideoDecodeProfile>& knownBuckets,bool legacyProfileKnown,bool legacyPreferHardware) const{
   std::lock_guard<std::mutex> lk(decodeMutex_);
   decodeAdaptive_=true;
   decodeGpuEnabled_=gpuEnabled;
-  decodeProfileKnown_=profileKnown && gpuEnabled;
-  decodePreferHardware_=gpuEnabled ? (profileKnown ? profilePreferHardware : true) : false;
-  decodeProbeValid_=false;
-  decodeProbeResult_=VideoDecodeProbeResult{};
-  decodeState_=(!gpuEnabled || decodeProfileKnown_) ? 2 : 0;
-  if(!gpuEnabled){ decodePreferHardware_=false; decodeState_=2; }
+  decodeLegacyKnown_=legacyProfileKnown;
+  decodeLegacyPreferHardware_=legacyPreferHardware;
+  decodePrepared_=false;
+  decodeProbeBusy_=false;
+  decodeBucketPref_.clear();
+  decodeBucketState_.clear();
+  decodeProbeResults_.clear();
+  decodeBucketUsage_.clear();
+  decodePathKey_.clear();
+  if(gpuEnabled){
+    for(const auto& b: knownBuckets)
+      if(videoDecodeBucketUsable(b)) decodeBucketPref_[b.key]=b.preferHardware;
+  }
 }
-bool VideoFingerprintEngine::takeDecodeProbeResult(VideoDecodeProbeResult& out) const{
+std::vector<VideoDecodeProbeResult> VideoFingerprintEngine::takeDecodeProbeResults() const{
   std::lock_guard<std::mutex> lk(decodeMutex_);
-  if(!decodeProbeValid_) return false;
-  out=decodeProbeResult_;
-  decodeProbeValid_=false;
-  return true;
+  std::vector<VideoDecodeProbeResult> out=std::move(decodeProbeResults_);
+  decodeProbeResults_.clear();
+  return out;
 }
-VideoDecodeProbeResult VideoFingerprintEngine::probeDecodeBackends(const std::string& path) const{
+void VideoFingerprintEngine::prepareAdaptiveDecode(const std::vector<std::string>& paths,
+    const std::atomic<bool>* cancel) const{
+  bool adaptive=false,gpuEnabled=true,legacyKnown=false,legacyPrefer=true;
+  {
+    std::lock_guard<std::mutex> lk(decodeMutex_);
+    adaptive=decodeAdaptive_;
+    gpuEnabled=decodeGpuEnabled_;
+    legacyKnown=decodeLegacyKnown_;
+    legacyPrefer=decodeLegacyPreferHardware_;
+    decodePrepared_=true;
+  }
+  if(!adaptive || !gpuEnabled) return;
+  const char* env=std::getenv("MSF_VIDEO_HW");
+  if(env && *env) return;
+  if(!VideoDecoder::probeHwDevice()) return;
+  struct Candidate { std::string key,path; VideoInfo info; };
+  std::vector<Candidate> candidates;
+  for(const auto& path: paths){
+    if(cancel && cancel->load(std::memory_order_relaxed)) return;
+    VideoDecoder d;
+    d.setForceSoftware(true);
+    if(!d.open(path)) continue;
+    VideoInfo info;
+    const bool ok=d.info(info);
+    d.close();
+    if(!ok) continue;
+    const std::string key=videoDecodeBucketKey(info);
+    const bool eligible=videoDecodeProbeEligible(info);
+    bool queued=false;
+    {
+      std::lock_guard<std::mutex> lk(decodeMutex_);
+      decodePathKey_[path]=key;
+      if(eligible && !decodeBucketPref_.count(key) && !decodeBucketState_.count(key)){
+        decodeBucketState_[key]=4; // queued for pre-scan probe
+        queued=true;
+      }
+    }
+    if(queued) candidates.push_back(Candidate{key,path,info});
+  }
+  for(const auto& c: candidates){
+    if(cancel && cancel->load(std::memory_order_relaxed)){
+      std::lock_guard<std::mutex> lk(decodeMutex_);
+      decodeBucketState_[c.key]=3;
+      return;
+    }
+    VideoDecodeProbeResult pr=probeDecodeBackends(c.path,c.info,c.key);
+    bool prefer=legacyKnown?legacyPrefer:true;
+    if(pr.valid) prefer=pr.preferHardware;
+    {
+      std::lock_guard<std::mutex> lk(decodeMutex_);
+      if(pr.valid){
+        decodeBucketPref_[c.key]=prefer;
+        decodeProbeResults_.push_back(pr);
+        decodeBucketState_[c.key]=2;
+      } else {
+        decodeBucketState_[c.key]=3;
+      }
+    }
+  }
+}
+std::vector<std::pair<std::string,VideoDecodeBucketUsage>> VideoFingerprintEngine::takeDecodeBucketUsage() const{
+  std::lock_guard<std::mutex> lk(decodeMutex_);
+  std::vector<std::pair<std::string,VideoDecodeBucketUsage>> out;
+  out.reserve(decodeBucketUsage_.size());
+  for(const auto& kv: decodeBucketUsage_) out.emplace_back(kv.first,kv.second);
+  decodeBucketUsage_.clear();
+  return out;
+}
+VideoDecodeProbeResult VideoFingerprintEngine::probeDecodeBackends(const std::string& path,
+    const VideoInfo& info,const std::string& key) const{
   VideoDecodeProbeResult r;
+  r.key=key;
   r.reason="not_run";
   if(!VideoDecoder::probeHwDevice()){ r.reason="no_hw_device"; return r; }
   r.backend=VideoDecoder::probeHwBackend();
-  VideoInfo info;
-  {
-    VideoDecoder infoD;
-    if(!infoD.open(path) || !infoD.info(info) || info.duration<0.5 || info.width<=0 || info.height<=0){
-      infoD.close(); r.reason="open_or_too_short"; return r;
-    }
-    infoD.close();
-  }
-  const double span=std::min(8.0,info.duration);
-  std::vector<double> ts{0.0,span*0.25,span*0.5,span*0.75,span};
-  auto run=[&](bool forceSw,std::vector<VideoFrame>& f96,std::vector<VideoFrame>& f32,
-               std::size_t& decoded,bool& used,std::string& err)->double{
+  if(!videoDecodeProbeEligible(info)){ r.reason="ineligible"; return r; }
+  const double span=std::min(4.0,info.duration);
+  const std::vector<double> ts{0.0,span*0.25,span*0.5,span*0.75,span};
+  struct RunResult {
+    bool ok=false; bool hwUsed=false; double ms=0.0; std::size_t decoded=0;
+    std::string backend, err;
+    std::vector<VideoFrame> f96,f32;
+  };
+  auto run=[&](bool forceSw)->RunResult{
+    RunResult rr;
     const auto t0=std::chrono::steady_clock::now();
     VideoDecoder d;
     if(forceSw) d.setForceSoftware(true);
-    if(!d.open(path)){ err="open_failed"; return 0.0; }
+    if(!d.open(path)){ rr.err="open_failed"; return rr; }
     VideoInfo ti;
-    if(!d.info(ti)){ d.close(); err="info_failed"; return 0.0; }
-    const bool ok=d.framesAt96Plus32(ts,f96,f32,nullptr,&decoded,nullptr,nullptr);
-    used=d.hwUsed();
-    if(used) r.backend=d.hwBackend();
+    if(!d.info(ti)){ d.close(); rr.err="info_failed"; return rr; }
+    const bool ok=d.framesAt96Plus32(ts,rr.f96,rr.f32,nullptr,&rr.decoded,nullptr,nullptr);
+    rr.hwUsed=d.hwUsed();
+    if(rr.hwUsed) rr.backend=d.hwBackend();
     d.close();
-    if(!ok||f96.empty()){ err="decode_failed"; return 0.0; }
-    return std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-t0).count();
+    rr.ms=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-t0).count();
+    if(!ok||rr.f96.empty()||rr.f32.empty()){ rr.err="decode_failed"; return rr; }
+    rr.ok=true;
+    return rr;
   };
-  std::vector<VideoFrame> hw96,hw32,sw96,sw32;
-  std::size_t hwDec=0,swDec=0; bool hwUsed=false,swUsed=false;
-  std::string hwErr,swErr;
-  const double hwMs=run(false,hw96,hw32,hwDec,hwUsed,hwErr);
-  if(!hwUsed){ r.reason="hw_not_used"; return r; }
-  const double swMs=run(true,sw96,sw32,swDec,swUsed,swErr);
-  if(swMs<=0||!sw96.size()){ r.reason="sw_"+swErr; return r; }
-  if(hwMs<=0){ r.reason="hw_"+hwErr; return r; }
+  std::array<double,3> hwTimes{},swTimes{},hwFpsRuns{},swFpsRuns{};
+  bool parityOk=true;
+  int frames=0;
+  int hwOkCount=0, swOkCount=0;
+  for(int i=0;i<3;++i){
+    RunResult hw,sw;
+    if((i%2)==0){ hw=run(false); sw=run(true); }
+    else { sw=run(true); hw=run(false); }
+    if(!sw.ok){ r.reason=sw.err.empty()?"sw_failed":"sw_"+sw.err; return r; }
+    if(sw.hwUsed){ r.reason="sw_used_hw"; return r; }
+    swTimes[(std::size_t)swOkCount]=sw.ms;
+    swFpsRuns[(std::size_t)swOkCount]=sw.decoded>0?(double)sw.decoded*1000.0/sw.ms:0.0;
+    ++swOkCount;
+    if(hw.ok && hw.hwUsed){
+      if(i==0){ frames=(int)hw.f96.size(); if(!hw.backend.empty()) r.backend=hw.backend; }
+      hwTimes[(std::size_t)hwOkCount]=hw.ms;
+      hwFpsRuns[(std::size_t)hwOkCount]=hw.decoded>0?(double)hw.decoded*1000.0/hw.ms:0.0;
+      ++hwOkCount;
+      if(!sameProbeFrames(hw.f96,sw.f96)||!sameProbeFrames(hw.f32,sw.f32)) parityOk=false;
+    }
+  }
+  if(swOkCount!=3){ r.reason="sw_incomplete"; return r; }
+  const double swMs=median3(swTimes);
+  if(!(swMs>0.0)||!std::isfinite(swMs)){ r.reason="invalid_timing"; return r; }
+  if(hwOkCount==0){
+    // HW never produced a frame for this type (unsupported codec/profile on
+    // this machine). Persist an explicit software bucket so later files skip
+    // repeated failed HW attempts; no parity claim is made without HW frames.
+    if(swMs<10.0){ r.reason="too_fast_to_measure"; return r; }
+    r.valid=true;
+    r.hwUsed=false;
+    r.parityOk=false;
+    r.frames=frames>0?frames:5;
+    r.runs=3;
+    r.hwMs=0.0; r.swMs=swMs;
+    r.hwFps=0.0; r.swFps=median3(swFpsRuns);
+    r.preferHardware=false;
+    r.reason="hw_not_used_sw";
+    return r;
+  }
+  if(hwOkCount!=3){
+    r.reason="hw_inconsistent";
+    return r;
+  }
+  const double hwMs=median3(hwTimes);
+  if(!(hwMs>0.0)||!std::isfinite(hwMs)){ r.reason="invalid_timing"; return r; }
+  // Too-fast comparisons are noise-dominated; do not persist a decision.
+  if(hwMs+swMs<10.0){ r.reason="too_fast_to_measure"; return r; }
   r.valid=true;
-  r.hwUsed=hwUsed;
+  r.hwUsed=true;
+  r.parityOk=parityOk;
+  r.frames=frames;
+  r.runs=3;
   r.hwMs=hwMs; r.swMs=swMs;
-  r.frames=(int)hw96.size();
-  r.hwFps=hwDec>0 ? (double)hwDec*1000.0/hwMs : 0.0;
-  r.swFps=swDec>0 ? (double)swDec*1000.0/swMs : 0.0;
-  r.parityOk=sameProbeFrames(hw96,sw96)&&sameProbeFrames(hw32,sw32);
-  // Require at least 5% measured advantage before selecting HW; conservative
-  // on slow integrated GPUs and noise-safe on short probe windows.
-  r.preferHardware = r.parityOk && (r.hwMs*1.05 <= r.swMs);
-  r.reason = !r.parityOk ? "parity_mismatch" : (r.preferHardware ? "hw_faster" : "sw_faster_or_close");
+  r.hwFps=median3(hwFpsRuns); r.swFps=median3(swFpsRuns);
+  r.preferHardware = parityOk && (hwMs*1.05 <= swMs);
+  r.reason = !parityOk ? "parity_mismatch" : (r.preferHardware ? "hw_faster" : "sw_faster_or_close");
   return r;
 }
-bool VideoFingerprintEngine::resolveDecodeMode(const std::string& path,const std::atomic<bool>* cancel,bool& forceSoftware) const{
-  forceSoftware=false;
-  {
-    std::unique_lock<std::mutex> lk(decodeMutex_);
-    if(!decodeAdaptive_) return true;
-    if(!decodeGpuEnabled_){ forceSoftware=true; return true; }
-    const char* env=std::getenv("MSF_VIDEO_HW");
-    if(env && *env){
-      // Explicit environment override (off/d3d12va/nvdec/vulkan) keeps the
-      // legacy decoder behavior; AUTO only applies when it is unset.
-      return true;
-    }
-    if(cancel && cancel->load(std::memory_order_relaxed)) return false;
-    if(decodeState_==2){ forceSoftware=!decodePreferHardware_; return true; }
-    if(decodeState_==1){
-      decodeCv_.wait(lk,[&]{ return decodeState_==2; });
-      if(cancel && cancel->load(std::memory_order_relaxed)) return false;
-      forceSoftware=!decodePreferHardware_;
-      return true;
-    }
-    decodeState_=1;
-  }
-  VideoDecodeProbeResult pr=probeDecodeBackends(path);
-  bool prefer=true;
-  if(pr.valid) prefer=pr.preferHardware;
-  else if(pr.reason=="no_hw_device" || !VideoDecoder::probeHwDevice()) prefer=false;
-  else prefer=true; // inconclusive on this file: preserve legacy HW-first default
+bool VideoFingerprintEngine::openDecoderWithDecodePolicy(const std::string& path,VideoDecoder& d,
+    VideoInfo& info,const std::atomic<bool>* cancel,double* openMs) const{
+  bool adaptive=false,gpuEnabled=true;
+  bool preForceSw=false;
   {
     std::lock_guard<std::mutex> lk(decodeMutex_);
-    decodePreferHardware_=prefer;
-    if(pr.valid){ decodeProbeResult_=pr; decodeProbeValid_=true; }
-    decodeState_=2;
+    adaptive=decodeAdaptive_;
+    gpuEnabled=decodeGpuEnabled_;
+    if(adaptive){
+      if(!gpuEnabled) preForceSw=true;
+      else {
+        const char* env=std::getenv("MSF_VIDEO_HW");
+        if(!(env && *env)){
+          auto kit=decodePathKey_.find(path);
+          auto pit=(kit!=decodePathKey_.end())?decodeBucketPref_.find(kit->second):decodeBucketPref_.end();
+          if(kit!=decodePathKey_.end() && pit!=decodeBucketPref_.end())
+            preForceSw=!pit->second;
+          else if(decodeLegacyKnown_ && !decodeLegacyPreferHardware_)
+            preForceSw=true;
+        }
+      }
+    }
   }
-  decodeCv_.notify_all();
-  if(cancel && cancel->load(std::memory_order_relaxed)) return false;
-  forceSoftware=!prefer;
+  if(preForceSw) d.setForceSoftware(true);
+  double totalOpenMs=0.0;
+  auto timedOpen=[&]()->bool{
+    const auto t0=std::chrono::steady_clock::now();
+    const bool ok=d.open(path);
+    totalOpenMs+=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-t0).count();
+    return ok;
+  };
+  auto addOpenMs=[&](){ if(openMs) *openMs+=totalOpenMs; };
+  if(!timedOpen()){ addOpenMs(); return false; }
+  if(!d.info(info)){ d.close(); addOpenMs(); return false; }
+  bool forceSw=false;
+  if(!resolveDecodeMode(path,info,cancel,forceSw)){ d.close(); addOpenMs(); return false; }
+  if(forceSw && !preForceSw && d.hardwarePathActive()){
+    d.close();
+    d.setForceSoftware(true);
+    if(!timedOpen() || !d.info(info)){ d.close(); addOpenMs(); return false; }
+  } else if(forceSw && !preForceSw){
+    // Already on the software path (no HW device or HW open fallback).
+    d.setForceSoftware(true);
+  }
+  addOpenMs();
   return true;
+}
+bool VideoFingerprintEngine::resolveDecodeMode(const std::string& path,const VideoInfo& info,
+    const std::atomic<bool>* cancel,bool& forceSoftware) const{
+  forceSoftware=false;
+  bool adaptive=false,gpuEnabled=true,legacyKnown=false,legacyPrefer=true;
+  {
+    std::lock_guard<std::mutex> lk(decodeMutex_);
+    adaptive=decodeAdaptive_;
+    gpuEnabled=decodeGpuEnabled_;
+    legacyKnown=decodeLegacyKnown_;
+    legacyPrefer=decodeLegacyPreferHardware_;
+  }
+  if(!adaptive) return true;
+  if(!gpuEnabled){ forceSoftware=true; return true; }
+  const char* env=std::getenv("MSF_VIDEO_HW");
+  if(env && *env){
+    // Explicit environment override (off/d3d12va/nvdec/vulkan) keeps the
+    // legacy decoder behavior; AUTO only applies when it is unset.
+    return true;
+  }
+  if(!VideoDecoder::probeHwDevice()){ forceSoftware=true; return true; }
+  const std::string key=videoDecodeBucketKey(info);
+  const bool eligible=videoDecodeProbeEligible(info);
+  const bool legacyForceSw=legacyKnown && !legacyPrefer;
+  for(;;){
+    bool doProbe=false;
+    {
+      std::unique_lock<std::mutex> lk(decodeMutex_);
+      if(cancel && cancel->load(std::memory_order_relaxed)) return false;
+      auto pit=decodeBucketPref_.find(key);
+      if(pit!=decodeBucketPref_.end()){ forceSoftware=!pit->second; return true; }
+      auto sit=decodeBucketState_.find(key);
+      if(sit!=decodeBucketState_.end() && sit->second==1){
+        decodeCv_.wait(lk,[&]{ return decodeBucketState_[key]!=1; });
+        continue;
+      }
+      if(sit!=decodeBucketState_.end() && sit->second==3){
+        // Probe was inconclusive/too noisy for this bucket this scan: keep
+        // the legacy fallback for the rest of the scan and retry next scan.
+        forceSoftware=legacyForceSw;
+        return true;
+      }
+      if(!eligible || decodePrepared_){
+        // Tiny/short first files never decide the bucket policy. After the
+        // scan-level pre-probe, an unknown bucket (e.g. metadata open failed
+        // during pre-scan) also falls back instead of probing under load;
+        // the next scan's pre-scan will consider it.
+        forceSoftware=legacyForceSw;
+        return true;
+      }
+      if(decodeProbeBusy_){
+        // Serialize probes so another bucket's probe does not contaminate
+        // this timing. Workers without a probe wait briefly (once per bucket).
+        decodeCv_.wait(lk,[&]{ return !decodeProbeBusy_; });
+        continue;
+      }
+      decodeProbeBusy_=true;
+      decodeBucketState_[key]=1;
+      doProbe=true;
+    }
+    if(doProbe){
+      VideoDecodeProbeResult pr=probeDecodeBackends(path,info,key);
+      bool prefer=legacyKnown?legacyPrefer:true; // invalid probe = preserve legacy
+      if(pr.valid) prefer=pr.preferHardware;
+      {
+        std::lock_guard<std::mutex> lk(decodeMutex_);
+        decodeProbeBusy_=false;
+        if(pr.valid){
+          decodeBucketPref_[key]=prefer;
+          decodeProbeResults_.push_back(pr);
+          decodeBucketState_[key]=2;
+        } else {
+          decodeBucketState_[key]=3;
+        }
+      }
+      decodeCv_.notify_all();
+      forceSoftware=pr.valid?!prefer:legacyForceSw;
+      return true;
+    }
+  }
+}
+void VideoFingerprintEngine::recordDecodeBucketUsage(const std::string& key,bool hwUsed,
+    int hwFallbacks,double decodeMs) const{
+  if(key.empty()) return;
+  std::lock_guard<std::mutex> lk(decodeMutex_);
+  if(!decodeAdaptive_) return;
+  VideoDecodeBucketUsage& u=decodeBucketUsage_[key];
+  ++u.files;
+  if(hwUsed){ ++u.hwFiles; u.hwDecodeMs+=decodeMs; }
+  else u.swDecodeMs+=decodeMs;
+  if(hwFallbacks>0) u.hwFallbacks+=hwFallbacks;
 }
 
 bool VideoFingerprintEngine::build(const std::string&p,VideoFingerprint&o,GpuBackend* gpu,std::atomic<bool>* gpuActivity,VideoBuildStats* stats,
@@ -557,13 +814,12 @@ bool VideoFingerprintEngine::build(const std::string&p,VideoFingerprint&o,GpuBac
   if(loadPersistent(p,sz,mt,o,&preservedCrop)){ finishCacheLoad(); if(stats) stats->cacheLoadMs+=cacheLoadMs; memoryStore(p,sz,mt,o,&preservedCrop); noteCacheHit(o); return true;}
   if(loadPersistent(p,sz,mt,o,nullptr)){ finishCacheLoad(); if(stats) stats->cacheLoadMs+=cacheLoadMs; memoryStore(p,sz,mt,o,nullptr); noteCacheHit(o); return true;}
   finishCacheLoad(); if(stats) stats->cacheLoadMs+=cacheLoadMs;
-  bool forceSoftwareDecode=false;
-  if(!resolveDecodeMode(p,cancel,forceSoftwareDecode)) return false;
-  const auto openT0=std::chrono::steady_clock::now();
-  VideoDecoder d; if(forceSoftwareDecode) d.setForceSoftware(true);
-  if(!d.open(p)){ if(stats) stats->openMs+=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-openT0).count(); return false;}
-  VideoInfo i;if(!d.info(i)){ if(stats) stats->openMs+=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-openT0).count(); d.close();return false;}
-  const double openMs=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-openT0).count();
+  VideoDecoder d; VideoInfo i;
+  double openMs=0.0;
+  if(!openDecoderWithDecodePolicy(p,d,i,cancel,&openMs)){
+    if(stats) stats->openMs+=openMs;
+    return false;
+  }
   if(stats) stats->openMs+=openMs;
   VideoFingerprint built;
   // 0.9.4.156 (V workstream): short-form interval rides the uniform sweep
@@ -799,6 +1055,9 @@ bool VideoFingerprintEngine::build(const std::string&p,VideoFingerprint&o,GpuBac
     // decode). Stats report it; the memory store below carries it.
     if(haveAnchor){ stats->anchorBuilt=true; stats->anchorFrames=(int)anchorIdx.seq.size(); }
   }
+  if(!built.hashes.empty())
+    recordDecodeBucketUsage(videoDecodeBucketKey(i),d.hwUsed(),
+                            stats?stats->hwFallbacks:d.hwFallbacks(),sweepMs);
   d.close();if(built.hashes.empty())return false;
   // 0.9.4.158 (P0): re-check cancel immediately before persisting. The sweep
   // above can take minutes on long files; a Stop in this window must leave
@@ -815,10 +1074,8 @@ bool VideoFingerprintEngine::buildFull(const std::string&p,VideoFingerprint& bas
   if(memoryLookup(p,sz2,mt2,base,&crop,true))return true;
   VideoFingerprint b; VideoCropFingerprint c;
   if(loadPersistent(p,sz2,mt2,b,&c)){memoryStore(p,sz2,mt2,b,&c);base=std::move(b);crop=std::move(c);return true;}
-  bool forceSoftwareDecode=false;
-  if(!resolveDecodeMode(p,nullptr,forceSoftwareDecode)) return false;
-  VideoDecoder d; if(forceSoftwareDecode) d.setForceSoftware(true);
-  if(!d.open(p))return false;VideoInfo i;if(!d.info(i)){d.close();return false;}
+  VideoDecoder d; VideoInfo i;
+  if(!openDecoderWithDecodePolicy(p,d,i,nullptr,nullptr)) return false;
   const int size=std::max(32,std::min(192,decodeSize));
   // 0.9.4.171: buildFull follows the same cohort plan as build() so crop
   // fingerprints and base fingerprints never disagree on samples.
@@ -866,10 +1123,8 @@ bool VideoFingerprintEngine::buildAnchorIndex(const std::string& p,TemporalAncho
   if(cancel && cancel->load(std::memory_order_relaxed)) return false;
   std::error_code ec; const fs::path fp=path_from_utf8(p);
   if(!std::filesystem::exists(fp,ec))return false;
-  VideoDecoder d; bool forceSoftwareDecode=false;
-  if(!resolveDecodeMode(p,cancel,forceSoftwareDecode)) return false;
-  if(forceSoftwareDecode) d.setForceSoftware(true);
-  if(!d.open(p))return false;VideoInfo i;if(!d.info(i)){d.close();return false;}
+  VideoDecoder d; VideoInfo i;
+  if(!openDecoderWithDecodePolicy(p,d,i,cancel,nullptr)) return false;
   const auto plan=buildTemporalAnchorPlan(i.duration);
   const auto t0=std::chrono::steady_clock::now();
   std::vector<VideoFrame> frames96, frames32; std::size_t decoded=0;

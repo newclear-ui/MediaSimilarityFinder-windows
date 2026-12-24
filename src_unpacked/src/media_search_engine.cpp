@@ -522,11 +522,15 @@ SearchReport MediaSearchEngine::scan(const std::string& root,unsigned maxDistanc
   // C3: hoisted for finishScan (trigger needs path + identity + estimate).
   std::string profPath;
   ProfileIdentity profIdentity;
-  // 0.9.4.184: adaptive video-decode policy (AUTO HW/SW). The profile is the
-  // persistent baseline; without a usable stored probe the engine probes on
-  // the first uncached video file and persists the result at scan finish.
+  // 0.9.4.185: per-type adaptive video-decode policy (AUTO HW/SW).
+  // The profile holds per-type bucket decisions; unknown eligible buckets are
+  // probed once on their first representative file, and actual per-type use
+  // is saved back at scan finish. The 0.9.4.184 global field remains only as
+  // the legacy fallback for ineligible/unknown cases.
   bool decodeProfileKnown = false;
   bool decodePreferHardware = true;
+  std::vector<VideoDecodeProfile> decodeBucketsKnown;
+  bool decodeIdentityUsable = false;
   {
     ProfileIdentity profCur;
     profCur.cpuModel = detectCpuModel();
@@ -544,11 +548,23 @@ SearchReport MediaSearchEngine::scan(const std::string& root,unsigned maxDistanc
     ProfileMatch profVerdict = ProfileMatch::Missing;
     if (!profPath.empty() && profStore.load(profPath))
       profVerdict = profStore.classify(profCur, PerformanceProfile::kDefaultMaxAgeDays, nowSec);
-    if (profStore.hasProfile() &&
+    const auto& storedId = profStore.profile().identity;
+    const bool decodeHwSame =
+        storedId.cpuModel == profCur.cpuModel &&
+        storedId.cpuThreads == profCur.cpuThreads &&
+        storedId.gpuName == profCur.gpuName &&
+        storedId.gpuBackend == profCur.gpuBackend &&
+        storedId.driver == profCur.driver;
+    decodeIdentityUsable = profStore.hasProfile() &&
         (profVerdict == ProfileMatch::Exact || profVerdict == ProfileMatch::Soft) &&
-        videoDecodeProfileUsable(profStore.profile().videoDecode)) {
-      decodeProfileKnown = true;
-      decodePreferHardware = profStore.profile().videoDecode.preferHardware;
+        decodeHwSame;
+    if (decodeIdentityUsable) {
+      if (videoDecodeProfileUsable(profStore.profile().videoDecode)) {
+        decodeProfileKnown = true;
+        decodePreferHardware = profStore.profile().videoDecode.preferHardware;
+      }
+      for (const auto& bucket : profStore.profile().videoDecodeBuckets)
+        if (videoDecodeBucketUsable(bucket)) decodeBucketsKnown.push_back(bucket);
     }
     const bool profileMetricGap = profStore.hasProfile() && profileNeedsCalibration(profStore.profile(), policy_.gpuEnabled, schedHw.gpuAvailable);
     const bool needsCalibration = profVerdict == ProfileMatch::Missing || profVerdict == ProfileMatch::Hard || profVerdict == ProfileMatch::Stale || profileMetricGap;
@@ -567,9 +583,13 @@ SearchReport MediaSearchEngine::scan(const std::string& root,unsigned maxDistanc
         profCalibrated = true;
         ProfileStore writer;
         PerformanceProfile calibProfile = profCalib.profile;
-        // Recalibration for a throughput gap keeps an existing usable decode
-        // probe; a Hard/Missing/Stale identity must not inherit it.
-        if (decodeProfileKnown) calibProfile.videoDecode = profStore.profile().videoDecode;
+        // Recalibration for a throughput gap keeps usable decode probes
+        // (legacy global and per-type); Hard/Missing/Stale must not inherit.
+        if (decodeIdentityUsable) {
+          if (decodeProfileKnown) calibProfile.videoDecode = profStore.profile().videoDecode;
+          if (!profStore.profile().videoDecodeBuckets.empty())
+            calibProfile.videoDecodeBuckets = profStore.profile().videoDecodeBuckets;
+        }
         writer.setProfile(std::move(calibProfile));
         // GPT Fix / C4.1: incomplete retry never overwrites an existing profile.
         const bool candidateComplete = calibrationUsableForUpdate(profCalib) || (!profStore.hasProfile() && profCalib.attempted && profCalib.failedStage.empty());
@@ -600,10 +620,10 @@ SearchReport MediaSearchEngine::scan(const std::string& root,unsigned maxDistanc
       }
     }
   }
-  // 0.9.4.184: hand the scan's decode policy to video workers. Unset-profile
-  // AUTO enables one bounded HW-vs-SW probe on the first uncached video;
-  // CPU-only/GPU-off policy forces software without probing.
-  videoEngine_.setAdaptiveDecodeConfig(policy_.gpuEnabled, decodeProfileKnown, decodePreferHardware);
+  // 0.9.4.185: hand per-type decode policy to video workers. Unknown eligible
+  // buckets get one bounded HW-vs-SW probe; CPU-only/GPU-off forces software.
+  videoEngine_.setAdaptiveDecodeConfig(policy_.gpuEnabled, decodeBucketsKnown,
+                                       decodeProfileKnown, decodePreferHardware);
   scheduler_.reset();
   schedCpuWin_.clear();
   schedGpuWin_.clear();
@@ -726,13 +746,20 @@ SearchReport MediaSearchEngine::scan(const std::string& root,unsigned maxDistanc
     // "pending" must not include files that settled as analysis failures: they are
     // accounted for separately as a failed state, not as work still outstanding.
     const std::size_t pending = (r.scanned > r.analyzed + r.failed) ? r.scanned - r.analyzed - r.failed : 0;
-    // 0.9.4.184: persist the AUTO video-decode probe into the machine-wide
-    // PerformanceProfile.ini (additive [videoDecode] section). Probe failure
-    // or explicit env overrides leave the existing profile untouched.
+    // 0.9.4.185: persist per-type probe results and last-scan actual decode
+    // use into the machine-wide PerformanceProfile.ini. Probe failures,
+    // ineligible tiny/short files and explicit env overrides leave stored
+    // bucket policies untouched; a profile update never fails a scan.
     if (!profPath.empty()) {
       try {
-        VideoDecodeProbeResult probe;
-        if (videoEngine_.takeDecodeProbeResult(probe) && probe.valid) {
+        std::vector<VideoDecodeProbeResult> probes = videoEngine_.takeDecodeProbeResults();
+        std::vector<std::pair<std::string, VideoDecodeBucketUsage>> usage =
+            videoEngine_.takeDecodeBucketUsage();
+        // A cancelled/failed scan may carry partial use totals; keep its
+        // valid probe results (they are complete measurements) but do not
+        // overwrite last-scan actual-use stats with partial work.
+        if (!completed) usage.clear();
+        if (!probes.empty() || !usage.empty()) {
           ProfileStore writer;
           PerformanceProfile p;
           if (!writer.load(profPath)) {
@@ -741,16 +768,61 @@ SearchReport MediaSearchEngine::scan(const std::string& root,unsigned maxDistanc
           } else {
             p = writer.profile();
           }
-          p.videoDecode.measured = true;
-          p.videoDecode.preferHardware = probe.preferHardware;
-          p.videoDecode.parityOk = probe.parityOk;
-          p.videoDecode.backend = probe.backend;
-          p.videoDecode.probeFrames = probe.frames;
-          p.videoDecode.hwProbeMs = probe.hwMs;
-          p.videoDecode.swProbeMs = probe.swMs;
-          p.videoDecode.hwFps = probe.hwFps;
-          p.videoDecode.swFps = probe.swFps;
-          p.videoDecode.measuredAt = (long long)std::time(nullptr);
+          // If CPU/GPU/threads/driver identity changed, stored decode
+          // buckets were intentionally not reused. After re-probing for this
+          // machine, refresh those hardware identity fields so the new
+          // buckets are reusable next scan (app/engine drift stays Soft).
+          if (p.identity.cpuModel != profIdentity.cpuModel ||
+              p.identity.cpuThreads != profIdentity.cpuThreads ||
+              p.identity.gpuName != profIdentity.gpuName ||
+              p.identity.gpuBackend != profIdentity.gpuBackend ||
+              p.identity.driver != profIdentity.driver) {
+            p.identity.cpuModel = profIdentity.cpuModel;
+            p.identity.cpuThreads = profIdentity.cpuThreads;
+            p.identity.gpuName = profIdentity.gpuName;
+            p.identity.gpuBackend = profIdentity.gpuBackend;
+            p.identity.driver = profIdentity.driver;
+            p.id = ProfileStore::deriveId(p.identity);
+          }
+          auto findBucket = [&](const std::string& key) -> VideoDecodeProfile* {
+            for (auto& bucket : p.videoDecodeBuckets)
+              if (bucket.key == key) return &bucket;
+            return nullptr;
+          };
+          const long long nowSec = (long long)std::time(nullptr);
+          for (const auto& probe : probes) {
+            if (!probe.valid || probe.key.empty()) continue;
+            VideoDecodeProfile* bucket = findBucket(probe.key);
+            if (!bucket) {
+              p.videoDecodeBuckets.push_back(VideoDecodeProfile{});
+              bucket = &p.videoDecodeBuckets.back();
+              bucket->key = probe.key;
+            }
+            bucket->measured = true;
+            bucket->preferHardware = probe.preferHardware;
+            bucket->parityOk = probe.parityOk;
+            bucket->backend = probe.backend;
+            bucket->probeFrames = probe.frames;
+            bucket->probeRuns = probe.runs;
+            bucket->hwProbeMs = probe.hwMs;
+            bucket->swProbeMs = probe.swMs;
+            bucket->hwFps = probe.hwFps;
+            bucket->swFps = probe.swFps;
+            bucket->measuredAt = nowSec;
+          }
+          for (const auto& kv : usage) {
+            VideoDecodeProfile* bucket = findBucket(kv.first);
+            if (!bucket) continue; // actual-use stats only enrich a known policy bucket
+            bucket->lastScanFiles = kv.second.files;
+            bucket->lastScanHwFiles = kv.second.hwFiles;
+            bucket->lastScanHwFallbacks = kv.second.hwFallbacks;
+            bucket->lastScanHwDecodeMs = kv.second.hwDecodeMs;
+            bucket->lastScanSwDecodeMs = kv.second.swDecodeMs;
+          }
+          std::sort(p.videoDecodeBuckets.begin(), p.videoDecodeBuckets.end(),
+                    [](const VideoDecodeProfile& a, const VideoDecodeProfile& b) {
+                      return a.key < b.key;
+                    });
           writer.setProfile(std::move(p));
           writer.save(profPath);
         }
@@ -908,6 +980,13 @@ SearchReport MediaSearchEngine::scan(const std::string& root,unsigned maxDistanc
         if(a.size!=b.size) return a.size>b.size;
         return a.path<b.path;
       });
+    // 0.9.4.185: classify pending video types and run isolated per-type decode
+    // probes before any video worker starts. Metadata-only pass; one eligible
+    // representative per unknown bucket. Never fails the scan.
+    std::vector<std::string> paths;
+    paths.reserve(changedVideos.size());
+    for(const auto& v: changedVideos) paths.push_back(v.path);
+    videoEngine_.prepareAdaptiveDecode(paths, control ? &control->cancel : nullptr);
   };
   std::size_t videoStartsSinceCheckpoint=0;
   std::exception_ptr videoWorkerException;
@@ -1484,7 +1563,10 @@ SearchReport MediaSearchEngine::scan(const std::string& root,unsigned maxDistanc
    while(!failed && !cancelled){
    if(checkWatchdog()) break;
    if(walkDone.load(std::memory_order_relaxed) && queue.empty()){
-     if(!videoInputComplete){ videoInputComplete=true; finalizeVideoOrder(); }
+     if(!videoInputComplete){ videoInputComplete=true; finalizeVideoOrder();
+       // The metadata pre-scan + isolated probes are real progress; keep the
+       // watchdog from misreading them as a stalled consumer.
+       watchdog.noteActivity(steadyMs()); }
    }
    pumpVideos();
    if(failed || cancelled) break;
@@ -1540,7 +1622,7 @@ SearchReport MediaSearchEngine::scan(const std::string& root,unsigned maxDistanc
     if(!processImageBatch(imageBatch)) failed=true;
     imageBatch.clear();
   }
-   if(!videoOrderFinalized){ videoInputComplete=true; finalizeVideoOrder(); }
+   if(!videoOrderFinalized){ videoInputComplete=true; finalizeVideoOrder(); watchdog.noteActivity(steadyMs()); }
    drainVideos();
    if(!failed){
      // D1b/D2: record worker-sized submission groups whose jobs all settled.

@@ -16,6 +16,7 @@ extern "C" {
 #include <libswscale/swscale.h>
 #include <libavutil/imgutils.h>
 #include <libavutil/error.h>
+#include <libavutil/pixdesc.h>
 }
 #endif
 #ifdef MSF_HAS_FFMPEG
@@ -142,6 +143,13 @@ bool VideoDecoder::hwFailedPreEmit() const {
     return false;
 #endif
 }
+bool VideoDecoder::hardwarePathActive() const {
+#ifdef MSF_HAS_FFMPEG
+    return hwActive_;
+#else
+    return false;
+#endif
+}
 bool VideoDecoder::probeHwDevice() {
 #ifdef MSF_HAS_FFMPEG
     return hwDeviceCached(hwKindFromEnv())!=nullptr;
@@ -204,6 +212,15 @@ bool VideoDecoder::open(const std::string&p){
     if(!opened){ if(cc)avcodec_free_context(&cc); avformat_close_input(&fmt); return false; }
     fmt_=fmt;codec_=cc;stream_=si;path_=p;
     info_.width=cc->width;info_.height=cc->height;
+    info_.codec=(c && c->name)?std::string(c->name):std::string();
+    int depth=0;
+    if(st->codecpar->format>=0){
+      const AVPixFmtDescriptor* desc=av_pix_fmt_desc_get((AVPixelFormat)st->codecpar->format);
+      if(desc && desc->nb_components>0) depth=desc->comp[0].depth;
+    }
+    if(depth<=0) depth=st->codecpar->bits_per_raw_sample>0?st->codecpar->bits_per_raw_sample
+                                                         :st->codecpar->bits_per_coded_sample;
+    info_.bitDepth=depth>8?depth:8;
     AVRational fr=av_guess_frame_rate(fmt,st,nullptr);
     info_.fps=fr.den?av_q2d(fr):0;
     info_.duration=st->duration>0?st->duration*av_q2d(st->time_base):(fmt->duration>0?fmt->duration/(double)AV_TIME_BASE:0);

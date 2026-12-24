@@ -9,6 +9,8 @@
 #include <intrin.h>
 #endif
 #include <sstream>
+#include <algorithm>
+#include <map>
 namespace msf {
 namespace {
 namespace fs = std::filesystem;
@@ -151,6 +153,7 @@ bool ProfileStore::load(const std::string& path) {
   bool seenVersion = false;
   int fileVersion = 0;
   std::string section, line;
+  std::map<int, VideoDecodeProfile> bucketMap;
   while (std::getline(f, line)) {
     if (!line.empty() && line.back() == '\r') line.pop_back();
     if (line.empty() || line[0] == '#' || line[0] == ';') continue;
@@ -169,6 +172,51 @@ bool ProfileStore::load(const std::string& path) {
     if (!found) return false; // malformed line: reject the whole file
     std::string dkey, dval;
     if (!unescapeIni(key, dkey) || !unescapeIni(val, dval)) return false;
+    // 0.9.4.185: additive per-type video-decode policy + last-scan use.
+    // Entries are numbered (`0.key=...`, `0.preferHardware=...`); count is
+    // informational. Unknown fields are ignored for forward compatibility.
+    if (section == "videoDecodeBuckets") {
+      if (dkey == "count") {
+        long long v = 0;
+        if (!parseLong(dval, v) || v < 0) return false;
+      } else {
+        const auto dot = dkey.find('.');
+        bool digits = dot != std::string::npos && dot > 0 && dot + 1 < dkey.size();
+        if (digits) {
+          for (std::size_t i = 0; i < dot; ++i)
+            if (!std::isdigit(static_cast<unsigned char>(dkey[i]))) { digits = false; break; }
+        }
+        if (digits) {
+          int idx = -1;
+          try {
+            const long long v = std::stoll(dkey.substr(0, dot));
+            if (v >= 0 && v < 4096) idx = static_cast<int>(v);
+          } catch (...) { idx = -1; }
+          if (idx >= 0) {
+            VideoDecodeProfile& b = bucketMap[idx];
+            const std::string field = dkey.substr(dot + 1);
+            if (field == "key") b.key = dval;
+            else if (field == "measured") { long long v = 0; if (!parseLong(dval, v)) return false; b.measured = (v != 0); }
+            else if (field == "preferHardware") { long long v = 0; if (!parseLong(dval, v)) return false; b.preferHardware = (v != 0); }
+            else if (field == "parityOk") { long long v = 0; if (!parseLong(dval, v)) return false; b.parityOk = (v != 0); }
+            else if (field == "backend") b.backend = dval;
+            else if (field == "probeFrames") { long long v = 0; if (!parseLong(dval, v)) return false; b.probeFrames = (int)v; }
+            else if (field == "probeRuns") { long long v = 0; if (!parseLong(dval, v)) return false; b.probeRuns = (int)v; }
+            else if (field == "hwProbeMs") { if (!parseDouble(dval, b.hwProbeMs)) return false; }
+            else if (field == "swProbeMs") { if (!parseDouble(dval, b.swProbeMs)) return false; }
+            else if (field == "hwFps") { if (!parseDouble(dval, b.hwFps)) return false; }
+            else if (field == "swFps") { if (!parseDouble(dval, b.swFps)) return false; }
+            else if (field == "measuredAt") { long long v = 0; if (!parseLong(dval, v)) return false; b.measuredAt = v; }
+            else if (field == "lastScanFiles") { long long v = 0; if (!parseLong(dval, v)) return false; b.lastScanFiles = v; }
+            else if (field == "lastScanHwFiles") { long long v = 0; if (!parseLong(dval, v)) return false; b.lastScanHwFiles = v; }
+            else if (field == "lastScanHwFallbacks") { long long v = 0; if (!parseLong(dval, v)) return false; b.lastScanHwFallbacks = v; }
+            else if (field == "lastScanHwDecodeMs") { if (!parseDouble(dval, b.lastScanHwDecodeMs)) return false; }
+            else if (field == "lastScanSwDecodeMs") { if (!parseDouble(dval, b.lastScanSwDecodeMs)) return false; }
+          }
+        }
+      }
+      continue;
+    }
     const std::string q = section + "." + dkey;
     if (q == "profile.version") {
       long long v = 0;
@@ -220,6 +268,8 @@ bool ProfileStore::load(const std::string& path) {
   if (!seenVersion) return false;
   if (fileVersion > PerformanceProfile::kProfileVersion) return false; // cannot interpret newer
   if (fileVersion < 1) return false;
+  for (auto& kv : bucketMap)
+    if (!kv.second.key.empty()) p.videoDecodeBuckets.push_back(std::move(kv.second));
   profile_ = std::move(p);
   has_ = true;
   return true;
@@ -284,6 +334,36 @@ bool ProfileStore::save(const std::string& path) {
       o << "hwFps=" << vd.hwFps << "\n";
       o << "swFps=" << vd.swFps << "\n";
       o << "measuredAt=" << vd.measuredAt << "\n";
+    }
+    // 0.9.4.185: per-type decode policy and last-scan actual use.
+    const auto validBuckets = static_cast<long long>(std::count_if(
+        profile_.videoDecodeBuckets.begin(), profile_.videoDecodeBuckets.end(),
+        [](const VideoDecodeProfile& b) { return !b.key.empty(); }));
+    if (validBuckets > 0) {
+      o << "[videoDecodeBuckets]\n";
+      o << "count=" << validBuckets << "\n";
+      int idx = 0;
+      for (const auto& b : profile_.videoDecodeBuckets) {
+        if (b.key.empty()) continue;
+        o << idx << ".key=" << escapeIni(b.key) << "\n";
+        o << idx << ".measured=" << (b.measured ? 1 : 0) << "\n";
+        o << idx << ".preferHardware=" << (b.preferHardware ? 1 : 0) << "\n";
+        o << idx << ".parityOk=" << (b.parityOk ? 1 : 0) << "\n";
+        o << idx << ".backend=" << escapeIni(b.backend) << "\n";
+        o << idx << ".probeFrames=" << b.probeFrames << "\n";
+        o << idx << ".probeRuns=" << b.probeRuns << "\n";
+        o << idx << ".hwProbeMs=" << b.hwProbeMs << "\n";
+        o << idx << ".swProbeMs=" << b.swProbeMs << "\n";
+        o << idx << ".hwFps=" << b.hwFps << "\n";
+        o << idx << ".swFps=" << b.swFps << "\n";
+        o << idx << ".measuredAt=" << b.measuredAt << "\n";
+        o << idx << ".lastScanFiles=" << b.lastScanFiles << "\n";
+        o << idx << ".lastScanHwFiles=" << b.lastScanHwFiles << "\n";
+        o << idx << ".lastScanHwFallbacks=" << b.lastScanHwFallbacks << "\n";
+        o << idx << ".lastScanHwDecodeMs=" << b.lastScanHwDecodeMs << "\n";
+        o << idx << ".lastScanSwDecodeMs=" << b.lastScanSwDecodeMs << "\n";
+        ++idx;
+      }
     }
     std::ofstream f(tmp, std::ios::binary | std::ios::trunc);
     if (!f) return false;
