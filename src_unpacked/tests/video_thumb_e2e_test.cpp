@@ -2,6 +2,7 @@
 // through the same path BackendSession::requestThumb uses (disk cache ->
 // engine art via getVideoThumb/peekThumb48 -> ThumbnailStore::fetch).
 #include "mainwindow.h"
+#include "test_support.h"
 #include "scan_worker.h"
 #include "media_search_engine.h"
 #include "thumbnail_store.h"
@@ -18,7 +19,7 @@ int main(int argc, char** argv) {
   fs::create_directories(d / "media", ec); fs::create_directories(d / "appdir", ec);
   const std::string clip = (d / "media" / "clip.mp4").string();
   std::string c1 = "ffmpeg -hide_banner -loglevel error -y -f lavfi -i testsrc=size=160x90:rate=10:duration=8 -c:v mpeg4 -pix_fmt yuv420p \"" + clip + "\"";
-  if (std::system(c1.c_str()) != 0) return 1;
+  if (runTestCommand(c1.c_str()) != 0) return 1;
   const std::string root = (d / "media").string(), ad = (d / "appdir").string();
   ScanWorker w(QString::fromStdString(root), QString::fromStdString(ad),
                8, 50, 50, false, false, true);

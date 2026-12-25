@@ -8,6 +8,7 @@
 // only parses the IHDR anyway, so a header-sized file is exactly the input
 // under test. That keeps the test independent of the encoder feature set.
 #include "image_decoder.h"
+#include "test_support.h"
 #include <filesystem>
 #include <fstream>
 #include <cstdint>
@@ -62,7 +63,7 @@ int main() {
   std::error_code ec; fs::remove_all(d, ec); fs::create_directories(d, ec);
   const std::string jpg = (d / "t.jpg").string(), png = (d / "t.png").string();
   std::string g1 = "ffmpeg -hide_banner -loglevel error -y -f lavfi -i testsrc=size=160x90:rate=1:duration=1 -c:v mjpeg -frames:v 1 \"" + jpg + "\"";
-  if (std::system(g1.c_str()) != 0) {
+  if (runTestCommand(g1.c_str()) != 0) {
     // No usable ffmpeg on PATH: environment gap, not a decoder regression.
     std::cerr << "image_dim=skipped (ffmpeg fixture generation failed)\n";
     return 77;

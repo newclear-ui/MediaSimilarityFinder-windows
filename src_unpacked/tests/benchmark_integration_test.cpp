@@ -15,6 +15,7 @@
 // Nothing here writes inside the scanned fixture.
 
 #include <algorithm>
+#include "test_support.h"
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -756,7 +757,7 @@ int main(int argc, char** argv) {
         const std::string b = msf::path_to_utf8(realSrc / "b.png");
         const std::string v = msf::path_to_utf8(realSrc / "v.mp4");
         const auto mk = [&](const std::string& out, const std::string& args) {
-            return std::system(("ffmpeg -hide_banner -loglevel error -y " + args + " \"" + out + "\"").c_str());
+            return runTestCommand(("ffmpeg -hide_banner -loglevel error -y " + args + " \"" + out + "\"").c_str());
         };
         const bool haveFfmpeg =
             mk(a, "-f lavfi -i testsrc=size=64x48:rate=5:duration=1 -frames:v 1") == 0 &&

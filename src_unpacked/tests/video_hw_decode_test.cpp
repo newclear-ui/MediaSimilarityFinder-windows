@@ -7,6 +7,7 @@
 // 0.9.4.177 (P0): stage-split probe mode with argv[1] = existing video path.
 // 0.9.4.179 (P3): NVDEC and Vulkan Video added to the parity gate.
 #include "video_fingerprint.h"
+#include "test_support.h"
 #include "video_decoder.h"
 
 #include <chrono>
@@ -53,7 +54,7 @@ int main(int argc, char** argv) {
     const std::string gen = std::string("ffmpeg -hide_banner -loglevel error -y"
         " -f lavfi -i \"testsrc2=size=320x180:rate=10:duration=3,format=yuv420p\""
         " -c:v h264_mf -pix_fmt yuv420p -movflags +faststart \"") + clip + "\"";
-    if (std::system(gen.c_str()) != 0 || !fs::exists(clip, ec)) {
+    if (runTestCommand(gen.c_str()) != 0 || !fs::exists(clip, ec)) {
       std::cerr << "fixture generation failed (environment)\n";
       return 2;
     }

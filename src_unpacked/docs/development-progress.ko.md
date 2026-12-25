@@ -12,16 +12,16 @@
 - [현재 작업 우선순위 / Active Build Queue](#현재-작업-우선순위--active-build-queue) — L45
 - [완료된 주요 이정표](#완료된-주요-이정표) — L88
 - [현재 상태](#현재-상태) — L106
-- [개발 순서 상태](#개발-순서-상태) — L121
-- [Node B/C/D 상세 설계 상태](#node-bcd-상세-설계-상태) — L151
-- [Node A — Foundation / Terminology / Instrumentation](#node-a--foundation--terminology--instrumentation) — L164
-- [Recovery branch 기록](#recovery-branch-기록) — L196
-- [버전 진행 규칙](#버전-진행-규칙) — L295
-- [Roadmap / Progress / Build History](#roadmap--progress--build-history) — L307
-- [OpenCode 작업 원칙](#opencode-작업-원칙) — L323
-- [다음 상태 갱신](#다음-상태-갱신) — L339
-- [성능 실험 장기 기록 체계 (0.9.4.27 D1 이후)](#성능-실험-장기-기록-체계-09427-d1-이후) — L354
-- [상세 기록 (이관)](#상세-기록-이관) — L400
+- [개발 순서 상태](#개발-순서-상태) — L122
+- [Node B/C/D 상세 설계 상태](#node-bcd-상세-설계-상태) — L152
+- [Node A — Foundation / Terminology / Instrumentation](#node-a--foundation--terminology--instrumentation) — L165
+- [Recovery branch 기록](#recovery-branch-기록) — L197
+- [버전 진행 규칙](#버전-진행-규칙) — L296
+- [Roadmap / Progress / Build History](#roadmap--progress--build-history) — L308
+- [OpenCode 작업 원칙](#opencode-작업-원칙) — L324
+- [다음 상태 갱신](#다음-상태-갱신) — L340
+- [성능 실험 장기 기록 체계 (0.9.4.27 D1 이후)](#성능-실험-장기-기록-체계-09427-d1-이후) — L355
+- [상세 기록 (이관)](#상세-기록-이관) — L401
 
 <!-- END TOC -->
 
@@ -44,8 +44,8 @@ Roadmap은 개발 방향의 뼈대이고, Progress는 실제 위치, 문제, 회
 
 ## 현재 작업 우선순위 / Active Build Queue
 
-> 기준 버전 **0.9.4.189**. 현재 큐는 이 표가 기준이며, 버전별 변경 이력은 `docs/version-index.md` · `docs/build-history/`에 있다.
-> 0.9.4.169–.189은 V/TemporalAnchor·GPU 파이프라인·스캔 단계 계측·병렬 fingerprint/디스패치·sparse 후보 검증·적응형/타입별 영상 디코드 계열·Modern UI 테마(클래식 유지)·G2 4K exact sparse 패리티/fallback 증명·검증/규칙/문서 정합성 보강·스크립트/빌드 신뢰성 정리이고 실험/성능 개선은 기본값 LegacyV3이다. Gate PASS 선언은 없다.
+> 기준 버전 **0.9.4.190**. 현재 큐는 이 표가 기준이며, 버전별 변경 이력은 `docs/version-index.md` · `docs/build-history/`에 있다.
+> 0.9.4.169–.190은 V/TemporalAnchor·GPU 파이프라인·스캔 단계 계측·병렬 fingerprint/디스패치·sparse 후보 검증·적응형/타입별 영상 디코드 계열·Modern UI 테마(클래식 유지)·G2 4K exact sparse 패리티/fallback 증명·검증/규칙/문서 정합성 보강·스크립트/빌드 신뢰성 정리·테스트 하네스 captureSilent/경계 검증 보강이고 실험/성능 개선은 기본값 LegacyV3이다. Gate PASS 선언은 없다.
 
 | 우선순위 | 작업 | 상태 |
 | --- | --- | --- |
@@ -101,11 +101,12 @@ Roadmap은 개발 방향의 뼈대이고, Progress는 실제 위치, 문제, 회
 | F-1 | **CONDITIONAL / PRODUCTION ADOPTION NO** | NVIDIA NVDEC 조사 완료; production integration 금지 |
 | S0–S3 | **CLOSED** | Validation / Benchmark track의 초기 인프라 완료 |
 | S4 | **CLOSED** | GUI Detailed Logs 구현 + 기능 acceptance PASS(0.9.4.112) + 제품 acceptance ACCEPTED (상태판 근거) |
-| CI | **MANUAL DISPATCH / LAST RUN .174** | GitHub Actions 워크플로는 `workflow_dispatch` 전용. 마지막 실행(.174)은 145개씩 green(144 Passed + `reveal_window_test` Skipped); 0.9.4.189는 로컬 CPU 146/146·GPU 147/147 검증. 환경 의존 5개 테스트는 자체 판정 후 SKIP 77 보고 |
+| CI | **MANUAL DISPATCH / LAST RUN .174** | GitHub Actions 워크플로는 `workflow_dispatch` 전용. 마지막 실행(.174)은 145개씩 green(144 Passed + `reveal_window_test` Skipped); 0.9.4.190은 로컬 CPU 146/146·GPU 147/147 검증. 환경 의존 5개 테스트는 자체 판정 후 SKIP 77 보고 |
 
 ## 현재 상태
 
-- 기준 버전: **0.9.4.189**
+- 기준 버전: **0.9.4.190**
+- 0.9.4.190: 테스트 하네스·경계 검증 정리 — 공용 `tests/test_support.h`의 `runTestCommand`가 픽스처 ffmpeg 호출을 `std::system` 대신 `msf::captureSilent`(120 s timeout, `-loglevel error`/`quiet`를 `info`로 승격)로 실행하도록 20개 테스트 파일 이전; `video_sparse_4k_test`에 빈 target·시작 전 취소·EOF 초과 target 거부와 출력 초기화 검사 8개 추가(149→157 checks). CPU 146/146(wall 484.979 s), GPU 147/147(wall 506.157 s), 로컬 SKIP 없음; engine/DB/schema/cache/판정 불변; 속도 향상 주장 없음
 - 0.9.4.189: 스크립트·빌드 신뢰성 정리 — `prepare_dataset.ps1`·`validation/e1`·`e2a`가 기존 파일/root를 직접 삭제하지 않고 `safe_remove.ps1`로 휴지통 이동; e2a 스테이지 `D:\Temp\OpenCodeWork`; `prepare_dataset -FingerprintOnly`가 sibling fingerprint 파일 보존; CPU/GPU 빌드 스크립트는 병렬 빌드 실패 시 `--parallel 1`로 1회 재시도(알려진 z-applocal MSB3075); `video_sampling_e2e_test.cpp`는 하드코딩 0.9.4.42 대신 `MSF_BUILD_VERSION` 사용. CPU 146/146(빌드+CTest wall 779.175 s), GPU 147/147(wall 770.851 s), 로컬 SKIP 없음; engine/DB/schema/cache/판정 불변; 속도 향상 주장 없음
 - 0.9.4.188: 검증·규칙 정합성 정리 — `video_sparse_4k_test`가 PATH의 모든 FFmpeg 후보에서 `-encoders`를 확인해 vcpkg 축약 FFmpeg를 건너뛰고 인코더 지원 FFmpeg를 선택하므로 정규 빌드 스크립트에서도 G2 149 checks 실행; CPU/CUDA CI에 인코더 지원 FFmpeg 준비 및 CUDA 워크플로를 `build_windows_gpu.ps1`/`build-windows-gpu`·버전 기반 아티팩트로 현행화; `package_portable.ps1` 기본 `build-windows-gpu`, `D:\Temp\OpenCodeWork` 스테이징(`src_unpacked` 밖), 직접 삭제 제거, `safe_remove.ps1` 5개 회전; `backup_src.ps1` 회전도 `safe_remove.ps1` 사용; `check_docs.ps1` vcpkg/cache 버전 검사 추가; AGENTS 백업 5개 통일; 문서 드리프트 `ea2df4f` 정리. CPU 146/146(wall 336.158 s), GPU 147/147(wall 353.145 s), G2 테스트 정규 PATH 149 checks PASS·로컬 SKIP 없음; engine/DB/schema/cache/판정 불변; 속도 향상 주장 없음
 - 0.9.4.187: G2 exact sparse 4K H.264/HEVC/AV1 패리티/fallback 증명 **PROOF COMPLETE**(기본 `ExactnessPolicy::RefuseAll`/sequential 유지, 별도 Gate/정책 검토 대기). 생성 4K 클립(30fps 4s: H.264 8bit keyint30 B3 ref4, HEVC 10bit open-GOP, AV1 10bit SVT-AV1)에서 실행기 exact sparse가 sequential과 96×96/32×32 픽셀·timestamp 100% 동일(HW-first/SW 12/12, 5 targets, landing/seek 오류 0). 지문 엔진·실제 `MediaSearchEngine::scan`에서 H.264 sparse-candidate 지문 동일(accepted, seeks 5), HEVC/AV1은 보수적 codec 게이트로 명시적 fallback(`SequentialPreferred`/`HEVCFallback`, `SparseSeekUnavailable`/`SparseUnsupported`)·지문 동일, 기본 `off`/adaptive sequential 동일; benchmark JSON sampling telemetry에 total 3/sequential 1/sparseSelected 1/unavailable 1/accepted 1/rejected 0/reason 1씩 확인. `video_sparse_4k_test` CTest 149 checks(소프트웨어 인코더 없으면 SKIP 77), planner selfcheck 36 checks; 기존 219(0.187 sparse-candidate: 분석 219/실패 0, 후보 169/그룹 132, decoded 111,974, 지문 필드 차이 0 vs `.185` 기본·`.183` sparse) 및 1,000 세트 지문 필드 차이 0. engine/DB/schema/cache/판정/성능 불변; 속도 향상 주장 없음

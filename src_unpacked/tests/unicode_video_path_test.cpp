@@ -2,6 +2,7 @@
 // outside the Windows ANSI code page. Source text stays ASCII so this test is
 // independent of the compiler's source-file encoding.
 #include "gpu_backend.h"
+#include "test_support.h"
 #include "path_utils.h"
 #include "video_fingerprint.h"
 #include "similarity.h"
@@ -26,7 +27,7 @@ int main() {
       "ffmpeg -hide_banner -loglevel error -y -f lavfi -i "
       "testsrc=size=128x96:rate=10:duration=2 -c:v mpeg4 -pix_fmt yuv420p \"" +
       source.string() + "\"";
-  if (std::system(command.c_str()) != 0) return 1;
+  if (runTestCommand(command.c_str()) != 0) return 1;
 
   const std::vector<std::string> labels = {
       "ja_\xE6\x97\xA5\xE6\x9C\xAC\xE8\xAA\x9E",

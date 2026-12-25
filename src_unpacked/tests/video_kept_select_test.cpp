@@ -6,6 +6,7 @@
 // Fixture: 20 s clip (6 s textured + 14 s flat), keptTarget=2.
 // Deterministic: same fixture, fixed thresholds, first-max-wins ties.
 #include "video_fingerprint.h"
+#include "test_support.h"
 #include "video_policy.h"
 
 #include <cmath>
@@ -25,7 +26,7 @@ static int gen(const std::string& out) {
       " -f lavfi -i \"color=c=0x808080:size=160x90:rate=10:duration=14,format=yuv420p\""
       " -filter_complex \"[0:v][1:v]concat=n=2:v=1:a=0[out]\" -map \"[out]\""
       " -c:v mpeg4 -pix_fmt yuv420p -movflags +faststart \"") + out + "\"";
-  return std::system(c.c_str());
+  return runTestCommand(c.c_str());
 }
 
 static int countFlat(const msf::VideoFingerprint& vf) {

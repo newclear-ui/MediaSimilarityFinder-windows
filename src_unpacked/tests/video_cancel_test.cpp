@@ -5,6 +5,7 @@
 // frames. Deterministic: a pre-cancelled flag must fail fast, an uncancelled
 // build of the same file must succeed.
 #include "video_fingerprint.h"
+#include "test_support.h"
 
 #include <atomic>
 #include <chrono>
@@ -32,7 +33,7 @@ int main() {
     // 8s testsrc, same generator shape as video_scan_e2e_test.
     const std::string gen = std::string("ffmpeg -hide_banner -loglevel error -y -f lavfi"
         " -i testsrc=size=160x90:rate=10:duration=8 -c:v mpeg4 -pix_fmt yuv420p \"") + clip + "\"";
-    if (std::system(gen.c_str()) != 0 || !fs::exists(clip, ec)) {
+    if (runTestCommand(gen.c_str()) != 0 || !fs::exists(clip, ec)) {
         std::cerr << "ffmpeg fixture generation failed (environment)\n";
         return 2;
     }

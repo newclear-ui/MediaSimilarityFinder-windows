@@ -22,6 +22,7 @@
 // videos (same pattern as color_thumb_test). If ffmpeg is unavailable the
 // test SKIPs instead of failing.
 #include "database.h"
+#include "test_support.h"
 #include "media_search_engine.h"
 #include <cstdlib>
 #include <filesystem>
@@ -45,7 +46,7 @@ bool genClip(const std::filesystem::path& out, int seconds, int variant) {
     const std::string cmd = std::string("ffmpeg -hide_banner -loglevel error -y -f lavfi -i testsrc=size=") +
         std::to_string(w) + "x" + std::to_string(h) + ":rate=10:duration=" + std::to_string(seconds) +
         " -c:v mpeg4 -pix_fmt yuv420p \"" + out.string() + "\"";
-    return std::system(cmd.c_str()) == 0;
+    return runTestCommand(cmd.c_str()) == 0;
 }
 
 } // namespace
@@ -232,7 +233,7 @@ int main() {
             " -i testsrc=size=3840x2160:rate=10:duration=20"
             " -vf noise=alls=20:allf=t -c:v mpeg4 -pix_fmt yuv420p -b:v 20M"
             " -movflags +faststart \"") + big + "\"";
-        if (std::system(bcmd.c_str()) != 0 || !fs::exists(big, ec)) {
+        if (runTestCommand(bcmd.c_str()) != 0 || !fs::exists(big, ec)) {
             std::cout << "[SKIP] heavy fixture generation failed\n";
             return 0;
         }

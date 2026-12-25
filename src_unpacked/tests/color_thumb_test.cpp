@@ -2,6 +2,7 @@
 // fingerprint grayscale. Covers the WIC BGRA lane (PNG etc. without Qt
 // plugins) and the FFmpeg RGB24 lane (video fallback when shell has no thumb).
 #include "image_decoder.h"
+#include "test_support.h"
 #include "video_decoder.h"
 #include <algorithm>
 #include <filesystem>
@@ -49,7 +50,7 @@ int main() {
 #endif
   const std::string vp = (d / "bars.mp4").string();
   std::string gen = "ffmpeg -hide_banner -loglevel error -y -f lavfi -i testsrc=size=160x90:rate=10:duration=3 -c:v mpeg4 -pix_fmt yuv420p \"" + vp + "\"";
-  if (std::system(gen.c_str()) != 0) {
+  if (runTestCommand(gen.c_str()) != 0) {
     if (!ffmpegLaneRequired) {
       fs::remove_all(d, ec);
       std::cout << "color_thumb=ok wic=ok ffmpeg_lane=skip (no-ffmpeg build, no CLI)\n";

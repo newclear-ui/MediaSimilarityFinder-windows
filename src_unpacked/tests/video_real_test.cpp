@@ -1,11 +1,12 @@
 #include "video_fingerprint.h"
+#include "test_support.h"
 #include "gpu_backend.h"
 #include "sampling.h"
 #include <filesystem>
 #include <cstdlib>
 #include <iostream>
  int main(){auto d=std::filesystem::temp_directory_path()/"msf_real_video";std::filesystem::remove_all(d);std::filesystem::create_directories(d);auto a=(d/"a.mp4").string(),b=(d/"b.mp4").string();
- std::string cmd="ffmpeg -hide_banner -loglevel error -y -f lavfi -i testsrc=size=128x96:rate=10:duration=8 -c:v mpeg4 -pix_fmt yuv420p \""+a+"\"";if(std::system(cmd.c_str())!=0)return 1;std::filesystem::copy_file(a,b);msf::GpuBackend gpu;const bool gpuAvailable=gpu.available();msf::VideoFingerprintEngine eng;msf::VideoFingerprint va,vb;msf::VideoBuildStats stats;if(!eng.build(a,va,gpuAvailable?&gpu:nullptr,nullptr,&stats)||!eng.build(b,vb,gpuAvailable?&gpu:nullptr,nullptr,nullptr))return 2;if(gpuAvailable&&!stats.gpuUsed)return 5;
+ std::string cmd="ffmpeg -hide_banner -loglevel error -y -f lavfi -i testsrc=size=128x96:rate=10:duration=8 -c:v mpeg4 -pix_fmt yuv420p \""+a+"\"";if(runTestCommand(cmd.c_str())!=0)return 1;std::filesystem::copy_file(a,b);msf::GpuBackend gpu;const bool gpuAvailable=gpu.available();msf::VideoFingerprintEngine eng;msf::VideoFingerprint va,vb;msf::VideoBuildStats stats;if(!eng.build(a,va,gpuAvailable?&gpu:nullptr,nullptr,&stats)||!eng.build(b,vb,gpuAvailable?&gpu:nullptr,nullptr,nullptr))return 2;if(gpuAvailable&&!stats.gpuUsed)return 5;
  // 0.9.4.156 (V workstream): Auto short-form 5 s on the 8 s clip -> 3 probe
  // timestamps ([0,5,8]); the 8.0 target has no decoded frame at/after it, so 2
  // kept. The sweep still decodes the whole range (decoded 80).

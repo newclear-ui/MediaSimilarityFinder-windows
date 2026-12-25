@@ -15,7 +15,7 @@
 - gui/ — Qt 위젯 앱. main.cpp(kVersion 포함), mainwindow.h/.cpp(한글 포함),
   video_decoder.h/.cpp.
 - src/ — 엔진(순수 C++ 공통 계층). GPU는 공통 abstraction 아래 선택적 backend로 연결하며 현재 NVIDIA CUDA가 기준 구현.
-- tests/ — CTest 테스트(msf_*_test 컨벤션).
+- tests/ — CTest 테스트(msf_*_test 컨벤션). `tests/test_support.h`의 `runTestCommand`가 픽스처 ffmpeg 호출을 `msf::captureSilent`(120 s timeout, `-loglevel info` 승격)로 실행한다.
 - docs/ — development-roadmap.ko/.en.md(전체 개발 방향), development-progress.ko/.en.md(현재 진척도), development-progress-detail.ko/.en.md(완료 버전별 상세 이관), implementation-briefs/(활성 Node 세부 구현 계약), build-history/<버전>.ko/.en.md(실제 버전 증거), architecture/*.ko/.en.md, legacy/(교체 구현 스냅샷), worklog/<개발선>.ko/.en.md(개발선 누적 작업 내역), field-reports/<주제>.ko/.en.md(저장소 밖 실측·현장 조사 기록), document-naming.ko/.en.md(문서 네이밍 기준), STRUCTURE.md(이 파일), llms.txt(LLM용 텍스트 인덱스).
 - docs/development-roadmap.ko/.en.md — A→B→C 개발 순서도와 recovery branch 규칙.
 - docs/development-progress.ko/.en.md — 현재 node/version/substep/blocker/validation 상태.
@@ -85,8 +85,8 @@
 - scripts/backup_src.ps1 [-Keep 5] — GitHub과 동일한 소스+문서 zip 백업. `git archive`로만 생성하므로 워킹트리 편집이 섞일 수 없고, HEAD != origin/main 이거나 미커밋 tracked 변경이 있으면 refuse. Windows `core.autocrlf` 변환을 피하려고 `-c core.autocrlf=false`로 아카이브하므로 zip 엔트리가 GitHub raw blob과 바이트 일치한다. 산출물은 저장소 루트 `backup/MediaSimilarityFinder-v<버전>-src.zip`. 기본 5개 보존이며 초과 시 가장 오래된 것을 `safe_remove.ps1`로 휴지통으로 보낸다(AGENTS.md 4번).
 - msf_dataset_report <root> — dataset fingerprint 출력 + <root>.fingerprint.json 기록(root 옆, root 안쪽 금지).
 - msf_dataset_baseline <root> <app-dir> [runs] — 동일 dataset 반복 스캔, walker queue / GPU 내부 타이밍 / stage 분해 리포트. CTest 아님(의사결정 입력). D9c: verify 내부 비용 분해(decode/key/crop/flip/frame_ssim/other, exclusive 합계 = verifyMs) 도 함께 출력.
-- 현재 CMakeLists.txt에는 146개 CTest 등록이 정의되어 있으며(+CUDA 조건부 1건), 현재 구성된 CPU/GPU Release 트리의 전체 CTest는 각각 146/146, 147/147이다 (0.9.4.189 빌드 기준 — `video_sparse_4k_test`는 PATH의 모든 FFmpeg 후보에서 `-encoders`를 확인해 libx264/libx265/AV1 소프트웨어 인코더가 있는 후보를 선택; 없으면 SKIP 77). `MSF_BUILD_GUI=OFF` + `MSF_BUILD_TESTS=ON` 헤드리스 구성도 지원되며 GUI 테스트를 제외한 코어 테스트만 등록한다(참조 장비 기준 98개, 0.9.4.120+).
-- 환경 의존 5건(`image_dim_test`, `video_reencode_test`, `video_scan_e2e_test`, `video_sparse_4k_test`, `reveal_window_test`)은 **스스로 판정**한다: 픽스처를 만들 수 없거나 상호작용 Explorer 셸이 없으면 exit 77 → `SKIP_RETURN_CODE 77` 로 CTest `Skipped` 집계(실패도 조용한 통과도 아님). CI 워크플로는 `workflow_dispatch` 수동 실행이며 `-CTestExclude` 없이 전체를 실행한다(마지막 실행 `.174`; `.188`은 로컬 검증).
+- 현재 CMakeLists.txt에는 146개 CTest 등록이 정의되어 있으며(+CUDA 조건부 1건), 현재 구성된 CPU/GPU Release 트리의 전체 CTest는 각각 146/146, 147/147이다 (0.9.4.190 빌드 기준 — `video_sparse_4k_test`는 PATH의 모든 FFmpeg 후보에서 `-encoders`를 확인해 libx264/libx265/AV1 소프트웨어 인코더가 있는 후보를 선택하고 거부·취소·EOF 초과 경계 검사를 포함; 없으면 SKIP 77). `MSF_BUILD_GUI=OFF` + `MSF_BUILD_TESTS=ON` 헤드리스 구성도 지원되며 GUI 테스트를 제외한 코어 테스트만 등록한다(참조 장비 기준 98개, 0.9.4.120+).
+- 환경 의존 5건(`image_dim_test`, `video_reencode_test`, `video_scan_e2e_test`, `video_sparse_4k_test`, `reveal_window_test`)은 **스스로 판정**한다: 픽스처를 만들 수 없거나 상호작용 Explorer 셸이 없으면 exit 77 → `SKIP_RETURN_CODE 77` 로 CTest `Skipped` 집계(실패도 조용한 통과도 아님). CI 워크플로는 `workflow_dispatch` 수동 실행이며 `-CTestExclude` 없이 전체를 실행한다(마지막 실행 `.174`; `.190`은 로컬 검증).
 - 알려진 빌드 이슈: `--parallel 4`에서 `vcpkg z-applocal` 단계가 간헐적 `MSB3075`(exit 5)로 실패할 수 있다(`0.9.4.188` CPU 빌드에서 `msf_benchmark_data_contract_test` 확인). `0.9.4.189`부터 CPU/GPU 빌드 스크립트가 `-BuildParallelism > 1` 실패 시 `--parallel 1`로 **1회만** 재시도한다(진짜 컴파일 오류는 다시 실패).
 - MediaSimilarityFinder.exe --smoke(offscreen), --version — GUI 스모크/버전 확인. `--scan <folder> --media ...`는 카운터 뒤에 `stages wallMs=... workers=... videoDecodeMs=...` 단계 요약 한 줄을 additive로 출력한다(0.9.4.180, JSON `videos.*` 단계 키와 동일 원천).
 - MediaSimilarityFinderBackend.exe --help/--version (0.9.4.67+, P1 진입점. src/backend_main.cpp, msf_core + Qt6::Core only. --backend는 P3 실 IPC 서빙). portable에 GUI 옆 동봉.

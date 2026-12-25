@@ -19,6 +19,7 @@
 // installed while the engine is closed (same seam style as the existing
 // analysis_failure_state_test). ffmpeg lavfi clips; SKIP if unavailable.
 #include "database.h"
+#include "test_support.h"
 #include "media_search_engine.h"
 #include <cstdlib>
 #include <filesystem>
@@ -42,7 +43,7 @@ bool genClip(const std::filesystem::path& out, int seconds, int variant) {
     const std::string cmd = std::string("ffmpeg -hide_banner -loglevel error -y -f lavfi -i testsrc=size=") +
         std::to_string(w) + "x" + std::to_string(h) + ":rate=10:duration=" + std::to_string(seconds) +
         " -c:v mpeg4 -pix_fmt yuv420p \"" + out.string() + "\"";
-    return std::system(cmd.c_str()) == 0;
+    return runTestCommand(cmd.c_str()) == 0;
 }
 
 void pgm(const std::filesystem::path& p, int high) {

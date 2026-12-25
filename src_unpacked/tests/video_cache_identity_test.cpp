@@ -15,6 +15,7 @@
 //      is deliberate. Revisit if field evidence shows tail-only
 //      mutations matter.
 #include "video_fingerprint.h"
+#include "test_support.h"
 
 #include <chrono>
 #include <cstdlib>
@@ -30,7 +31,7 @@ static int gen(const std::string& out) {
   const std::string c = std::string("ffmpeg -hide_banner -loglevel error -y -f lavfi"
       " -i testsrc=size=160x90:rate=10:duration=8"
       " -c:v mpeg4 -pix_fmt yuv420p -movflags +faststart \"") + out + "\"";
-  return std::system(c.c_str());
+  return runTestCommand(c.c_str());
 }
 
 static std::vector<char> readAll(const std::string& p) {

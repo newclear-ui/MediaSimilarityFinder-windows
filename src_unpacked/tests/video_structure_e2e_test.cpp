@@ -3,6 +3,7 @@
 // three segments on real decoded frames. Diagnostic path only
 // (MSF_VIDEO_STRUCTURE=1); default builds stay uninstrumented.
 #include "video_fingerprint.h"
+#include "test_support.h"
 #include "video_policy.h"
 
 #include <cmath>
@@ -28,7 +29,7 @@ int main() {
       " -f lavfi -i color=c=black:size=160x90:rate=10:duration=3"
       " -filter_complex \"[0:v]format=yuv420p[b0];[1:v]format=yuv420p[b1];[2:v]format=yuv420p[b2];[b0][b1][b2]concat=n=3:v=1:a=0[out]\""
       " -map \"[out]\" -c:v mpeg4 -pix_fmt yuv420p -movflags +faststart \"") + clip + "\"";
-  if (std::system(gen.c_str()) != 0 || !fs::exists(clip, ec)) {
+  if (runTestCommand(gen.c_str()) != 0 || !fs::exists(clip, ec)) {
     std::cerr << "fixture generation failed (environment)\n";
     return 2;
   }

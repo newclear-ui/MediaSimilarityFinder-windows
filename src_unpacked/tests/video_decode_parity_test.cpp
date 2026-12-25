@@ -2,6 +2,7 @@
 // low-frequency equivalent to a direct 32px decode for pHash purposes.
 // Real re-encoded clip (ffmpeg testsrc), not synthetic pixels.
 #include "fingerprint.h"
+#include "test_support.h"
 #include "video_decoder.h"
 #include "video_fingerprint.h"
 #include "video_sampling.h"
@@ -20,7 +21,7 @@ int main() {
       "ffmpeg -hide_banner -loglevel error -y -f lavfi -i "
       "testsrc=size=256x192:rate=10:duration=6 -c:v mpeg4 -pix_fmt yuv420p \"" +
       src + "\"";
-  if (std::system(cmd.c_str()) != 0) return 1;
+  if (runTestCommand(cmd.c_str()) != 0) return 1;
   msf::VideoDecoder dec;
   if (!dec.open(src)) return 2;
   msf::VideoInfo info;

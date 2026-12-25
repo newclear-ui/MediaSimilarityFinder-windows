@@ -3,6 +3,7 @@
 // IDENTICAL match set (anchor runs report-only until its gates pass).
 // Uses small generated files + ScanWorker (like video_scan_e2e_test).
 #include "mainwindow.h"
+#include "test_support.h"
 #include "scan_worker.h"
 
 #include <QCoreApplication>
@@ -64,7 +65,7 @@ int main(int argc, char** argv) {
   const std::string c1 = (d / "m1" / "c.mp4").string();
   const std::string r1 = (d / "m1" / "r.mp4").string();
   const std::string t1 = (d / "m1" / "t.mp4").string();
-  auto sh = [](const std::string& c) { return std::system(c.c_str()); };
+  auto sh = [](const std::string& c) { return runTestCommand(c.c_str()); };
   if (sh("ffmpeg -hide_banner -loglevel error -y -f lavfi -i \"testsrc=size=160x90:rate=10:duration=12,format=yuv420p\" -c:v mpeg4 \"" + o1 + "\"") != 0) return 1;
   // Exact duplicate via stream copy (identical content, distinct file).
   if (sh("ffmpeg -hide_banner -loglevel error -y -i \"" + o1 + "\" -c copy \"" + c1 + "\"") != 0) return 1;

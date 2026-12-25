@@ -6,6 +6,7 @@
 //   decoder-level framesAt() also fails with empty output
 // - VideoSimilarityStats submitted/completed accounting (P2 split)
 #include "video_fingerprint.h"
+#include "test_support.h"
 #include "gpu_backend.h"
 
 #include <atomic>
@@ -23,7 +24,7 @@ static int gen(const std::string& out, const std::string& size, int dur) {
     const std::string c = std::string("ffmpeg -hide_banner -loglevel error -y -f lavfi"
         " -i testsrc=size=") + size + ":rate=10:duration=" + std::to_string(dur) +
         " -c:v mpeg4 -pix_fmt yuv420p -movflags +faststart \"" + out + "\"";
-    return std::system(c.c_str());
+    return runTestCommand(c.c_str());
 }
 
 // Heavy fixture for the mid-sweep race: 4K high-entropy content (noise
@@ -35,7 +36,7 @@ static int genNoisy(const std::string& out) {
         " -i testsrc=size=3840x2160:rate=10:duration=20"
         " -vf noise=alls=20:allf=t -c:v mpeg4 -pix_fmt yuv420p -b:v 20M"
         " -movflags +faststart \"") + out + "\"";
-    return std::system(c.c_str());
+    return runTestCommand(c.c_str());
 }
 
 static bool diskHit(msf::VideoFingerprintEngine& e, const std::string& p) {

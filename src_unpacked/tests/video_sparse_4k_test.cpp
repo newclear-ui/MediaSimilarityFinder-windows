@@ -25,6 +25,7 @@
 #include "../src/media_search_engine.h"
 #include "../src/path_utils.h"
 #include <algorithm>
+#include <atomic>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -419,6 +420,28 @@ int main() {
     check(jsonInt(samp, "ExactnessUnverified") == 1, "sampling reason ExactnessUnverified=1");
     check(jsonInt(samp, "HEVCFallback") == 1, "sampling reason HEVCFallback=1");
     check(jsonInt(samp, "SparseUnsupported") == 1, "sampling reason SparseUnsupported=1");
+
+    // ---- 4. executor rejection/cancel edge contracts ----
+    std::printf("\n[4] exact sparse rejection/cancel edges\n");
+    {
+        msf::VideoDecoder edge;
+        check(edge.open(h264.path), "edge: open h264");
+        std::vector<msf::VideoFrame> e96, e32;
+        msf::SparseSeekStats es;
+        check(!edge.framesAt96Plus32ExactSparse({}, e96, e32, &es, nullptr, nullptr, nullptr),
+              "empty target list rejected");
+        check(e96.empty() && e32.empty(), "empty target outputs cleared");
+        std::atomic<bool> cancelled{true};
+        check(!edge.framesAt96Plus32ExactSparse({0.0, 1.0}, e96, e32, &es, &cancelled, nullptr, nullptr),
+              "pre-cancelled sparse rejected");
+        check(e96.empty() && e32.empty(), "cancelled outputs cleared");
+        msf::VideoInfo edgeInfo;
+        check(edge.info(edgeInfo), "edge: open video info");
+        const std::vector<double> beyond = {edgeInfo.duration + 30.0};
+        check(!edge.framesAt96Plus32ExactSparse(beyond, e96, e32, &es, nullptr, nullptr, nullptr),
+              "target beyond EOF rejected");
+        check(e96.empty() && e32.empty(), "rejected outputs cleared");
+    }
 
     // ---- policy invariant ----
     check(msf::exactnessPolicy() == msf::ExactnessPolicy::RefuseAll,

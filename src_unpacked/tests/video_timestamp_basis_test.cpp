@@ -7,6 +7,7 @@
 // the container offset. Structural invariants hold in both builds;
 // equality holds only with the fix (pre-fix: first-shift=2.5, kept 2 vs 3).
 #include "video_fingerprint.h"
+#include "test_support.h"
 #include "video_decoder.h"
 
 #include <chrono>
@@ -29,7 +30,7 @@ static int gen(const std::string& out, bool offset) {
                   " -i testsrc=size=160x90:rate=10:duration=8 -c:v mpeg4 -pix_fmt yuv420p";
   if (offset) c += " -output_ts_offset 2.5";
   c += " -movflags +faststart \"" + out + "\"";
-  return std::system(c.c_str());
+  return runTestCommand(c.c_str());
 }
 
 static double streamStartSec(const std::string& p, double& durSec) {

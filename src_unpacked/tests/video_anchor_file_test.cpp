@@ -6,6 +6,7 @@
 //   10 s leader found at ~10 s, stranger not DUP.
 // - Gating: unarmed engine (default strategy or env unset) yields no index.
 #include "temporal_anchor.h"
+#include "test_support.h"
 #include "video_fingerprint.h"
 
 #include <cmath>
@@ -35,7 +36,7 @@ static void setEnv(const char* k, const char* v) {
     unsetenv(k);
 #endif
 }
-static int run(const std::string& c) { return std::system(c.c_str()); }
+static int run(const std::string& c) { return runTestCommand(c.c_str()); }
 
 int main() {
   std::error_code ec;
