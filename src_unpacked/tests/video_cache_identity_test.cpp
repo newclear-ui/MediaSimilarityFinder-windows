@@ -95,7 +95,7 @@ int main() {
     msf::VideoFingerprint vf; msf::VideoBuildStats st;
     if (!e.build(clip, vf, nullptr, nullptr, &st)) return 4;
     auto b = origBytes;
-    b[100] ^= (char)0xFF;
+    b[100] ^= (char)-1;
     if (!writeAll(clip, b)) return 4;
     fs::last_write_time(clip, origMt, ec); if (ec) return 4;
     if (fs::file_size(clip, ec) != origBytes.size()) return 4;
@@ -130,7 +130,7 @@ int main() {
     for (std::size_t off : cands) {
       if (off >= origBytes.size()) break;
       auto b = origBytes;
-      b[off] ^= (char)0xFF;
+      b[off] ^= (char)-1;
       const std::string probe = (d / "probe.mp4").string();
       if (!writeAll(probe, b)) return 6;
       msf::VideoFingerprintEngine clean;
@@ -144,7 +144,7 @@ int main() {
     msf::VideoFingerprint vf; msf::VideoBuildStats st;
     if (!e.build(clip, vf, nullptr, nullptr, &st)) return 6;
     auto b = origBytes;
-    b[chosen] ^= (char)0xFF;
+    b[chosen] ^= (char)-1;
     if (!writeAll(clip, b)) return 6;
     fs::last_write_time(clip, origMt, ec); if (ec) return 6;
     msf::VideoFingerprint vf2; msf::VideoBuildStats st2;

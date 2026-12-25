@@ -3491,6 +3491,7 @@ QString MainWindow::groupSig(const DupGroup& g) const {
   return QString::number(g.paths.size()) + ':' + QString::number(g.best, 'f', 1);
 }
 void MainWindow::addGroupItems(QTreeWidget* tree, QListWidget* grid, int i, int wantKind, bool syncSel) {
+  (void)wantKind; // kept in the signature for the existing fill call sites
   // 0.9.4.105 (D): every row added here is part of a bulk fill; its icon is
   // served from cache or drawn as a placeholder (no backend request). The
   // fill's caller hands the visible viewport to thumbCatchUpVisible() when
@@ -3734,7 +3735,7 @@ void MainWindow::continueGroupFill(const std::shared_ptr<GroupFillJob>& job, int
   job->pos = end;
   tree->setUpdatesEnabled(true); grid->setUpdatesEnabled(true);
   tree->blockSignals(false); grid->blockSignals(false);
-  if (job->pos < job->index.size()) {
+  if (job->pos < static_cast<std::size_t>(job->index.size())) {
     QTimer::singleShot(0, this, [this, job, gen] { continueGroupFill(job, gen); });
     return;
   }

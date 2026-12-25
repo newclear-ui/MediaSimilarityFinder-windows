@@ -1497,10 +1497,10 @@ double video_similarity(const VideoFingerprint&a,const VideoFingerprint&b,const 
     for(char r:rawCol) if(r) ++rcn;
     rawCovS=n?(double)rr/(double)n:0.0;
     rawCovL=m?(double)rcn/(double)m:0.0;
-    std::size_t gap=2;
+    std::size_t gapFrames=2;
     for(std::size_t i=0;i<n;++i){
-      if(rowCovered[i]){ if(gap>1) ++covSegs; gap=0; }
-      else if(gap<=1) ++gap;
+      if(rowCovered[i]){ if(gapFrames>1) ++covSegs; gapFrames=0; }
+      else if(gapFrames<=1) ++gapFrames;
     }
   }
   if(options.stats){ options.stats->covShort=covShort; options.stats->covLong=covLong; options.stats->covSegments=covSegs;

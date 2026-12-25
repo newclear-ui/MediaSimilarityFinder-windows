@@ -163,7 +163,7 @@ static void resolveGop(const std::string& path, double frameDur, GopEvidence& g)
         // Compare in the sequence they were captured; 1 tick slack absorbs the
         // fact that a packet pts and a frame pts need not be the same integer.
         for (std::size_t i = 0; i < n; ++i)
-            if (std::labs(g.keyPacketPts[i] - g.iFramePts[i]) > 1) ++g.mismatchCount;
+            if (std::llabs(g.keyPacketPts[i] - g.iFramePts[i]) > 1) ++g.mismatchCount;
     }
 
     if (!haveA && !haveB) { g.confidence = GopConfidence::Unavailable; g.reason = "no key packets and no I-frames"; }
@@ -1020,7 +1020,6 @@ int runHevcLanding(const std::string& root, int repeats) {
     // exactly the mistake this mode exists to avoid. A candidate only counts as
     // a solution if it is EXACT on EVERY HEVC file, and it must not regress the
     // smoke group either.
-    int nonDiag = 0;
     int hevcFiles = 0, hevcFilesAnyExact = 0;
     int smokeFiles = 0, smokeFilesAnyExact = 0;
     int anyVerified = 0;

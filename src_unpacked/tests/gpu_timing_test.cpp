@@ -93,6 +93,7 @@ static int recorderMeasured() {
   return 0;
 }
 
+#ifdef MSF_HAS_CUDA
 static int ham64(std::uint64_t a, std::uint64_t b) {
   std::uint64_t x = a ^ b; int n = 0; while (x) { x &= x - 1; ++n; } return n;
 }
@@ -109,6 +110,7 @@ static bool probe(msf::GpuBackend& gpu, std::size_t count, msf::GpuBackend::Hash
   if (!gpu.hashBatch(px.data(), count, out.data(), &t)) return false;
   return true;
 }
+#endif
 
 static int backendBehavior() {
   msf::GpuBackend gpu;

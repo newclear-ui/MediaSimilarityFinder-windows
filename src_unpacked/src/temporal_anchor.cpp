@@ -1165,8 +1165,6 @@ V3DirEvidence v3LongDirection(const TemporalAnchorIndex& a,
   const bool haveCenter = findTexturedTriple(a, cA - 1.0, 9.5, ctri);
   std::vector<double> tail300;
   const bool haveTail300 = lastNonLowTimes(a, a.duration - 300.0, 3, tail300);
-  std::vector<double> tail60;
-  const bool haveTail60 = lastNonLowTimes(a, a.duration - 60.0, 3, tail60);
   double startOff = 0.0, endOff = 0.0;
   if (start.found) {
     startOff = refineOffsetCore(a, b, buildRepTimes(a, true, true, 300.0), start.offset,

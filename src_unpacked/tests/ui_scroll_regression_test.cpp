@@ -550,7 +550,7 @@ int main(int argc, char** argv) {
             QApplication::processEvents();
             folder2->setText(QString::fromStdString((d / "media").string()));
             QApplication::processEvents();
-            const qulonglong p0 = w2.testThumbPaintedCount();
+            const qulonglong phase11P0 = w2.testThumbPaintedCount();
             std::cout << "PHASE11-LOAD-START" << std::endl;
             QMetaObject::invokeMethod(&w2, "loadIndex");
             QApplication::processEvents();
@@ -573,7 +573,7 @@ int main(int argc, char** argv) {
                 QApplication::processEvents();
                 QThread::msleep(100);
             }
-            const qulonglong painted = w2.testThumbPaintedCount() - p0;
+            const qulonglong painted = w2.testThumbPaintedCount() - phase11P0;
             const qulonglong pending = w2.testThumbPendingCount();
             std::cout << "  [info] load final painted=" << painted
                       << " pending=" << pending << "\n";
@@ -673,12 +673,12 @@ int main(int argc, char** argv) {
     {
         auto* fgrid = w.findChild<QListWidget*>("fileGrid");
         if (fgrid && fgrid->count() > 1) {
-            auto* f0 = fgrid->item(0);
-            f0->setCheckState(Qt::Checked);
+            auto* phase13Item0 = fgrid->item(0);
+            phase13Item0->setCheckState(Qt::Checked);
             QApplication::processEvents();
-            f0->setCheckState(Qt::Unchecked);
+            phase13Item0->setCheckState(Qt::Unchecked);
             QApplication::processEvents();
-            if (auto* f1 = fgrid->item(1)) fgrid->setCurrentItem(f1);
+            if (auto* phase13Item1 = fgrid->item(1)) fgrid->setCurrentItem(phase13Item1);
             QApplication::processEvents();
             const QString shown = w.testDetailFileName();
             const QString expect = QFileInfo(fgrid->item(1)->data(Qt::UserRole).toString()).fileName();
@@ -691,11 +691,11 @@ int main(int argc, char** argv) {
     // Phase 14 (0.9.4.99x): same check/uncheck/select cycle in
     // details/tree mode (middle tree + right list widgets).
     {
-        auto* viewBox = w.findChild<QComboBox*>("viewBox");
+        auto* phase14ViewBox = w.findChild<QComboBox*>("viewBox");
         auto* mtree = w.findChild<QTreeWidget*>("imgTree");
         auto* rlist = w.findChild<QTreeWidget*>("fileList");
-        if (viewBox && mtree && rlist && mtree->topLevelItemCount() > 0) {
-            viewBox->setCurrentIndex(5); // tree/details mode
+        if (phase14ViewBox && mtree && rlist && mtree->topLevelItemCount() > 0) {
+            phase14ViewBox->setCurrentIndex(5); // tree/details mode
             QApplication::processEvents();
             if (auto* t0 = mtree->topLevelItem(0)) mtree->setCurrentItem(t0);
             QApplication::processEvents();
@@ -798,23 +798,23 @@ int main(int argc, char** argv) {
     // exactly where the user had scrolled. Only the visible viewport may be
     // requested (bulk fills serve cache hits/placeholders only).
     {
-        auto* grid = w.findChild<QListWidget*>("imgGrid");
-        check(grid != nullptr, "group grid found for bulk-fill phase");
-        if (grid) {
+        auto* phase17Grid = w.findChild<QListWidget*>("imgGrid");
+        check(phase17Grid != nullptr, "group grid found for bulk-fill phase");
+        if (phase17Grid) {
             QMetaObject::invokeMethod(&w, "groupViewChanged", Q_ARG(int, 0));
             QApplication::processEvents();
             w.testDropThumbCache();
             w.testRefreshGroupList();
             const qulonglong pending = w.testThumbPendingCount();
             std::cout << "  [info] bulk refill pending=" << pending
-                      << " items=" << grid->count() << "\n";
+                      << " items=" << phase17Grid->count() << "\n";
             check(pending > 0, "rebuild asks for the visible viewport");
-            check(pending < (qulonglong)grid->count(),
+            check(pending < (qulonglong)phase17Grid->count(),
                   "bulk rebuild requests only visible rows (no storm)");
             // The visible requests paint on arrival; nothing stays stuck.
-            const qulonglong p0 = w.testThumbPaintedCount();
+            const qulonglong phase17P0 = w.testThumbPaintedCount();
             for (int i = 0; i < 6; ++i) { w.testUiTick(); QApplication::processEvents(); QThread::msleep(30); }
-            check(w.testThumbPaintedCount() > p0, "visible rows fill after the bulk refill");
+            check(w.testThumbPaintedCount() > phase17P0, "visible rows fill after the bulk refill");
         }
     }
 
@@ -913,12 +913,12 @@ int main(int argc, char** argv) {
     // pixmaps while the cells were recomputed — the 0.9.4.66 overlap ("art
     // paints outside its cell") re-opened for every warm-cache switch.
     {
-        auto* grid = w.findChild<QListWidget*>("imgGrid");
-        check(grid != nullptr && grid->count() > 0, "group grid ready for the warm-cache phase");
-        if (grid && grid->count() > 0) {
-            if (auto* first = grid->item(0)) grid->setCurrentItem(first); // anchor on group 1
-            grid->scrollToTop();
-            grid->doItemsLayout();
+        auto* phase21Grid = w.findChild<QListWidget*>("imgGrid");
+        check(phase21Grid != nullptr && phase21Grid->count() > 0, "group grid ready for the warm-cache phase");
+        if (phase21Grid && phase21Grid->count() > 0) {
+            if (auto* first = phase21Grid->item(0)) phase21Grid->setCurrentItem(first); // anchor on group 1
+            phase21Grid->scrollToTop();
+            phase21Grid->doItemsLayout();
             QApplication::processEvents();
             const auto pump = [&](int n) {
                 for (int i = 0; i < n; ++i) {
@@ -932,7 +932,7 @@ int main(int argc, char** argv) {
             pump(8);
             QMetaObject::invokeMethod(&w, "groupViewChanged", Q_ARG(int, 1)); // L 128
             pump(8);
-            const QString rep = grid->item(0)->toolTip();
+            const QString rep = phase21Grid->item(0)->toolTip();
             const QIcon want256 = w.testCachedThumb(rep, QSize(256, 256));
             const QIcon want128 = w.testCachedThumb(rep, QSize(128, 128));
             check(!want256.isNull() && !want128.isNull(), "both sizes cached after the warm visits");
@@ -940,17 +940,17 @@ int main(int argc, char** argv) {
             // though no backend request follows a cache hit.
             QMetaObject::invokeMethod(&w, "groupViewChanged", Q_ARG(int, 0));
             pump(3);
-            grid->scrollToTop();
-            grid->doItemsLayout();
+            phase21Grid->scrollToTop();
+            phase21Grid->doItemsLayout();
             QApplication::processEvents();
             pump(2);
-            const bool xl = !want256.isNull() && grid->item(0)->icon().cacheKey() == want256.cacheKey();
+            const bool xl = !want256.isNull() && phase21Grid->item(0)->icon().cacheKey() == want256.cacheKey();
             std::cout << "  [info] warm-cache XL icon restored=" << xl << "\n";
             check(xl, "warm-cache switch back to XL restores the cached 256px icon");
             // And back to L restores the 128px pixmap the same way.
             QMetaObject::invokeMethod(&w, "groupViewChanged", Q_ARG(int, 1));
             pump(3);
-            const bool l = !want128.isNull() && grid->item(0)->icon().cacheKey() == want128.cacheKey();
+            const bool l = !want128.isNull() && phase21Grid->item(0)->icon().cacheKey() == want128.cacheKey();
             std::cout << "  [info] warm-cache L icon restored=" << l << "\n";
             check(l, "warm-cache switch back to L restores the cached 128px icon");
         } else {
@@ -968,18 +968,18 @@ int main(int argc, char** argv) {
     // "the wheel speed never returns". The fix re-enables the automatic step
     // (setSingleStep(-1)) before the mode-switch layout pass.
     {
-        auto* grid = w.findChild<QListWidget*>("imgGrid");
-        check(grid != nullptr && grid->count() > 0, "group grid ready for the wheel-step phase");
-        if (grid && grid->count() > 0) {
+        auto* phase22Grid = w.findChild<QListWidget*>("imgGrid");
+        check(phase22Grid != nullptr && phase22Grid->count() > 0, "group grid ready for the wheel-step phase");
+        if (phase22Grid && phase22Grid->count() > 0) {
             QMetaObject::invokeMethod(&w, "groupViewChanged", Q_ARG(int, 0)); // XL 256
             QApplication::processEvents();
-            const int xlStep = grid->verticalScrollBar()->singleStep();
+            const int xlStep = phase22Grid->verticalScrollBar()->singleStep();
             QMetaObject::invokeMethod(&w, "groupViewChanged", Q_ARG(int, 4)); // List
             QApplication::processEvents();
-            const int listStep = grid->verticalScrollBar()->singleStep();
+            const int listStep = phase22Grid->verticalScrollBar()->singleStep();
             QMetaObject::invokeMethod(&w, "groupViewChanged", Q_ARG(int, 0)); // XL back
             QApplication::processEvents();
-            const int backStep = grid->verticalScrollBar()->singleStep();
+            const int backStep = phase22Grid->verticalScrollBar()->singleStep();
             std::cout << "  [info] wheel step xl=" << xlStep << " list=" << listStep
                       << " back=" << backStep << "\n";
             check(xlStep > 1, "XL wheel step is one cell, not one pixel");

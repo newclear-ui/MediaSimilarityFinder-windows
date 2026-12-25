@@ -19,7 +19,7 @@ static void bmpRed(const std::filesystem::path& p) {
   hd[34] = (unsigned char)(img & 0xFF); hd[35] = (unsigned char)((img >> 8) & 0xFF);
   std::ofstream f(p, std::ios::binary);
   f.write((const char*)hd, 54);
-  for (int i = 0; i < w * h; ++i) { f.put(0); f.put(0); f.put((char)255); } // B,G,R = red
+  for (int i = 0; i < w * h; ++i) { f.put(0); f.put(0); f.put((char)-1); } // B,G,R = red (byte 255)
 }
 int main() {
   namespace fs = std::filesystem;

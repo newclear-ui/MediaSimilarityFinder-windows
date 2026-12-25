@@ -80,7 +80,7 @@
 ## 빌드/테스트
 
 - scripts/build_windows_gpu.ps1 -VcpkgRoot C:\src\vcpkg — GPU 빌드 진입점(0.9.4.x 목표; 현재 backend는 NVIDIA CUDA).
-- scripts/build_windows_cpu.ps1 -VcpkgRoot C:\src\vcpkg — CPU 빌드/CTest.
+- scripts/build_windows_cpu.ps1 -VcpkgRoot C:\src\vcpkg — CPU 빌드/CTest. MSVC C++ `/W4` 경고 기준을 사용하며 `_CRT_SECURE_NO_WARNINGS`·C++20 `u8path` deprecation 경고만 명시 억제한다(프로젝트 경고 0 유지).
 - scripts/prepare_dataset.ps1 -Root ..\test_sample_img_vid [-Scale small|full] — D8 표준 dataset 결정론적 생성기(binary 미커밋). 기존 root/identity는 `safe_remove.ps1`로 휴지통 이동 후 재생성하며 `-FingerprintOnly`는 기존 sibling fingerprint 파일을 건드리지 않는다. 산출물 설명/기대 fingerprint: docs/test_sample_img_vid.md.
 - scripts/backup_src.ps1 [-Keep 5] — GitHub과 동일한 소스+문서 zip 백업. `git archive`로만 생성하므로 워킹트리 편집이 섞일 수 없고, HEAD != origin/main 이거나 미커밋 tracked 변경이 있으면 refuse. Windows `core.autocrlf` 변환을 피하려고 `-c core.autocrlf=false`로 아카이브하므로 zip 엔트리가 GitHub raw blob과 바이트 일치한다. 산출물은 저장소 루트 `backup/MediaSimilarityFinder-v<버전>-src.zip`. 기본 5개 보존이며 초과 시 가장 오래된 것을 `safe_remove.ps1`로 휴지통으로 보낸다(AGENTS.md 4번).
 - msf_dataset_report <root> — dataset fingerprint 출력 + <root>.fingerprint.json 기록(root 옆, root 안쪽 금지).

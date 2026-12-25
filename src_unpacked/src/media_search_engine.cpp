@@ -394,20 +394,20 @@ std::vector<SearchMatch> MediaSearchEngine::compareFingerprint(std::uint64_t fin
    } else if(kind==(int)MediaKind::Video){
      const double full = best;
      double cropBest = full;
-     const std::uint64_t qc[][2]={{crop4x3,mirrorCrop4x3},{crop1x1,mirrorCrop1x1},{crop9x16,mirrorCrop9x16}};
-     const std::uint64_t tc[][2]={{x.crop4x3,x.mirrorCrop4x3},{x.crop1x1,x.mirrorCrop1x1},{x.crop9x16,x.mirrorCrop9x16}};
-     for(int r=0;r<3;++r) for(auto a:qc[r]) if(hash_usable(a)) for(auto b:tc[r]) if(hash_usable(b)) cropBest=std::max(cropBest,hash_similarity(a,b));
-     for(int r=0;r<3;++r) for(auto a:qc[r]) if(hash_usable(a)) for(auto b:tFull) if(hash_usable(b)) cropBest=std::max(cropBest,hash_similarity(a,b));
-     for(int r=0;r<3;++r) for(auto a:qFull) if(hash_usable(a)) for(auto b:tc[r]) if(hash_usable(b)) cropBest=std::max(cropBest,hash_similarity(a,b));
+     const std::uint64_t qCropPairs[][2]={{crop4x3,mirrorCrop4x3},{crop1x1,mirrorCrop1x1},{crop9x16,mirrorCrop9x16}};
+     const std::uint64_t tCropPairs[][2]={{x.crop4x3,x.mirrorCrop4x3},{x.crop1x1,x.mirrorCrop1x1},{x.crop9x16,x.mirrorCrop9x16}};
+     for(int r=0;r<3;++r) for(auto a:qCropPairs[r]) if(hash_usable(a)) for(auto b:tCropPairs[r]) if(hash_usable(b)) cropBest=std::max(cropBest,hash_similarity(a,b));
+     for(int r=0;r<3;++r) for(auto a:qCropPairs[r]) if(hash_usable(a)) for(auto b:tFull) if(hash_usable(b)) cropBest=std::max(cropBest,hash_similarity(a,b));
+     for(int r=0;r<3;++r) for(auto a:qFull) if(hash_usable(a)) for(auto b:tCropPairs[r]) if(hash_usable(b)) cropBest=std::max(cropBest,hash_similarity(a,b));
      // Crop-only video hits earn temporal confirmation instead of matching
      // outright (same rule as the batch analyze path): full-frame hits match
      // immediately, crop-only pairs must survive DTW+SSIM verification.
      // Empty excludePath (adhoc queries) keeps the legacy raw verdict.
      if(full >= threshold || excludePath.empty()){ best = std::max(full,cropBest); }
      else if(cropBest >= std::max(0.0,threshold-12.0) && (!expensiveStageGuard_ || expensiveStageGuard_())){
-      VideoFingerprint qa,ta; VideoCropFingerprint qc,tc;
+      VideoFingerprint qa,ta; VideoCropFingerprint qCrop,tCrop;
       best = full;
-       if(loadTemporal(excludePath,qa,qc) && loadTemporal(x.path,ta,tc)){ VideoSimilarityOptions options{threshold,8,2}; options.gpu=&videoGpu_; options.gpuActivity=&gpuActive_; best=std::max(best,video_crop_similarity(qa,qc,ta,tc,options)); }
+       if(loadTemporal(excludePath,qa,qCrop) && loadTemporal(x.path,ta,tCrop)){ VideoSimilarityOptions options{threshold,8,2}; options.gpu=&videoGpu_; options.gpuActivity=&gpuActive_; best=std::max(best,video_crop_similarity(qa,qCrop,ta,tCrop,options)); }
      } else best = cropBest;
    }
    return best;

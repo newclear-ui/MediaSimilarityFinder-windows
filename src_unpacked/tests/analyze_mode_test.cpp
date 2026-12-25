@@ -122,9 +122,9 @@ int main() {
         [&](int phase, std::size_t d, std::size_t t) { if (phase == 0) calls.push_back({d, t}); };
     const auto s = p.analyze(8, {}, {}, nullptr, false, 2, &slice, 0);
     expect(s.matches.size() == full.matches.size(), "B-slice: same pair count as unsliced");
-    bool sameSet = true;
-    for (const auto& m : full.matches) if (!hasPair(s.matches, m.left, m.right)) sameSet = false;
-    expect(sameSet, "B-slice: same pair set as unsliced");
+    bool sliceSameSet = true;
+    for (const auto& m : full.matches) if (!hasPair(s.matches, m.left, m.right)) sliceSameSet = false;
+    expect(sliceSameSet, "B-slice: same pair set as unsliced");
     expect(calls.size() == 3, "B-slice: 5 groups / window 2 => 3 onSlice calls");
     if (calls.size() == 3) {
       expect(calls[0].first == 2 && calls[1].first == 4 && calls[2].first == 5,

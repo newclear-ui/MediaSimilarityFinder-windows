@@ -48,7 +48,7 @@ inline HRESULT createWicFactory(IWICImagingFactory** out, DecodeTelemetry* tel) 
   const auto t1 = std::chrono::steady_clock::now();
   if (tel) {
     ++tel->factory2Attempts;
-    tel->factory2Ms += d9dMs(t0, t1);
+    tel->factory2Ms += static_cast<std::uint64_t>(d9dMs(t0, t1));
     if (SUCCEEDED(hr)) {
       ++tel->factory2Successes;
     } else {
@@ -424,7 +424,7 @@ bool decodeWicBranches(const wchar_t* wpath,int fw,int fh,int maxDimension,
       // WIC decodes lazily, so the real image decompression happens inside
       // CopyPixels. That is why this bucket is the actual decode cost, and why it
       // cannot be split further without changing the code under measurement.
-      hr=conv->CopyPixels(nullptr,pw,fixed.pixels.size(),fixed.pixels.data());
+      hr=conv->CopyPixels(nullptr,pw,static_cast<UINT>(fixed.pixels.size()),fixed.pixels.data());
       if(telFixed) telFixed->copyMs+=d9dMs(tConv1,std::chrono::steady_clock::now());
       if(FAILED(hr))return false;
       applyOrientationPixels(fixed.pixels,fixed.width,fixed.height,1,xform);
@@ -444,7 +444,7 @@ bool decodeWicBranches(const wchar_t* wpath,int fw,int fh,int maxDimension,
       const auto tAC1=std::chrono::steady_clock::now(); if(telAspect) telAspect->convertMs+=d9dMs(tAS1,tAC1);
       if(FAILED(hr))return false;
       aspect.width=(int)pw;aspect.height=(int)ph;aspect.pixels.resize((size_t)pw*ph);
-      hr=conv->CopyPixels(nullptr,pw,aspect.pixels.size(),aspect.pixels.data());
+      hr=conv->CopyPixels(nullptr,pw,static_cast<UINT>(aspect.pixels.size()),aspect.pixels.data());
       const auto tAEnd=std::chrono::steady_clock::now();
       if(telAspect) telAspect->copyMs+=d9dMs(tAC1,tAEnd);
       if(aspectBranchMs) *aspectBranchMs=d9dMs(tAS0,tAEnd);
@@ -468,7 +468,7 @@ bool decodeWicBranches(const wchar_t* wpath,int fw,int fh,int maxDimension,
       if(SUCCEEDED(hr)) hr=conv->Initialize(scaler.Get(),GUID_WICPixelFormat32bppBGRA,WICBitmapDitherTypeNone,nullptr,0.0,WICBitmapPaletteTypeCustom);
       if(FAILED(hr))return false;
       colorOut->width=(int)pw;colorOut->height=(int)ph;colorOut->bgra.resize((size_t)pw*ph*4);
-      hr=conv->CopyPixels(nullptr,pw*4,colorOut->bgra.size(),colorOut->bgra.data());
+      hr=conv->CopyPixels(nullptr,pw*4,static_cast<UINT>(colorOut->bgra.size()),colorOut->bgra.data());
       if(FAILED(hr))return false;
       applyOrientationPixels(colorOut->bgra,colorOut->width,colorOut->height,4,xform);
     }

@@ -78,8 +78,8 @@ int main() {
   // reinterprets as the ANSI code page and throws "No mapping for the Unicode
   // character..." for any non-ASCII name, failing the whole scan at startup.
   {
-    const auto fp = msf::computeDatasetFingerprint(msf::path_to_utf8(d));
-    if (fp.state != "measured" || fp.fileCount < 2 || fp.fingerprint.empty()) return 6;
+    const auto datasetFp = msf::computeDatasetFingerprint(msf::path_to_utf8(d));
+    if (datasetFp.state != "measured" || datasetFp.fileCount < 2 || datasetFp.fingerprint.empty()) return 6;
   }
   // 7-10. Names outside the ANSI code page entirely (0.9.4.77). Korean names
   // above are representable in CP949, so they never exercised the throwing

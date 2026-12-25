@@ -325,13 +325,13 @@ void ScanWorker::run() {
       // of a re-analyzed file is not reported in the telemetry either.
       const QVector<LiveMatch> displayedMatches = currentMatchSet();
       for (const auto& m : displayedMatches) {
-        QString l = m.left, r = m.right;
-        if (r < l) std::swap(l, r);
+        QString leftPath = m.left, rightPath = m.right;
+        if (rightPath < leftPath) std::swap(leftPath, rightPath);
         const bool vid = m.kind == 2;
-        if (pairKeys.insert(PairKey{fnv(l, 1469598103934665603ULL), fnv(r, 1099511628211ULL)}).second) {
+        if (pairKeys.insert(PairKey{fnv(leftPath, 1469598103934665603ULL), fnv(rightPath, 1099511628211ULL)}).second) {
           if (vid) ++vidPairs; else ++imgPairs;
         }
-        const std::string ls = l.toStdString(), rs = r.toStdString();
+        const std::string ls = leftPath.toStdString(), rs = rightPath.toStdString();
         parent.emplace(ls, ls); parent.emplace(rs, rs);
         kind.emplace(ls, vid ? 'v' : 'i'); kind.emplace(rs, vid ? 'v' : 'i');
         const std::string a = findRoot(ls), b = findRoot(rs);

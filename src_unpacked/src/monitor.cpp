@@ -119,9 +119,9 @@ void MediaMonitor::enqueuePath(const std::string& path, bool notify){
     static const char* exts[]={".jpg",".jpeg",".png",".bmp",".gif",".webp",".tif",".tiff",".mp4",".mkv",".avi",".mov",".webm",".m4v",".wmv"};
     if(std::find(std::begin(exts),std::end(exts),ext)==std::end(exts)) return;
     if(notify){
-        std::error_code ec;
-        const auto candidate=fs::weakly_canonical(path_from_utf8(path),ec);
-        if(!ec){
+        std::error_code canonicalEc;
+        const auto candidate=fs::weakly_canonical(path_from_utf8(path),canonicalEc);
+        if(!canonicalEc){
             for(const auto& root:config_.compareRoots){
                 std::error_code rec; auto cr=fs::weakly_canonical(path_from_utf8(root),rec);
                 if(!rec){

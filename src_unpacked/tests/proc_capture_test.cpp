@@ -1,4 +1,5 @@
 #include "proc_capture.h"
+#undef NDEBUG // keep asserts active in Release (NDEBUG otherwise compiles them out)
 #include <cassert>
 #include <chrono>
 #include <iostream>

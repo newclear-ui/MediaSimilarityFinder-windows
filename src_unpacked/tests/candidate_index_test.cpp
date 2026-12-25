@@ -24,7 +24,7 @@ int main(){
   for(unsigned d: {2u,4u,6u,8u}) for(std::size_t q=0;q<hashes.size();++q){
     std::set<std::size_t> indexed, brute;
     for(const auto& c:x.query(hashes[q],d)) indexed.insert(c.index);
-    for(std::size_t i=0;i<hashes.size();++i) if(std::popcount(hashes[q]^hashes[i])<=d) brute.insert(i);
+    for(std::size_t i=0;i<hashes.size();++i) if(static_cast<unsigned>(std::popcount(hashes[q]^hashes[i]))<=d) brute.insert(i);
     if(indexed!=brute){ std::cerr<<"candidate recall mismatch D="<<d<<"\n"; return 4; }
   }
   std::cout<<"candidate_index=ok\n";return 0;

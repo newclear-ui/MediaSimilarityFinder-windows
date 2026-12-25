@@ -263,9 +263,9 @@ int main(int argc, char** argv) {
         check(dbBaseline(dbC).isEmpty(), "cancel invalidated the baseline");
         // Next production scan must full-verify (observe the engine log),
         // restamp the baseline, drop the changed pair and keep the rest.
-        const QString logPath =
+        const QString cancelLogPath =
             QStandardPaths::writableLocation(QStandardPaths::TempLocation) + QStringLiteral("/msf_scan.log");
-        const qint64 logBefore = QFileInfo(logPath).size();
+        const qint64 logBefore = QFileInfo(cancelLogPath).size();
         {
             ScanWorker w(mroot, mapp, 8, 50, 50, false);
             w.setAnalyzeMode(msf::AnalyzeMode::Live); // forceFullPass only gates A/AB
@@ -277,7 +277,7 @@ int main(int argc, char** argv) {
         }
         bool fullPass = false;
         {
-            QFile lf(logPath);
+            QFile lf(cancelLogPath);
             if (lf.open(QIODevice::ReadOnly)) {
                 if (logBefore > 0) lf.seek(logBefore);
                 fullPass = QString::fromUtf8(lf.readAll()).contains(QStringLiteral("matchBaseline=forceFullPass"));
@@ -388,9 +388,9 @@ int main(int argc, char** argv) {
         }
         if (!writeBmp(mdir / "k_a.bmp", 43)) check(false, "dirty change write");
         fs::last_write_time(mdir / "k_a.bmp", fs::file_time_type::clock::now(), ec);
-        const QString logPath =
+        const QString crashLogPath =
             QStandardPaths::writableLocation(QStandardPaths::TempLocation) + QStringLiteral("/msf_scan.log");
-        const qint64 logBefore = QFileInfo(logPath).size();
+        const qint64 logBefore = QFileInfo(crashLogPath).size();
         // The next A/AB scan must full-verify despite the valid baseline.
         {
             ScanWorker w(mroot, mapp, 8, 50, 50, false);
@@ -403,7 +403,7 @@ int main(int argc, char** argv) {
         }
         bool fullPass = false;
         {
-            QFile lf(logPath);
+            QFile lf(crashLogPath);
             if (lf.open(QIODevice::ReadOnly)) {
                 if (logBefore > 0) lf.seek(logBefore);
                 const QString tail = QString::fromUtf8(lf.readAll());

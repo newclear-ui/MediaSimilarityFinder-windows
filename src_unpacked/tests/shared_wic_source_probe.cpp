@@ -102,7 +102,7 @@ std::wstring toWide(const std::string& p) {
 }
 
 struct PixelDiff {
-  const char* kind = "identical";  // identical | geometry | pixels
+  std::string kind = "identical";  // identical | geometry | pixels
   std::uint64_t diffCount = 0;
   std::uint64_t maxAbs = 0;
   long long sumAbs = 0;
@@ -906,8 +906,7 @@ static bool candidateSharedSourceXform(const std::wstring& wpath, int maxDim,
 // one rotated source changes nothing.
 static bool independentPairXform(const std::wstring& wpath, int maxDim,
                                  WICBitmapTransformOptions xform,
-                                 msf::GrayImage& f0, msf::GrayImage& f1,
-                                 msf::GrayImage& a0, msf::GrayImage& a1,
+                                 msf::GrayImage& f0, msf::GrayImage& a0,
                                  CandResult& r) {
   // COM must be initialized on this thread (same reason as
   // readOrientationTagBothPaths), and every WIC object is scoped inside the loop
@@ -1130,7 +1129,7 @@ int runExif(const std::string& root, const std::string& outDir) {
         CandTelemetry ctS;
         CandResult cr;
         const bool okShared = candidateSharedSourceXform(toWide(path), 64, xf, sf, sa, ctS);
-        const bool okInd = independentPairXform(toWide(path), 64, xf, if0, if1, ia0, ia1, cr);
+        const bool okInd = independentPairXform(toWide(path), 64, xf, if0, ia0, cr);
         if (okShared && okInd) {
           ++rotationExercised;
           if (compareImages(sf, if0).kind == "identical" && compareImages(sa, ia0).kind == "identical")
@@ -1152,7 +1151,7 @@ int runExif(const std::string& root, const std::string& outDir) {
     else {
       ++mismatch;
       std::printf("  o=%u MISMATCH f=%s/%llu a=%s/%llu src=%dx%d a=%dx%d\n", o,
-                  df.kind, (unsigned long long)df.diffCount, da.kind, (unsigned long long)da.diffCount,
+                  df.kind.c_str(), (unsigned long long)df.diffCount, da.kind.c_str(), (unsigned long long)da.diffCount,
                   ct.srcW, ct.srcH, ct.aW, ct.aH);
     }
     std::printf("  o=%u productPath_ok=%u productPath_hr=0x%08lX workingPath_ok=%u workingValue=%u base_orientApplied=%llu cand_orientApplied=%llu sharedVsIndep=%s src=%dx%d a=%dx%d parity=%s\n",
@@ -1256,11 +1255,11 @@ int selfcheck() {
   const PixelDiff df = compareImages(f0, f1);
   const PixelDiff da = compareImages(a0, a1);
   if (df.kind != "identical") {
-    std::printf("  f: kind=%s diff=%llu max=%llu\n", df.kind, (unsigned long long)df.diffCount, (unsigned long long)df.maxAbs);
+    std::printf("  f: kind=%s diff=%llu max=%llu\n", df.kind.c_str(), (unsigned long long)df.diffCount, (unsigned long long)df.maxAbs);
     return fail("f byte parity");
   }
   if (da.kind != "identical") {
-    std::printf("  a: kind=%s diff=%llu max=%llu\n", da.kind, (unsigned long long)da.diffCount, (unsigned long long)da.maxAbs);
+    std::printf("  a: kind=%s diff=%llu max=%llu\n", da.kind.c_str(), (unsigned long long)da.diffCount, (unsigned long long)da.maxAbs);
     return fail("a byte parity");
   }
   ++checks;
@@ -1325,12 +1324,12 @@ int selfcheck() {
     if (!writeTinyJpegWithExif(bmp, jpg6, 6)) return fail("write EXIF orientation 6 fixture");
     ++checks;
 
-    msf::DecodeTelemetry t1, t6, t1b;
-    msf::GrayImage f1, a1, f6, a6, f6b, a6b;
-    if (!dec.decode(jpg1, 64, 64, f1, &t1)) return fail("decode EXIF orientation 1");
-    if (!dec.decodePreserveAspect(jpg1, 64, a1, &t1)) return fail("aspect decode EXIF orientation 1");
-    if (!dec.decode(jpg6, 64, 64, f6, &t6)) return fail("decode EXIF orientation 6");
-    if (!dec.decodePreserveAspect(jpg6, 64, a6, &t6)) return fail("aspect decode EXIF orientation 6");
+    msf::DecodeTelemetry t1, t6;
+    msf::GrayImage exifF1, exifA1, exifF6, exifA6, exifF6b, exifA6b;
+    if (!dec.decode(jpg1, 64, 64, exifF1, &t1)) return fail("decode EXIF orientation 1");
+    if (!dec.decodePreserveAspect(jpg1, 64, exifA1, &t1)) return fail("aspect decode EXIF orientation 1");
+    if (!dec.decode(jpg6, 64, 64, exifF6, &t6)) return fail("decode EXIF orientation 6");
+    if (!dec.decodePreserveAspect(jpg6, 64, exifA6, &t6)) return fail("aspect decode EXIF orientation 6");
     ++checks;
 
     // Orientation 1 is the identity: nothing must be applied.
@@ -1345,21 +1344,21 @@ int selfcheck() {
 
     // The rotation must actually change the pixels, otherwise "applied" would
     // only mean a counter moved.
-    if (compareImages(f1, f6).kind == "identical") {
+    if (compareImages(exifF1, exifF6).kind == "identical") {
       return fail("EXIF rotation produced identical fixed output");
     }
-    if (compareImages(a1, a6).kind == "identical") {
+    if (compareImages(exifA1, exifA6).kind == "identical") {
       return fail("EXIF rotation produced identical aspect output");
     }
     ++checks;
 
     // The candidate must agree with the product on a rotated file, end to end.
     CandTelemetry telX;
-    if (!candidateSharedSource(toWide(jpg6), 64, f6b, a6b, telX)) {
+    if (!candidateSharedSource(toWide(jpg6), 64, exifF6b, exifA6b, telX)) {
       return fail("candidate decode of EXIF-rotated file");
     }
-    if (compareImages(f6, f6b).kind != "identical") return fail("EXIF fixed parity baseline vs candidate");
-    if (compareImages(a6, a6b).kind != "identical") return fail("EXIF aspect parity baseline vs candidate");
+    if (compareImages(exifF6, exifF6b).kind != "identical") return fail("EXIF fixed parity baseline vs candidate");
+    if (compareImages(exifA6, exifA6b).kind != "identical") return fail("EXIF aspect parity baseline vs candidate");
     ++checks;
 
     std::printf("  [EXIF] orientation1 applied=%llu  orientation6 applied=%llu  parity=identical\n",

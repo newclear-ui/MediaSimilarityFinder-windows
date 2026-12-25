@@ -232,6 +232,7 @@ double verifyScorePlanReference(const GrayImage& fA, const GrayImage& aA,
 double verifyImagePair(const std::string& pathA, const std::string& pathB,
                        bool isImage, double hammingSim, double threshold,
                        AnalyzeTelemetry* tel) {
+  (void)threshold; // fixed kFast gate + SSIM grey zone; kept for API stability
   if (!isImage) return hammingSim;
   // D9a: only actual image verification counts. A video pair returns above
   // without doing any work, so counting the call site blindly would inflate
@@ -251,6 +252,7 @@ double verifyImagePair(const std::string& pathA, const std::string& pathB,
 double verifyImagePairReference(const std::string& pathA, const std::string& pathB,
                                 bool isImage, double hammingSim, double threshold,
                                 AnalyzeTelemetry* tel) {
+  (void)threshold; // fixed kFast gate + SSIM grey zone; kept for API stability
   if (!isImage) return hammingSim;
   if (tel) ++tel->verifyCalls;
   constexpr double kFast = 97.0;

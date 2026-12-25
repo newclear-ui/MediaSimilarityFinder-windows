@@ -213,7 +213,7 @@ DerivResult wicScaleGray(IWICImagingFactory* factory, const msf::GrayImage& src,
   if (FAILED(hr)) return r;
   out.width = w; out.height = h;
   out.pixels.resize((std::size_t)w * h);
-  hr = conv->CopyPixels(nullptr, (UINT)w, out.pixels.size(), out.pixels.data());
+  hr = conv->CopyPixels(nullptr, (UINT)w, (UINT)out.pixels.size(), out.pixels.data());
   const auto t3 = std::chrono::steady_clock::now();
   r.copyMs = std::chrono::duration<double, std::milli>(t3 - t2).count();
   r.ok = SUCCEEDED(hr);

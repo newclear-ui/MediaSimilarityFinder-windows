@@ -172,7 +172,6 @@ int main() {
                 mode(msf::GpuBackendKind::Auto, msf::GpuBackendKind::Cpu, msf::BenchmarkStatus::Success, 1.0)}));
             w.close();
         }
-        const std::size_t before = msf::readFileIfExists(p).size();
         appendRaw(p, "{\"journalSchemaVersion\":1,\"eventType\":\"case_comp");  // interrupted write
         const auto r = msf::replayJournal(p);
         chk(r.committedCount() == 1, "records before the truncated tail are still used");

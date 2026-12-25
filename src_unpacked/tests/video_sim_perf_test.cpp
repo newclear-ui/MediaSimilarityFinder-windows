@@ -167,8 +167,8 @@ int main() {
     so.gpu = &gsmall;
     msf::VideoSimilarityStats sst;
     so.stats = &sst;
-    const double s = msf::video_similarity(sa, sb, so);
-    if (!(s > 99.0)) { std::cerr << "small-batch similarity wrong\n"; return 5; }
+    const double smallSim = msf::video_similarity(sa, sb, so);
+    if (!(smallSim > 99.0)) { std::cerr << "small-batch similarity wrong\n"; return 5; }
     if (sst.gpuSubmitted != 4) { std::cerr << "small-batch submitted wrong\n"; return 5; }
     if (sst.gpuCompleted != 0) { std::cerr << "small-batch completed nonzero\n"; return 5; }
     if (sst.smallBatchPairs != 4) { std::cerr << "small-batch count wrong\n"; return 5; }

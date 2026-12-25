@@ -6,7 +6,7 @@
 
 <!-- BEGIN GENERATED VERSION INDEX -->
 
-## 전체 버전 인덱스 (0.9.4.0 – 0.9.4.192)
+## 전체 버전 인덱스 (0.9.4.0 – 0.9.4.193)
 
 > `docs/build-history/` 의 각 버전 파일 제목에서 자동 생성한다. 직접 편집하지 않는다.
 > 재생성: `pwsh -NoProfile -File scripts/gen_version_index.ps1` (검사만: `-Check`).
@@ -207,6 +207,7 @@
 | [0.9.4.190](build-history/0.9.4.190.ko.md) | 테스트 하네스 process 안전화·sparse 경계 검증 |
 | [0.9.4.191](build-history/0.9.4.191.ko.md) | 테스트 작업 루트·정리 경로 가드 정책 |
 | [0.9.4.192](build-history/0.9.4.192.ko.md) | UI 테마 헬퍼 분리 |
+| [0.9.4.193](build-history/0.9.4.193.ko.md) | MSVC /W4 경고 기준 및 경고 정리 |
 
 <!-- END GENERATED VERSION INDEX -->
 

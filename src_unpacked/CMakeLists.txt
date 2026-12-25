@@ -1,5 +1,5 @@
 ﻿cmake_minimum_required(VERSION 3.20)
-project(MediaSimilarityFinder VERSION 0.9.4.192 LANGUAGES CXX)
+project(MediaSimilarityFinder VERSION 0.9.4.193 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
@@ -35,6 +35,13 @@ configure_file(
   "${CMAKE_CURRENT_BINARY_DIR}/generated/msf_build_version.h"
   @ONLY)
 add_compile_options($<$<COMPILE_LANG_AND_ID:CXX,MSVC>:/utf-8>)
+# 0.9.4.193: raise project warning level to /W4 (warnings remain non-fatal).
+# Standard CRT/STL deprecation notices are suppressed explicitly; all other
+# warnings are meant to be fixed in project code.
+add_compile_options($<$<COMPILE_LANG_AND_ID:CXX,MSVC>:/W4>)
+add_compile_definitions(
+  $<$<COMPILE_LANG_AND_ID:CXX,MSVC>:_CRT_SECURE_NO_WARNINGS>
+  $<$<COMPILE_LANG_AND_ID:CXX,MSVC>:_SILENCE_CXX20_U8PATH_DEPRECATION_WARNING>)
 # Crash-response runbook: Release builds must keep a Program Database so a crash
 # dump can be symbolized. Without PDBs a dump only yields module+offset and the
 # fault function cannot be resolved (the runbook requires a fault stack). /Zi

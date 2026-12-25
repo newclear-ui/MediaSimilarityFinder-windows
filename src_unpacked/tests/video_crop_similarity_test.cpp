@@ -2,7 +2,6 @@
 #include "fingerprint.h"
 #include <iostream>
 #include <vector>
-static std::uint64_t h(int v){ std::vector<std::uint8_t> p(32*32,(std::uint8_t)v); for(int y=6;y<26;++y) for(int x=5;x<18;++x) p[y*32+x]=(std::uint8_t)(v+90); return msf::perceptual_hash(p,32,32); }
 int main(){
  msf::VideoFingerprint a,b; msf::VideoCropFingerprint ca,cb;
  const std::uint64_t fullA=0xAAAAAAAAAAAAAAAAULL, fullB=0x5555555555555555ULL;
