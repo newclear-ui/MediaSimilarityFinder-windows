@@ -111,7 +111,7 @@
 ```text
 기준선           0.9.4.187 (CPU CTest 146/146, GPU CTest 147/147)
 활성 상태        프로세스 분리 P1–P4 완료 + G4/G6 검증 완료(.111) + S4 저장/종료 acceptance 완료(.112) + 독립 감사 B1~B3·B7 반영(.113) + 불러오기/검색 시작 크래시 핫픽스(.114/.115) + 유령 그룹 자동 정리(.116) + 대량 결과 적용 정지 제거(.117) + churn 제거(.118) + 처리량 표기 명확화(.119) + GUI-less 복구·런북(.120) + 상세정보 폭주 수정(.121) + 우클릭 경로 I/O 제거(.122) + 뷰모드 플레이크 수정·PDB·덤프(.123) + 주석 정정(.124) + 파이프 유실 방지·color_thumb 확정(.125) + recover CLI(.126) + Test Mode XMP 회귀(.127) + 디코드 공유 소스 통합(.128) + 자동(AB) 라이브 매치 유실 수정(.129) + 매치 베이스라인 자가치유(.130) + 표시 집합 카운터 통일(.131) + Load 검색 요약 채움(.132) + CPU 지표 교정(.133) + 빠른 재스캔+강제 재검증(.134) + Test Mode 차이·채택(.135) + 미리보기 게이지(.136/.137) + 셀 폭 텍스트(.138) + EXE 아이콘+정렬 개편(.139) + 스캔 시작 미리보기 유지(.140) + 목록·선택 유지(.141) + 화면 동결(.142) + 변경 쌍 제거·조용한 재적용(.143) + 실패 파일 사유(.144) + 합계 실패 수(.145) + 정렬 표시 일치·단일 인스턴스(.146) + None 순서 기억(.147) + 재검증 배치 누락 수정(.148) + 불러오기/재검증 단일 슬롯(.149) + 날짜 정렬(.150) + 감사 지적 결함 수정(.151) + 지시 재검토 결함 수정(.152) + P1-A·P1-B 종료 경로 수정(.153) + 킬 내구성 D1 crash marker 구현(.154) + decodedFrames 정직화(.155) + V 동영상 탭 1차(.156) + 썸네일 수정·AV1(.157) + D3D11VA/SW 적응형 영상 디코드 AUTO(.184) + 타입별 디코드 버킷·실제 타입별 사용 기록(.185) + Modern UI 테마·클래식 UI 유지(.186) + G2 exact sparse 4K H.264/HEVC/AV1 패리티/fallback 증명(실행기 HW/SW 100% 패리티, H.264 후보 지문 동일, HEVC/AV1 명시적 fallback, 219/1,000 필드 동일; 기본 RefuseAll/sequential은 Gate 대기 유지) (.187); 제품 acceptance ACCEPTED(18/18, 2026-10-18) → S4 최종 CLOSED → S5 GATE OPEN
-다음             현장 GUI acceptance 잔여(수동 확인) → XMP full-corpus coverage → S5 반복 측정·임계값 결정 → S6 gate
+다음             실제 Windows acceptance(LocalDumps+PDB, 전체 재스캔, Test Mode, 미리보기/선택, Tiles/ListMode, 대형 데이터셋) → G2 sparse Gate/정책 검토 → 최종 Search/Index/Comparison acceptance → S5 반복 측정 + S6 gate
 G4/G6 검증 완료  G4: 스트레스 PASS — 3초 소비자 정지에서 무손실(갭 0·600건 전달)·무교착·RSS 유계(20/20/21 MB). 결함 미확정(설계 검토: GUI→Backend pending 상한, Backend→GUI 백로그=산출물 크기).
                  G6: 실결함 2건 수정 — 종료 3 s 고정 지연(3049→6 ms, `waitForFinished` 핸들 대기 + 재진입 차단) + Job Object Win32 반환값 검사/로그. 부모 급사 E2E: Job이 웨지 백엔드 회수, `--no-job` 대조군 생존으로 필수성 입증.
 S4 저장/종료      실결함 수정 — 부분/0바이트 기록을 성공으로 표시하던 오판 제거(`saveDetailedLogTo`, 정확한 바이트 수). 실버튼→파일 피커→기록→상태 E2E PASS(`save=ok`, 3회 반복). 화면 렌더링 육안은 headless "하지 않음" 기록 유지. 제품 acceptance ACCEPTED로 연동 조건 충족 → 최종 CLOSED.
@@ -136,9 +136,9 @@ S4 저장/종료      실결함 수정 — 부분/0바이트 기록을 성공으
 ## 보류 / 금지 / 재개 조건
 
 ```text
-sparse seek production 재개          DEFERRED — production-parity 증명이 있는 codec 없음
+sparse seek production 재개          DEFERRED — G2 4K H.264/HEVC/AV1 패리티/fallback 증명 완료(.187); 별도 Gate/정책 검토 대기; 기본 RefuseAll/sequential 유지
 NVDEC production adoption            PRODUCTION ADOPTION = NO — F-1 CONDITIONAL
-F-2 production integration           금지 — IDR-start fixture 가 없음을 확인
+F-2 production integration           금지 — F-1 exactness 조건; D3D11VA(.170)는 부분 try-HW-fallback-SW이며 전체 F-2 채택이 아님
 1360x808 mismatch root cause          INCONCLUSIVE — video cohort 로 재검토
 Intel/AMD/Vulkan backend              착수 조건 미충족
 color_thumb production correction    NOT PERFORMED — R1 fixture/skip 완료(.113); 현행 유지 확정(사용자 확인)
@@ -165,7 +165,7 @@ vcpkg 이동                            하지 않음 (project-local 유지)
 | `color_thumb` no-FFmpeg classification | R1 완료(0.9.4.113) — 현행 유지 확정(사용자 확인) | `implementation-briefs/I-color-thumb-no-ffmpeg-classification.*`, `build-history/0.9.4.113.*` |
 | nvcc 경고 release gate 등록 | 미결정 | `worklog/0.9.4.*` |
 | 콘솔 출력 전용 회귀 테스트 | 미추가 | `worklog/0.9.4.*` |
-| V — Video Content Matching | **PROPOSED / DEFERRED** — GUI 동영상 탭(자동 권장/사용자 지정), 숏폼·롱폼 관찰 간격과 프레임 예산까지 사전 설계; V0~V4 정확도·비용 Gate 후 V5 UI. V3 구간기반 선택은 0.9.4.168에서 production 기본값 채택(legacy는 MSF_VIDEO_KEPT=legacy 롤백, 선택방식 캐시 식별 +seg/+var로 1회 재구축); V2 구조 프로브는 진단 유지(차선: 구조-윈도우 선택의 재사용 진입점, video_structure.h에 보존 사유 명시); V4 커버리지는 진단 유지(strict 임계값 미검증), Active Build Queue 밖 | development-roadmap.{ko,en}.md, implementation-briefs/V-video-content-matching.*, architecture/video-similarity-search.* |
+| V — Video Content Matching | **PROPOSED / DEFERRED** — GUI 동영상 탭(자동 권장/사용자 지정), 숏폼·롱폼 관찰 간격과 프레임 예산까지 사전 설계; 0.9.4.156에서 초기 부분 Video 탭 구현(숏폼 간격, kept soft target, 정책별 캐시 분리, INI 왕복), 장편 국소 창 세분화·불확실 보강/부분 클립 실행·V5 검증 Gate는 대기. V3 구간기반 선택은 0.9.4.168에서 production 기본값 채택(legacy는 MSF_VIDEO_KEPT=legacy 롤백, 선택방식 캐시 식별 +seg/+var로 1회 재구축); V2 구조 프로브는 진단 유지(차선: 구조-윈도우 선택의 재사용 진입점, video_structure.h에 보존 사유 명시); V4 커버리지는 진단 유지(strict 임계값 미검증), Active Build Queue 밖 | development-roadmap.{ko,en}.md, implementation-briefs/V-video-content-matching.*, architecture/video-similarity-search.* |
 
 ## 버전 불변 확인
 

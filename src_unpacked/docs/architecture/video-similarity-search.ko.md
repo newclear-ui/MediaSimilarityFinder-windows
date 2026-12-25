@@ -399,7 +399,7 @@ introInterval, mainContentInterval, creditsInterval, postCreditsInterval을 구�
 
 ### 16.7 Node E / decoder 경계
 
-Node E는 exactness 문제로 production sparse seek를 채택하지 않았고 ExactnessPolicy::RefuseAll을 유지한다. 역방향 timestamp 선택은 역재생 디코드나 random seek 정확성 보장이 아니다. 0.9.4.183에서는 `MSF_VIDEO_SAMPLING=sparse-candidate` opt-in 검증 경로에서 실행기 계약을 보완해 1,000/과거 219 샘플 패리티 PASS를 확인했으나, 4K H.264/HEVC/AV1 증명 전까지 기본 RefuseAll/sequential은 유지한다.
+Node E는 exactness 문제로 production sparse seek를 채택하지 않았고 기본 `ExactnessPolicy::RefuseAll`/sequential을 유지한다. 역방향 timestamp 선택은 역재생 디코드나 random seek 정확성 보장이 아니다. 0.9.4.183에서는 `MSF_VIDEO_SAMPLING=sparse-candidate` opt-in 검증 경로에서 실행기 계약을 보완해 1,000/과거 219 샘플 패리티 PASS를 확인했고, 0.9.4.187 G2에서는 생성 4K H.264/HEVC/AV1 클립의 실행기 픽셀·timestamp 100% 패리티와 H.264 후보 지문 동일, HEVC/AV1 명시적 fallback을 증명했다. 다만 기본 정책은 별도 Gate/정책 검토 전까지 `ExactnessPolicy::RefuseAll`/sequential을 유지한다.
 
 - 첫 prototype은 현행 sequential decoder를 기준으로 한다.
 - timestamp 주변 seek, keyframe jump, window decode는 별도 prototype/계측 경로에서만 시험한다.
@@ -420,7 +420,7 @@ Node E는 exactness 문제로 production sparse seek를 채택하지 않았고 E
 
 ## 17. GUI 설정 — 동영상 탭과 사용자 조정 프로파일
 
-> **설계 상태: PROPOSED / NOT IMPLEMENTED / NOT VALIDATED.** 아래 항목은 V Workstream에 추가할 GUI 설정 계약이다. 현재 GUI에 동영상 탭이 구현되어 있다는 뜻은 아니다.
+> **설계 상태: PARTIAL / EARLY IMPLEMENTATION (0.9.4.156, `docs/build-history/0.9.4.156.*`).** 아래 항목은 V Workstream의 GUI 설정 계약이다. 0.9.4.156에서 설정 > 동영상 탭, 숏폼 간격, kept soft target, 정책별 캐시 분리, INI 왕복이 먼저 구현됐다. 장편 국소 상세 창 세분화, 불확실 후보 보강 실행, 부분 클립 실행과 아래 검증 Gate는 아직 대기/PROPOSED 상태다.
 
 ### 17.1 설정 화면 구조
 

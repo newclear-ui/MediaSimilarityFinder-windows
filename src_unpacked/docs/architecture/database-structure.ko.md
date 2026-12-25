@@ -110,7 +110,7 @@
 | quick_hash | TEXT | 스탬프 |
 | duration | REAL | 길이 |
 | step_count | INTEGER | 샘플 수 |
-| cache_version | INTEGER | 캐시 포맷(v9) |
+| cache_version | INTEGER | 캐시 포맷(v11) |
 | payload | BLOB | 프레임 지문(base+crop) |
 
 - 인덱스: `idx_vfc_stamp(size,modified)`.

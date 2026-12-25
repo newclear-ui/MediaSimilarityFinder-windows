@@ -110,7 +110,7 @@ Each scan root gets one application-owned index directory (`src/index_manager.cp
 | quick_hash | TEXT | stamp |
 | duration | REAL | length |
 | step_count | INTEGER | sample count |
-| cache_version | INTEGER | cache format (v9) |
+| cache_version | INTEGER | cache format (v11) |
 | payload | BLOB | frame fingerprints (base+crop) |
 
 - Index: `idx_vfc_stamp(size,modified)`.

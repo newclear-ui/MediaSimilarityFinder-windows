@@ -17,7 +17,7 @@
    - 소스 구조·진입점·문서/릴리즈 절차가 바뀌면 `docs/STRUCTURE.md`(구조)와 `docs/llms.txt`(LLM 인덱스+raw URL 규칙)도 함께 갱신
 
 2. 빌드 기준: Visual Studio 18 2026 x64, project-local `vcpkg_installed`, `vcpkg.json`이 유일 의존성 기준
-3. 릴리즈 zip 규칙: 최근 2개 빌드(bin/src/portable 각 1개)만 유지. src.zip은 `git archive <태그> -- src_unpacked ':!*.zip'`으로 만들어 zip 중첩 금지
+3. 릴리즈 zip 규칙: 소스/포터블 백업은 4항에 따라 저장소 루트 `backup/`에 두 종류를 각각 최대 5개 유지한다(구식 "최근 2개" 기준은 2026-12-25 폐기). src.zip은 `git archive`로만 만들어 zip 중첩을 금지한다(4항).
 4. **소스/컴파일 백업(zip) 규칙 — 세션·에이전트가 바뀌어도 항상 유지**
    - 두 종류를 저장소 루트 `backup/` 에 모은다. `-src` 와 `-Portable` 는 독립 회전(최대 5개, 초과분은 휴지통).
      1. 소스: `powershell -ExecutionPolicy Bypass -File scripts/backup_src.ps1` → `MediaSimilarityFinder-v<버전>-src.zip`

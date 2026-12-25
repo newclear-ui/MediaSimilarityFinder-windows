@@ -314,6 +314,8 @@ sparse seek는 **production 채택이 거부**되었고, 그 결과로 실제 �
 7. 추가 sparse adoption 을 위한 증거가 없는 상태에서는 재도입하지 않음
 8. 향후 재검토는 새로운 production-parity 증거가 확보된 경우에만 허용
 
+**0.9.4.187 G2 갱신:** 생성 4K H.264/HEVC/AV1 패리티/fallback 증명과 기존 219/1,000 필드 동일 결과가 재검토용 새 증거 조건을 충족한다. 다만 이 사실만으로 Node E 종결을 해제하거나 sparse production을 승격하지 않는다. 별도 Gate/정책 검토가 필요하며, 검토 전까지 기본값은 `ExactnessPolicy::RefuseAll`/sequential을 유지한다. 근거: `docs/build-history/0.9.4.187.*`.
+
 **E-4**: sparse production path 가 존재하지 않으므로 **별도의 sparse integration 단계로
 수행하지 않고 Node E 종결에 흡수한다.**
 

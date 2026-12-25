@@ -49,11 +49,11 @@ Roadmap은 개발 방향의 뼈대이고, Progress는 실제 위치, 문제, 회
 
 | 우선순위 | 작업 | 상태 |
 | --- | --- | --- |
-| 0 | 현장 GUI acceptance (.105/.106 + .64+) | **ACCEPTED** (2026-11-02) |
-| 1 | Search / Index / Comparison 최종 acceptance | **ACCEPTED** (18/18, S4 CLOSED) |
-| 2 | I-XMP real-dataset / full-scan coverage | **CLOSED** (2026-11-02) |
-| 3 | S5 실제 dataset product benchmark | **IN PROGRESS / GATE OPEN** |
-| 4 | S6 measurement / data-mining gate | **DEFERRED** (임계값·표본 대기) |
+| 1 | 실제 Windows acceptance(LocalDumps+PDB, 전체 사용자 데이터셋 재스캔, Test Mode 토글/스크래치 격리, 미리보기/선택, Tiles/ListMode, 대형 데이터셋 순회) | **PENDING** — 절차: `docs/architecture/product-acceptance-runbook.ko.md` |
+| 2 | (G2 후속) exact sparse 4K H.264/HEVC/AV1 패리티/fallback 증명에 대한 별도 Gate/정책 검토 | **PROOF COMPLETE / GATE REVIEW PENDING** — 기본 `ExactnessPolicy::RefuseAll`/sequential 유지; 성능 변경 acceptance에는 5회 cold 통계 사용 |
+| 3 | 최종 Search / Index / Comparison acceptance 재확인 | **PENDING** — 기존 제품 acceptance ACCEPTED(18/18, 2026-10-18) |
+| 4 | S5 실제 dataset product benchmark | **IN PROGRESS / GATE OPEN** (XMP-REAL-001 부분 측정) |
+| 5 | S6 measurement / data-mining gate | **DEFERRED** (임계값·표본 대기) |
 
 - **TemporalAnchor 미검증**: L01형 약한 증거 규칙(4장 연속 81.2), 실제 방송 광고, 60–90분/120분 초과, 임계값 교정, 고정 대표 경계 취약성, 프로브 위치 민감성.
 - **측정 사이드 트랙**: A/B/AB 3회(.106)는 Work Log/DBV §7.3 기록. walk 306.5–399.7 s 변동이 교란이라 성능 일반화는 잠정적. `cudaAvailable=False`를 GPU 미가용으로 단정하지 않는다.
@@ -97,11 +97,11 @@ Roadmap은 개발 방향의 뼈대이고, Progress는 실제 위치, 문제, 회
 | C | **CLOSED** | Calibration / INI Performance Profile C1~C4 완료 |
 | D | **CLOSED** | Pipeline / Queue Optimization 완료; 측정된 addressable ceiling 0.044% |
 | I | **COMPLETE** | Analyze / Matching Performance 완료 |
-| E | **CLOSED / NOT ACCEPTED** | Sparse exactness를 production에서 입증하지 못해 `ExactnessPolicy::RefuseAll`, production Sequential 유지(0.9.4.183 opt-in 검증 PASS, 기본 미승격) |
+| E | **CLOSED / NOT ACCEPTED** | 종결 당시 Sparse exactness를 production에서 입증하지 못해 `ExactnessPolicy::RefuseAll`, production Sequential 유지(0.9.4.183 opt-in 검증 PASS; 0.9.4.187 G2 증명 완료, 별도 Gate/정책 검토 대기, 기본 미승격) |
 | F-1 | **CONDITIONAL / PRODUCTION ADOPTION NO** | NVIDIA NVDEC 조사 완료; production integration 금지 |
 | S0–S3 | **CLOSED** | Validation / Benchmark track의 초기 인프라 완료 |
 | S4 | **CLOSED** | GUI Detailed Logs 구현 + 기능 acceptance PASS(0.9.4.112) + 제품 acceptance ACCEPTED (상태판 근거) |
-| CI | **GREEN** | GitHub Actions CPU/CUDA 전체 스위트(145) — vcpkg baseline 고정·dav1d 패치·캐시 hit 17.8~22분/18.4분, 환경 의존 4건 자체 판정(3건 Passed, `reveal_window_test`는 세션 한계로 Skipped) |
+| CI | **MANUAL DISPATCH / LAST RUN .174** | GitHub Actions 워크플로는 `workflow_dispatch` 전용. 마지막 실행(.174)은 145개씩 green(144 Passed + `reveal_window_test` Skipped); 0.9.4.187은 로컬 CPU 146/146·GPU 147/147 검증. 환경 의존 5개 테스트는 자체 판정 후 SKIP 77 보고 |
 
 ## 현재 상태
 
@@ -110,7 +110,7 @@ Roadmap은 개발 방향의 뼈대이고, Progress는 실제 위치, 문제, 회
 - 0.9.4.186: Modern UI 테마를 새 기본값으로 추가(**PASS**); Classic UI는 설정 > General에서 선택 가능하며 기존 외관을 그대로 복원(앱 스타일시트 제거, 네이티브 팔레트·여백·스플리터 핸들·기존 파랑 선택). 앱 수준 QSS/팔레트, 둥근 카드 3팬 레이아웃, 인디고 `#4f46e5` 강조, 커스텀 체크/콤보 아이콘, 토글/상태 페인팅 중앙화; `ui/theme` 저장 및 재시작 없이 즉시 전환; 기존 위젯/액션/레이아웃 계약과 engine/DB/schema/cache/판정/성능 불변; `ui_usability_test` 18→32 검사 확장; 실제 Windows 125% DPI Modern/Classic 캡처 확인; CPU 145/145, GPU 146/146 CTest
 - 0.9.4.185: 타입별 적응형 영상 디코드 정책 **PASS**(단일 cold 실행; 속도 향상 주장 없음). 메타데이터 사전 분류로 대기 동영상을 codec/해상도 타입별로 나누고, 워커 시작 전 정책 없는 버킷마다 격리 3회 교대 중앙값 probe(≤4초, 패리티, HW ≥5% 빠름 또는 명시적 SW) 수행; tiny-only 스캔은 정책 미생성; 프로파일 재사용 시 재probe 없음; CPU/GPU/드라이버 identity 불일치 시 재학습; 완료 스캔의 실제 타입별 파일 수/HW 파일 수/HW·SW 디코드 ms 기록. 과거 219 cold 패리티 완전 동일(전 필드·매치 132쌍·TP 132/FP 0·점수 차이 0); 6버킷(H.264 52 HW, MPEG-4 167 SW); cold wall 369.073 s vs `.184` 342.099 s(+7.885%, 1회성 사전분류/probe 약 8.4초 포함, 단일 실행 변동); 1,000 cold `.182` 대비 패리티 동일(999 지문·필드 차이 0, 후보 135/그룹 0/동일 f0332 실패; 3 H.264 버킷 873/114/12 모두 HW), wall 981.356 s(`.182` 대비 +5.329%, `.184` 대비 +7.011%; 1회성 사전분류/probe 약 20.6초 포함, 단일 실행·속도 향상 주장 없음)
 - 0.9.4.184: D3D11VA/SW 적응형 영상 디코드(AUTO + 프로파일 INI) **PASS**(단일 cold 실행). additive `[videoDecode]` 프로파일 데이터와 제한된 HW/SW probe(패리티 필수, HW ≥5% 빠름), profile 재사용, `gpuEnabled=false` SW 강제, 명시적 env override 유지 구현. 과거 219 cold 343.644→342.099 s(−0.45%, 단일 실행 변동; 매치 132/TP 132/FP 0·전 필드·점수 동일); 1,000 샘플 cold 931.702→917.062 s(−1.57%, 단일 실행 변동; 999 지문/후보 135/그룹 0/동일 실패). 내장/저성능 GPU 실기 검증은 후속
-- 0.9.4.183: exact sparse/sample-only 후보 **opt-in 검증 PASS**(1,000 샘플 931.702→410.044 s=2.272×, 과거 219 샘플 343.644→86.241 s=3.985×, 지문·매치·점수 패리티 완전 동일). 기본은 `ExactnessPolicy::RefuseAll`/sequential 유지, 4K H.264/HEVC/AV1 증명 전 기본 채택 보류. `.182` 영구 아카이브 추가(174·181·182)
+- 0.9.4.183: exact sparse/sample-only 후보 **opt-in 검증 PASS**(1,000 샘플 931.702→410.044 s=2.272×, 과거 219 샘플 343.644→86.241 s=3.985×, 지문·매치·점수 패리티 완전 동일). 기본은 `ExactnessPolicy::RefuseAll`/sequential 유지, 별도 Gate/정책 검토 전까지 기본 채택 보류(0.9.4.187 G2 4K 증명 완료). `.182` 영구 아카이브 추가(174·181·182)
 - 80줄 현재 상태 요약: [`docs/state/current.ko.md`](state/current.ko.md)
 - 완료된 버전별 상세: [`docs/development-progress-detail.ko.md`](development-progress-detail.ko.md)
 

@@ -312,6 +312,8 @@ is the correct decision criteria and the validation structure, both of which sta
 7. Do not reintroduce sparse while there is no evidence for further sparse adoption
 8. Allow future revisiting only once new production-parity evidence is obtained
 
+**0.9.4.187 G2 update:** the generated 4K H.264/HEVC/AV1 parity/fallback proof plus the existing 219/1,000 field-identical results satisfy the new-evidence condition for a revisit. This does **not** lift Node E's closure or promote sparse production by itself; a separate Gate/policy review is required, and the default remains `ExactnessPolicy::RefuseAll`/sequential until that review. Evidence: `docs/build-history/0.9.4.187.*`.
+
 **E-4**: because the sparse production path does not exist, it is **not carried out as a
 separate sparse integration stage and is absorbed into Node E closure.**
 

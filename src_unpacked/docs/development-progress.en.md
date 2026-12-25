@@ -49,11 +49,11 @@ Completed per-version detail is split into [`docs/development-progress-detail.en
 
 | Priority | Work item | Status |
 | --- | --- | --- |
-| 0 | Real-world GUI acceptance (.105/.106 + .64+) | **ACCEPTED** (2026-11-02) |
-| 1 | Final Search / Index / Comparison acceptance | **ACCEPTED** (18/18, S4 CLOSED) |
-| 2 | I-XMP real-dataset / full-scan coverage | **CLOSED** (2026-11-02) |
-| 3 | S5 real-dataset product benchmark | **IN PROGRESS / GATE OPEN** |
-| 4 | S6 measurement / data-mining gate | **DEFERRED** (thresholds and samples pending) |
+| 1 | Real-Windows acceptance (LocalDumps+PDB, full user-dataset rescan, Test Mode toggle/scratch isolation, preview/selection, Tiles/ListMode, large-dataset traversal) | **PENDING** — procedure: `docs/architecture/product-acceptance-runbook.en.md` |
+| 2 | G2 follow-up: separate Gate/policy review for the exact sparse 4K H.264/HEVC/AV1 parity/fallback proof | **PROOF COMPLETE / GATE REVIEW PENDING** — default `ExactnessPolicy::RefuseAll`/sequential retained; 5-run cold statistics are the acceptance gate for performance changes |
+| 3 | Final Search / Index / Comparison acceptance re-confirmation | **PENDING** — earlier product acceptance ACCEPTED (18/18, 2026-10-18) |
+| 4 | S5 real-dataset product benchmark | **IN PROGRESS / GATE OPEN** (XMP-REAL-001 partial measurement) |
+| 5 | S6 measurement / data-mining gate | **DEFERRED** (thresholds and samples pending) |
 
 - **TemporalAnchor unverified**: L01-type weak-evidence rule (4 consecutive 81.2), real broadcast ads, 60–90 min and >120 min bands, threshold calibration, fixed-representative boundary weakness, probe-position sensitivity.
 - **Measurement side track**: the three A/B/AB runs (.106) are recorded in the Work Log / DBV §7.3. Walk oscillated 306.5–399.7 s and remains the confounder, so performance generalization is provisional. Do not read `cudaAvailable=False` as missing GPU hardware.
@@ -97,11 +97,11 @@ This section keeps **node-level completion state** only. The full per-version ta
 | C | **CLOSED** | Calibration / INI Performance Profile C1–C4 completed |
 | D | **CLOSED** | Pipeline / Queue Optimization completed; measured addressable ceiling 0.044% |
 | I | **COMPLETE** | Analyze / Matching Performance completed |
-| E | **CLOSED / NOT ACCEPTED** | Production exactness was not proven for sparse decode; `ExactnessPolicy::RefuseAll`, production Sequential retained (0.9.4.183 opt-in validation PASS, default not promoted) |
+| E | **CLOSED / NOT ACCEPTED** | Production exactness was not proven for sparse decode at closure; `ExactnessPolicy::RefuseAll`, production Sequential retained (0.9.4.183 opt-in validation PASS; 0.9.4.187 G2 proof complete, separate Gate/policy review pending, default not promoted) |
 | F-1 | **CONDITIONAL / PRODUCTION ADOPTION NO** | NVIDIA NVDEC investigation completed; production integration prohibited |
 | S0–S3 | **CLOSED** | Initial Validation / Benchmark track infrastructure completed |
 | S4 | **CLOSED** | GUI Detailed Logs + functional acceptance PASS (0.9.4.112) + product acceptance ACCEPTED (per status board) |
-| CI | **GREEN** | GitHub Actions CPU/CUDA full suite (145) — pinned vcpkg baseline, dav1d patch, cache-hit 17.8–22 min / 18.4 min; the four environment-dependent tests decide for themselves (3 Passed, `reveal_window_test` Skipped on the session limit) |
+| CI | **MANUAL DISPATCH / LAST RUN .174** | GitHub Actions workflows are `workflow_dispatch` only. Last executed run (0.9.4.174) was green at 145 tests each (144 Passed + `reveal_window_test` Skipped); 0.9.4.187 is verified locally at CPU 146/146 and GPU 147/147. Five environment-gated tests decide for themselves and report SKIP 77 |
 
 ## Current Status
 
@@ -110,7 +110,7 @@ This section keeps **node-level completion state** only. The full per-version ta
 - 0.9.4.186: Modern UI theme added as default (**PASS**); Classic UI selectable under Settings > General and restored exactly (app stylesheet cleared, native palette, margins, splitter handle, original blue selection). App-level QSS/palette, rounded card 3-pane layout, indigo `#4f46e5` accent, custom check/chevron icons, centralized toggle/status painting; `ui/theme` persists and applies immediately without restart; existing widgets/actions/layout contracts and engine/DB/schema/cache/verdicts/performance unchanged; `ui_usability_test` extended 18→32 checks; real Windows 125% DPI Modern/Classic captures inspected; CPU 145/145, GPU 146/146 CTest
 - 0.9.4.185: per-type adaptive video decode policy **PASS** (single cold runs; no speedup claim). Metadata pre-scan classifies pending videos by codec/resolution type; isolated 3-run median probe (≤4 s, parity, HW ≥5% faster or explicit SW) runs per unknown bucket before workers; tiny-only scan creates no policy; profile reuse skips re-probe; CPU/GPU/driver identity mismatch re-learns; completed scans record actual per-type files/HW files/HW·SW decode ms. Historical 219 cold parity fully identical (all fields, 132 matches / TP 132 / FP 0 / scores diff 0); 6 buckets learned (H.264 52 HW, MPEG-4 167 SW); cold wall 369.073 s vs `.184` 342.099 s (+7.885%, ~8.4 s one-time prep/probe overhead; single-run variation); 1,000 cold parity identical vs `.182` (999 fingerprints/fields diff 0, 135 candidates / 0 groups / same `f0332.mp4` failure; 3 H.264 buckets 873/114/12 all HW), wall 981.356 s (+5.329% vs `.182`, +7.011% vs `.184`; includes ~20.6 s one-time pre-scan/probe; single run, no speedup claim)
 - 0.9.4.184: adaptive D3D11VA/SW video decode (AUTO + profile INI) **PASS** (single cold runs). Added additive `[videoDecode]` profile data and a bounded HW-vs-SW probe (parity required, HW ≥5% faster), profile reuse, `gpuEnabled=false` SW forcing, and explicit env override retention. Historical 219 cold 343.644→342.099 s (−0.45%, single-run variation; 132 matches / TP 132 / FP 0 / all fields and scores identical); 1,000 sample cold 931.702→917.062 s (−1.57%, single-run variation; 999 fingerprints / 135 candidates / 0 groups / same failure identical). Integrated/slow-GPU hardware validation remains pending
-- 0.9.4.183: exact sparse/sample-only candidate **opt-in validation PASS** (1,000-sample 931.702→410.044 s = 2.272×, historical 219-sample 343.644→86.241 s = 3.985×, fingerprint/match/score parity fully identical). Default remains `ExactnessPolicy::RefuseAll`/sequential; default adoption deferred pending 4K H.264/HEVC/AV1 proof. Added `.182` to permanent archive (174·181·182)
+- 0.9.4.183: exact sparse/sample-only candidate **opt-in validation PASS** (1,000-sample 931.702→410.044 s = 2.272×, historical 219-sample 343.644→86.241 s = 3.985×, fingerprint/match/score parity fully identical). Default remains `ExactnessPolicy::RefuseAll`/sequential; default adoption deferred pending a separate Gate/policy review (0.9.4.187 G2 4K proof complete). Added `.182` to permanent archive (174·181·182)
 - 80-line current-state summary: [`docs/state/current.en.md`](state/current.en.md)
 - Completed per-version detail: [`docs/development-progress-detail.en.md`](development-progress-detail.en.md)
 

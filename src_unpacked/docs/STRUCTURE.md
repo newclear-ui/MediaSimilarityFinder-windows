@@ -47,7 +47,7 @@
 | media_pipeline.* | 이미지 분석 파이프라인(CPU/GPU 선택) |
 | video_sampling.* | 동영상 샘플 플랜(sampling_interval) |
 | video_decoder.h | FFmpeg(MSF_HAS_FFMPEG) 디코더 인터페이스 |
-| video_fingerprint.* | 동영상 지문: timestamps+hashes+mirror, SQLite 캐시(v9, base+crop 프레임), 단일 스윕 96 디코드+32 유도, 저분산 프레임 필터 + 장면전환, video_similarity(DTW, sceneBonus, 다이아딕 격자 정렬) |
+| video_fingerprint.* | 동영상 지문: timestamps+hashes+mirror, SQLite 캐시(v11, 정책별 분리 저장, base+crop 프레임), 단일 스윕 96 디코드+32 유도, 저분산 프레임 필터 + 장면전환, video_similarity(DTW, sceneBonus, 다이아딕 격자 정렬) |
 | docs/architecture/video-similarity-search.ko.md / .en.md | 영상 길이 cohort, Probe/Kept/Decoded 구분, 130분 약 10~14 대표 프레임 목표, 본편/엔딩 구조 탐색, 시간 연속성 기반 판정, GUI 동영상 탭 자동 권장값/사용자 지정 간격·프레임 예산(PROPOSED; §16–17 보강) |
 | docs/architecture/video-gpu-hash.ko.md / .en.md | 영상 32x32 pHash CUDA batch 경로와 CPU fallback 설계 |
 | docs/architecture/video-ssim-gpu.ko.md / .en.md | 영상 48x48 MSSIM CUDA row-batch 경로와 CPU fallback 설계 |
@@ -91,7 +91,7 @@
 - MediaSimilarityFinderBackend.exe --help/--version (0.9.4.67+, P1 진입점. src/backend_main.cpp, msf_core + Qt6::Core only. --backend는 P3 실 IPC 서빙). portable에 GUI 옆 동봉.
 - P3 backend IPC: src/backend_ipc.* (JSONL 코덱) + src/backend_session.* (스레드/워커/모니터 공용 세션) + gui/backend_supervisor.* (QProcess/Job Object/bounded restart) + gui/backend_client.h (인터페이스) + gui/backend_loopback.* (thin forwarder). E2E: tests/backend_e2e_test.cpp (Windows 실프로세스).
 - P4 backend 서비스: src/backend_thumb.* (JPEG 인코드/디코드, libjpeg-turbo) + src/thumbnail_store.* (썸네일 권위: SQLite + LRU + decode 체인) + src/backend_sysinfo.* (`msf::sampleOwnProcess` per-process CPU%/RSS) + src/file_meta.* (FileMeta/ffprobe). Backend는 여전히 Qt6::Core only.
-- 버전 상향 파일(검색용): CMakeLists.txt, vcpkg.json, gui/main.cpp, scripts/package_portable.ps1, src/index_manager.cpp.
+- 버전 상향 파일(검색용): `CMakeLists.txt`의 `project(... VERSION ...)`가 원본이며 `gui/main.cpp`·Backend는 CMake가 주입한 `MSF_BUILD_VERSION`을 사용한다. `vcpkg.json`의 `version-string`, `BUILD_STATUS.md`, `docs/state/current.*`, README 3종, `docs/node-status-gate-matrix.*`가 같은 버전을 유지해야 한다. `scripts/package_portable.ps1`과 `scripts/backup_src.ps1`은 CMakeLists.txt에서 버전을 읽는다.
 - Portable UI settings: `initAppSettings()` 가 organization `MediaSimilarityFinder-ui` + application `MediaSimilarityFinder` 로 INI 를 exe 옆에 기록한다. 0.9.4.24 이전의 `newclear-ui` 디렉터리는 첫 실행 시 1회 자동 migration 되며, 새 위치에 이미 파일이 있으면 덮어쓰지 않는다. QuickLook 레지스트리 조회는 `NativeFormat` + 명시 path 라서 이 identity 와 무관하다.
 
 ## 문서 갱신 규칙(AGENTS.md)

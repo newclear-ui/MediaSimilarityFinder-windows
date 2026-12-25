@@ -12,7 +12,7 @@ Windows 11 x64 media duplicate/similarity search engine under active CPU + GPU d
 - Fast CPU pHash (cached cosine tables, separable DCT, one-DCT normal+mirror pair) with NVIDIA CUDA backend and CPU fallback; the CUDA kernel carries the same 1e-7 near-zero snap, so CPU and GPU agree bit-exactly.
 - Resident real-time folder monitor with foreground-workload protection.
 - Horizontally mirrored image/video similarity detection.
-- Persistent video fingerprint cache (v9: base frames plus per-frame crop hashes, 64-entry memory LRU).
+- Persistent video fingerprint cache (v11: base frames plus per-frame crop hashes, policy-separated entries, 64-entry memory LRU).
 - Image transformation-aware second-stage matching for center crops (4:3, 1:1, 9:16), including mirror variants, with SSIM grey-zone verification.
 - Video temporal second-stage crop-aware comparison with parallel verification, dyadic sampling grids, and compare-time grid thinning.
 - Large-scale exact CandidateIndex acceleration using a 4-part 16-bit multi-index with radius-2 enumeration for the normal D<=8 search range.

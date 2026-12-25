@@ -399,7 +399,7 @@ Stop when a candidate is clear. If only a common intro matches or scores are clo
 
 ### 16.7 Node E / Decoder Boundary
 
-Node E did not adopt production sparse seek due to exactness failures and retains ExactnessPolicy::RefuseAll. Choosing reverse-time timestamps does not guarantee reverse playback or random-seek exactness. In 0.9.4.183 the `MSF_VIDEO_SAMPLING=sparse-candidate` opt-in validation path repaired the executor contracts and confirmed parity PASS on the 1,000 and historical 219 sets, but the default RefuseAll/sequential path stays until 4K H.264/HEVC/AV1 proof is available.
+Node E did not adopt production sparse seek due to exactness failures and retains ExactnessPolicy::RefuseAll. Choosing reverse-time timestamps does not guarantee reverse playback or random-seek exactness. In 0.9.4.183 the `MSF_VIDEO_SAMPLING=sparse-candidate` opt-in validation path repaired the executor contracts and confirmed parity PASS on the 1,000 and historical 219 sets. In 0.9.4.187 the G2 proof closed the 4K gap for generated H.264/HEVC/AV1 clips (executor pixel/timestamp parity, H.264 candidate fingerprint identical, HEVC/AV1 explicit fallback), but the default RefuseAll/sequential path stays until a separate Gate/policy review.
 
 - The first prototype uses the current sequential decoder as its baseline.
 - Timestamp-neighborhood seeks, keyframe jumps, and window decode are tested only in separate prototype/measurement paths.
@@ -420,7 +420,7 @@ These references inform design/evaluation only; they do not approve importing de
 
 ## 17. GUI Settings — Video Tab and User-Adjustable Profiles
 
-> **Design status: PROPOSED / NOT IMPLEMENTED / NOT VALIDATED.** This section adds a GUI settings contract to Workstream V; it does not imply that a Video tab already exists in the product.
+> **Design status: PARTIAL / EARLY IMPLEMENTATION (0.9.4.156, `docs/build-history/0.9.4.156.*`).** This section is the GUI settings contract for Workstream V. The 0.9.4.156 round wired the Settings > Videos tab, short-form interval, kept soft targets, policy-separated cache, and INI round-trip. Long-form local detail-window refinement, uncertain-candidate boost execution, partial-clip execution, and the validation gates below remain pending/proposed.
 
 ### 17.1 Settings layout
 
