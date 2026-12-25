@@ -1,7 +1,9 @@
 // G2 (0.9.4.187): exact sparse 4K H.264 / HEVC / AV1 parity + fallback proof.
 //
-// Generates one short 4K 30 fps clip per codec with ffmpeg (system encoders),
-// then proves three things against the real production paths:
+// Generates one short 4K 30 fps clip per codec with an encoder-capable ffmpeg
+// discovered on PATH (or MSF_TEST_FFMPEG), never assuming the first PATH hit has
+// software encoders. Writes the clips under D:/Temp/OpenCodeWork when available.
+// Then proves three things against the real production paths:
 //   1. Executor parity: framesAt96Plus32ExactSparse produces the same 96x96 and
 //      32x32 pixels and timestamps as the sequential framesAt96Plus32 sweep,
 //      in both default (hardware-first) and forced-software decode modes.
@@ -30,9 +32,6 @@
 #include <map>
 #include <string>
 #include <vector>
-#ifdef _WIN32
-#include <process.h>
-#endif
 
 namespace fs = std::filesystem;
 
@@ -59,6 +58,20 @@ std::string quotePath(const fs::path& p) {
 
 std::string gFfmpegPath;
 
+bool hasRequired4kEncoders(const std::string& encoderListing) {
+    return encoderListing.find("libx264") != std::string::npos &&
+           encoderListing.find("libx265") != std::string::npos &&
+           (encoderListing.find("libsvtav1") != std::string::npos ||
+            encoderListing.find("libaom-av1") != std::string::npos);
+}
+
+bool probeEncoderCapability(const fs::path& candidate) {
+    std::string listing;
+    const std::string cmd = quotePath(candidate) + " -hide_banner -encoders";
+    if (!msf::captureSilent(cmd, listing, 10000)) return false;
+    return hasRequired4kEncoders(listing);
+}
+
 std::string resolveFfmpeg() {
     if (const char* overridePath = std::getenv("MSF_TEST_FFMPEG")) {
         std::error_code ec;
@@ -76,7 +89,13 @@ std::string resolveFfmpeg() {
         if (!dir.empty()) {
             std::error_code ec;
             const fs::path cand = fs::path(dir) / "ffmpeg.exe";
-            if (fs::is_regular_file(cand, ec)) return cand.string();
+            if (fs::is_regular_file(cand, ec)) {
+                // Build scripts prepend vcpkg's reduced ffmpeg; a full system
+                // ffmpeg may still be later on PATH. Probe every candidate.
+                if (probeEncoderCapability(cand)) return cand.string();
+                std::printf("  ffmpeg candidate skipped (missing libx264/libx265/AV1): %s\n",
+                            cand.string().c_str());
+            }
         }
         if (end == std::string::npos) break;
         start = end + 1;
@@ -188,7 +207,8 @@ int main() {
     std::printf("G2 4K exact sparse parity/fallback proof (root=%s)\n", root.string().c_str());
     gFfmpegPath = resolveFfmpeg();
     if (gFfmpegPath.empty()) {
-        std::printf("video_sparse_4k=skipped (ffmpeg not found on PATH)\n");
+        std::printf("video_sparse_4k=skipped (no encoder-capable ffmpeg found on PATH; "
+                    "need libx264/libx265 and libsvtav1/libaom-av1; set MSF_TEST_FFMPEG to override)\n");
         setEnv("MSF_VIDEO_SAMPLING", savedSampling);
         setEnv("MSF_VIDEO_HW", savedHw);
         setEnv("MSF_VIDEO_ANCHOR", savedAnchor);

@@ -47,14 +47,33 @@ jobs:
             Write-Host 'vswhere.exe not found; relying on CMake generator detection'
           }
 
+      - name: Ensure encoder-capable FFmpeg for media tests
+        shell: pwsh
+        run: |
+          function Test-FullFfmpeg([string]$Path) {
+            if (-not $Path -or -not (Test-Path $Path)) { return $false }
+            $listing = (& $Path -hide_banner -encoders 2>&1 | Out-String)
+            return ($listing -match 'libx264' -and $listing -match 'libx265' -and
+                    ($listing -match 'libsvtav1' -or $listing -match 'libaom-av1'))
+          }
+          $ffmpeg = (Get-Command ffmpeg.exe -ErrorAction SilentlyContinue | Select-Object -First 1).Source
+          if (-not (Test-FullFfmpeg $ffmpeg)) {
+            Write-Host 'Installing full FFmpeg (libx264/libx265/AV1) for the G2 sparse 4K test'
+            choco install ffmpeg -y --no-progress
+            if ($LASTEXITCODE -ne 0) { throw "choco install ffmpeg failed: $LASTEXITCODE" }
+            $ffmpeg = (Get-Command ffmpeg.exe -ErrorAction SilentlyContinue | Select-Object -First 1).Source
+          }
+          if (-not (Test-FullFfmpeg $ffmpeg)) { throw 'No encoder-capable FFmpeg found after install' }
+          Write-Host "FFmpeg for media tests: $ffmpeg"
+
       - name: Build and test
         working-directory: src_unpacked
         shell: pwsh
         run: |
-          # Full suite: the four previously-excluded tests now degrade on their own.
-          # image_dim builds its PNG header in-process (no PNG encoder), the video
-          # tests re-encode with MPEG-2 (no libx264), and reveal_window exits 77
-          # (CTest "Skipped") when there is no interactive Explorer shell.
+          # Full suite: five environment-gated tests self-report SKIP 77 when a
+          # fixture dependency is unavailable. The step above provides software
+          # encoders for video_sparse_4k_test; reveal_window still skips without
+          # an interactive Explorer shell.
           .\scripts\build_windows_cpu.ps1 -VcpkgRoot $env:VCPKG_ROOT -BuildParallelism 4
 
       - name: Verify GUI executable

@@ -14,7 +14,9 @@
 //     failure, so hevc is treated conservatively rather than extrapolated.
 //   * It fails whenever the GOP is not small relative to the sample spacing:
 //     gop250 and a real gop225 file were both slower than sequential (E-2A).
-//   * av1 cannot be decoded at all in this build.
+//   * AV1 was undecodable when E-3A ran. dav1d support arrived later
+//     (0.9.4.157); the planner/candidate codec gate remains conservative and
+//     the G2 0.9.4.187 proof records explicit AV1 fallback telemetry.
 //
 // No filename, directory or personal path appears anywhere in this file. The
 // rules read only codec, duration, fps, resolution and GOP confidence, which is

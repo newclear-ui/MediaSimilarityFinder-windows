@@ -21,6 +21,14 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v5
 
+      - name: Resolve project version
+        id: version
+        shell: pwsh
+        run: |
+          $line = Select-String -Path src_unpacked/CMakeLists.txt -Pattern 'project\([^\)]*VERSION (\d+\.\d+\.\d+\.\d+)' | Select-Object -First 1
+          if (-not $line) { throw 'Could not read project version from CMakeLists.txt' }
+          "version=$($line.Matches[0].Groups[1].Value)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+
       - name: Cache vcpkg binary packages
         uses: actions/cache@v4
         with:
@@ -83,14 +91,34 @@ jobs:
             Write-Host 'vswhere.exe not found; relying on CMake generator detection'
           }
 
+      - name: Ensure encoder-capable FFmpeg for media tests
+        shell: pwsh
+        run: |
+          function Test-FullFfmpeg([string]$Path) {
+            if (-not $Path -or -not (Test-Path $Path)) { return $false }
+            $listing = (& $Path -hide_banner -encoders 2>&1 | Out-String)
+            return ($listing -match 'libx264' -and $listing -match 'libx265' -and
+                    ($listing -match 'libsvtav1' -or $listing -match 'libaom-av1'))
+          }
+          $ffmpeg = (Get-Command ffmpeg.exe -ErrorAction SilentlyContinue | Select-Object -First 1).Source
+          if (-not (Test-FullFfmpeg $ffmpeg)) {
+            Write-Host 'Installing full FFmpeg (libx264/libx265/AV1) for the G2 sparse 4K test'
+            choco install ffmpeg -y --no-progress
+            if ($LASTEXITCODE -ne 0) { throw "choco install ffmpeg failed: $LASTEXITCODE" }
+            $ffmpeg = (Get-Command ffmpeg.exe -ErrorAction SilentlyContinue | Select-Object -First 1).Source
+          }
+          if (-not (Test-FullFfmpeg $ffmpeg)) { throw 'No encoder-capable FFmpeg found after install' }
+          Write-Host "FFmpeg for media tests: $ffmpeg"
+
       - name: Build and test
         working-directory: src_unpacked
         shell: pwsh
         run: |
-          # Full suite: the four previously-excluded tests now degrade on their own
-          # (PNG header written in-process, MPEG-2 instead of libx264, Explorer-less
-          # reveal_window exit 77 -> CTest Skipped).
-          .\scripts\build_windows_cuda.ps1 -VcpkgRoot $env:VCPKG_ROOT -BuildParallelism 4
+          # Full suite: five environment-gated tests self-report SKIP 77 when a
+          # fixture dependency is unavailable. The step above provides software
+          # encoders for video_sparse_4k_test; reveal_window still skips without
+          # an interactive Explorer shell.
+          .\scripts\build_windows_gpu.ps1 -VcpkgRoot $env:VCPKG_ROOT -BuildParallelism 4
 
       - name: Report GPU availability
         shell: pwsh
@@ -111,7 +139,7 @@ jobs:
         working-directory: src_unpacked
         shell: pwsh
         run: |
-          $exe = Join-Path $PWD 'build-windows-cuda\Release\MediaSimilarityFinder.exe'
+          $exe = Join-Path $PWD 'build-windows-gpu\Release\MediaSimilarityFinder.exe'
           if (-not (Test-Path $exe)) { throw "GUI executable not found: $exe" }
           # GUI-subsystem exe: PowerShell does not set $LASTEXITCODE, so use Start-Process.
           # --smoke is the headless hook and expects the offscreen Qt platform.
@@ -124,7 +152,7 @@ jobs:
       - name: Upload CUDA build artifact
         uses: actions/upload-artifact@v7
         with:
-          name: MediaSimilarityFinder-v0.9.2.63-CUDA-build
-          path: src_unpacked/build-windows-cuda/Release/MediaSimilarityFinder.exe
+          name: MediaSimilarityFinder-v${{ steps.version.outputs.version }}-GPU-build
+          path: src_unpacked/build-windows-gpu/Release/MediaSimilarityFinder.exe
           if-no-files-found: error
           retention-days: 14

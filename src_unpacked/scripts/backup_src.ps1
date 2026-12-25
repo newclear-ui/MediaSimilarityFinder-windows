@@ -51,12 +51,12 @@ foreach ($kind in @("-src.zip", "-Portable-Windows-x64.zip")) {
     } else { 0 }
   })
   if ($all.Count -gt $Keep) {
-    foreach ($old in $all[0..($all.Count - $Keep - 1)]) {
-      Add-Type -AssemblyName Microsoft.VisualBasic
-      [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile(
-        $old.FullName, [Microsoft.VisualBasic.FileIO.UIOption]::OnlyErrorDialogs,
-        [Microsoft.VisualBasic.FileIO.RecycleOption]::SendToRecycleBin)
-      Write-Host "Recycled $($old.Name)"
+    $old = $all[0..($all.Count - $Keep - 1)]
+    $safeRemove = Join-Path $PSScriptRoot "safe_remove.ps1"
+    & $safeRemove -Path @($old | ForEach-Object { $_.FullName })
+    foreach ($item in $old) {
+      if (Test-Path -LiteralPath $item.FullName) { throw "Failed to recycle $($item.Name)" }
+      Write-Host "Recycled $($item.Name)"
     }
   }
 }

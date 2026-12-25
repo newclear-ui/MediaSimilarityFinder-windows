@@ -71,7 +71,9 @@ const char* gopConfidenceName(GopConfidence c);
 // 0.9.4.187 (G2): generated 4K H.264/HEVC/AV1 clips reached 100% sequential
 // frame/timestamp parity in the executor, and the existing 219/1,000 sets kept
 // full parity, but this proof is evidence for the separate Gate/policy review;
-// the default stays RefuseAll/sequential and is not promoted here.
+// the default stays RefuseAll/sequential and is not promoted here. The earlier
+// E-3B failure remains recorded above because it is the basis of the original
+// RefuseAll decision.
 enum class ExactnessPolicy { RefuseAll, AllowVerified };
 
 // Set by the process owner only. Defaults to RefuseAll.

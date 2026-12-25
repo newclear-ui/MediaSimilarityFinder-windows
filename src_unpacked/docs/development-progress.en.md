@@ -12,16 +12,16 @@
 - [Active Build Queue / Current Work Priority](#active-build-queue--current-work-priority) — L45
 - [Completed Major Milestones](#completed-major-milestones) — L88
 - [Current Status](#current-status) — L106
-- [Development flow status](#development-flow-status) — L119
-- [Node B/C/D detailed-design state](#node-bcd-detailed-design-state) — L149
-- [Node A — Foundation / Terminology / Instrumentation](#node-a--foundation--terminology--instrumentation) — L165
-- [Recovery branch recording](#recovery-branch-recording) — L197
-- [Version progression policy](#version-progression-policy) — L298
-- [Roadmap / Progress / Build History](#roadmap--progress--build-history) — L310
-- [OpenCode working rule](#opencode-working-rule) — L326
-- [Updating the next state](#updating-the-next-state) — L342
-- [Long-term record system for performance experiments (after 0.9.4.27 D1)](#long-term-record-system-for-performance-experiments-after-09427-d1) — L357
-- [Detailed Record (moved)](#detailed-record-moved) — L409
+- [Development flow status](#development-flow-status) — L120
+- [Node B/C/D detailed-design state](#node-bcd-detailed-design-state) — L150
+- [Node A — Foundation / Terminology / Instrumentation](#node-a--foundation--terminology--instrumentation) — L166
+- [Recovery branch recording](#recovery-branch-recording) — L198
+- [Version progression policy](#version-progression-policy) — L299
+- [Roadmap / Progress / Build History](#roadmap--progress--build-history) — L311
+- [OpenCode working rule](#opencode-working-rule) — L327
+- [Updating the next state](#updating-the-next-state) — L343
+- [Long-term record system for performance experiments (after 0.9.4.27 D1)](#long-term-record-system-for-performance-experiments-after-09427-d1) — L358
+- [Detailed Record (moved)](#detailed-record-moved) — L410
 
 <!-- END TOC -->
 
@@ -44,8 +44,8 @@ Completed per-version detail is split into [`docs/development-progress-detail.en
 
 ## Active Build Queue / Current Work Priority
 
-> Baseline version **0.9.4.187**. This table is the current queue; per-version change history lives in `docs/version-index.md` and `docs/build-history/`.
-> 0.9.4.169–.187 cover the V/TemporalAnchor, GPU pipeline, scan-stage instrumentation, parallel fingerprint/dispatch, sparse-candidate validation, adaptive/per-type video-decode line, the Modern UI theme (Classic UI preserved), and the G2 4K exact sparse parity/fallback proof; experimental/performance changes keep LegacyV3 default. No gate PASS was declared.
+> Baseline version **0.9.4.188**. This table is the current queue; per-version change history lives in `docs/version-index.md` and `docs/build-history/`.
+> 0.9.4.169–.188 cover the V/TemporalAnchor, GPU pipeline, scan-stage instrumentation, parallel fingerprint/dispatch, sparse-candidate validation, adaptive/per-type video-decode line, the Modern UI theme (Classic UI preserved), the G2 4K exact sparse parity/fallback proof, and verification/rule/documentation hardening; experimental/performance changes keep LegacyV3 default. No gate PASS was declared.
 
 | Priority | Work item | Status |
 | --- | --- | --- |
@@ -101,11 +101,12 @@ This section keeps **node-level completion state** only. The full per-version ta
 | F-1 | **CONDITIONAL / PRODUCTION ADOPTION NO** | NVIDIA NVDEC investigation completed; production integration prohibited |
 | S0–S3 | **CLOSED** | Initial Validation / Benchmark track infrastructure completed |
 | S4 | **CLOSED** | GUI Detailed Logs + functional acceptance PASS (0.9.4.112) + product acceptance ACCEPTED (per status board) |
-| CI | **MANUAL DISPATCH / LAST RUN .174** | GitHub Actions workflows are `workflow_dispatch` only. Last executed run (0.9.4.174) was green at 145 tests each (144 Passed + `reveal_window_test` Skipped); 0.9.4.187 is verified locally at CPU 146/146 and GPU 147/147. Five environment-gated tests decide for themselves and report SKIP 77 |
+| CI | **MANUAL DISPATCH / LAST RUN .174** | GitHub Actions workflows are `workflow_dispatch` only. Last executed run (0.9.4.174) was green at 145 tests each (144 Passed + `reveal_window_test` Skipped); 0.9.4.188 is verified locally at CPU 146/146 and GPU 147/147. Five environment-gated tests decide for themselves and report SKIP 77 |
 
 ## Current Status
 
-- Baseline version: **0.9.4.187**
+- Baseline version: **0.9.4.188**
+- 0.9.4.188: verification/rule alignment — `video_sparse_4k_test` now probes every PATH FFmpeg with `-encoders` and skips the reduced vcpkg build, selecting an encoder-capable FFmpeg so the G2 149 checks run under canonical build scripts; CPU/CUDA CI prepare encoder-capable FFmpeg and CUDA uses `build_windows_gpu.ps1`/`build-windows-gpu` with a version-derived artifact; `package_portable.ps1` defaults to `build-windows-gpu`, stages under `D:\Temp\OpenCodeWork` outside `src_unpacked`, uses no direct deletion, and rotates five archives through `safe_remove.ps1`; `backup_src.ps1` rotation also uses `safe_remove.ps1`; `check_docs.ps1` checks vcpkg/cache versions; AGENTS backup count aligned to five; docs drift cleaned in `ea2df4f`. CPU 146/146 (wall 336.158 s), GPU 147/147 (wall 353.145 s), G2 test 149 checks PASS under canonical PATH, no SKIPs locally; engine/DB/schema/cache/verdicts unchanged; no speedup claim
 - 0.9.4.187: G2 exact sparse 4K H.264/HEVC/AV1 parity/fallback proof **PROOF COMPLETE** (default `ExactnessPolicy::RefuseAll`/sequential retained; separate Gate/policy review pending). Generated 4K clips (30 fps 4 s: H.264 8-bit keyint30 B3 ref4, HEVC 10-bit open-GOP, AV1 10-bit SVT-AV1) reach 100% executor exact-sparse vs sequential parity on 96x96/32x32 pixels and timestamps (HW-first/SW 12/12, 5 targets, zero landing/seek errors). In the fingerprint engine + real `MediaSearchEngine::scan`, H.264 sparse-candidate fingerprints are identical (accepted, 5 seeks), HEVC/AV1 take conservative-gate explicit fallback (`SequentialPreferred`/`HEVCFallback`, `SparseSeekUnavailable`/`SparseUnsupported`) with identical fingerprints, and default `off`/adaptive stay sequential-identical; benchmark JSON sampling telemetry verifies total 3 / sequential 1 / sparseSelected 1 / unavailable 1 / accepted 1 / rejected 0 / one reason each. `video_sparse_4k_test` CTest 149 checks (SKIP 77 without software encoders), planner selfcheck 36 checks; existing 219 (0.187 sparse-candidate: 219 analyzed / 0 failed, 169 candidates / 132 groups, decoded 111,974, all fingerprint fields diff 0 vs `.185` default and `.183` sparse) and 1,000 sets field-identical. Engine/DB/schema/cache/verdicts/performance unchanged; no speedup claim
 - 0.9.4.186: Modern UI theme added as default (**PASS**); Classic UI selectable under Settings > General and restored exactly (app stylesheet cleared, native palette, margins, splitter handle, original blue selection). App-level QSS/palette, rounded card 3-pane layout, indigo `#4f46e5` accent, custom check/chevron icons, centralized toggle/status painting; `ui/theme` persists and applies immediately without restart; existing widgets/actions/layout contracts and engine/DB/schema/cache/verdicts/performance unchanged; `ui_usability_test` extended 18→32 checks; real Windows 125% DPI Modern/Classic captures inspected; CPU 145/145, GPU 146/146 CTest
 - 0.9.4.185: per-type adaptive video decode policy **PASS** (single cold runs; no speedup claim). Metadata pre-scan classifies pending videos by codec/resolution type; isolated 3-run median probe (≤4 s, parity, HW ≥5% faster or explicit SW) runs per unknown bucket before workers; tiny-only scan creates no policy; profile reuse skips re-probe; CPU/GPU/driver identity mismatch re-learns; completed scans record actual per-type files/HW files/HW·SW decode ms. Historical 219 cold parity fully identical (all fields, 132 matches / TP 132 / FP 0 / scores diff 0); 6 buckets learned (H.264 52 HW, MPEG-4 167 SW); cold wall 369.073 s vs `.184` 342.099 s (+7.885%, ~8.4 s one-time prep/probe overhead; single-run variation); 1,000 cold parity identical vs `.182` (999 fingerprints/fields diff 0, 135 candidates / 0 groups / same `f0332.mp4` failure; 3 H.264 buckets 873/114/12 all HW), wall 981.356 s (+5.329% vs `.182`, +7.011% vs `.184`; includes ~20.6 s one-time pre-scan/probe; single run, no speedup claim)

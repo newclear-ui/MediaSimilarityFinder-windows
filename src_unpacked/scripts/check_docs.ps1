@@ -113,6 +113,14 @@ foreach ($lang in @('ko', 'en')) {
 Check 'CMake = BUILD_STATUS 버전' ($cmakeVer -and $bsVer -and $cmakeVer -eq $bsVer) "cmake=$cmakeVer build=$bsVer"
 Check 'state 버전 = CMake' (($stateVers['ko'] -eq $cmakeVer) -and ($stateVers['en'] -eq $cmakeVer)) "ko=$($stateVers['ko']) en=$($stateVers['en']) cmake=$cmakeVer"
 
+# vcpkg manifest version metadata must follow the same CMake version source.
+$vcpkgVer = $null
+$vcpkgPath = Join-Path $root 'vcpkg.json'
+if (Test-Path $vcpkgPath) {
+  try { $vcpkgVer = (ConvertFrom-Json ([System.IO.File]::ReadAllText($vcpkgPath))).'version-string' } catch { $vcpkgVer = $null }
+}
+Check 'vcpkg version-string = CMake' ($vcpkgVer -and $cmakeVer -and $vcpkgVer -eq $cmakeVer) "vcpkg=$vcpkgVer cmake=$cmakeVer"
+
 # matrix 는 기준선 버전을 최소 1회 포함해야 한다 (갱신 누락 감지)
 foreach ($lang in @('ko', 'en')) {
   $p = Join-Path $docs "node-status-gate-matrix.$lang.md"
@@ -152,6 +160,25 @@ if ($consts.Count -eq 3) {
     $llmsText.Contains("engine $($consts['engine'])") -and
     $llmsText.Contains("cache $($consts['cache'])")
   ) "db=$($consts['db']) engine=$($consts['engine']) cache=$($consts['cache'])"
+
+  # User-facing cache-version mentions must match kCacheFormatVersion and
+  # must not keep the old v9 label next to the current value.
+  $cache = $consts['cache']
+  $cacheDocMap = @{
+    'README.en.md' = ("(v{0}:" -f $cache)
+    'README.ko.md' = ("(v{0}:" -f $cache)
+    'docs\STRUCTURE.md' = ("캐시(v{0}," -f $cache)
+    'docs\architecture\database-structure.en.md' = ("(v{0})" -f $cache)
+    'docs\architecture\database-structure.ko.md' = ("(v{0})" -f $cache)
+  }
+  $badCacheDocs = @()
+  foreach ($rel in $cacheDocMap.Keys) {
+    $p = Join-Path $root $rel
+    if (-not (Test-Path $p)) { continue }
+    $t = [System.IO.File]::ReadAllText($p)
+    if (-not $t.Contains($cacheDocMap[$rel]) -or $t.Contains('(v9')) { $badCacheDocs += $rel }
+  }
+  Check '문서 cache 표기 = 소스 상수' ($badCacheDocs.Count -eq 0) "cache=$cache bad=$($badCacheDocs -join ',')"
 }
 
 # ---------------------------------------------------------------- 8) version-index 존재·드리프트

@@ -10,8 +10,8 @@
 - CMakePresets.json — x64 MSVC 프리셋.
 - scripts/ — build_windows_cpu.ps1(CPU 빌드), build_windows_gpu.ps1(GPU 빌드, 0.9.4.x 목표),
   package_portable.ps1(포터블 패키징 → 저장소 루트 backup/MediaSimilarityFinder-v<버전>-Portable-Windows-x64.zip,
-   exe/DLL/ffmpeg 수집 후 smoke 통과 확인, 개수 5개 회전),
-  backup_src.ps1(GitHub 동일 소스+문서 zip 백업, 최대 5개 회전), gen_version_index.ps1(docs/version-index.md 의 전체 버전 인덱스를 build-history 제목에서 재생성, `-Check` 로 드리프트 검사), gen_toc.ps1(h2 목차를 GitHub 앵커+줄번호로 생성, `-All -Check` 로 드리프트 검사), check_docs.ps1(문서 일관성 검사: ko/en 쌍·상대 링크·state/CMake/BUILD_STATUS 버전 일치·matrix 기준선·engine/DB/cache 상수 일치·llms.txt 크기·state 줄 수·version-index 행 수/현재 버전·TOC 최신).
+   D:\Temp\OpenCodeWork에 `src_unpacked/` 밖 스테이징, exe/DLL/ffmpeg 수집 후 smoke 통과 확인, safe_remove.ps1로 5개 회전),
+  backup_src.ps1(GitHub 동일 소스+문서 zip 백업, 최대 5개 회전, 초과분 safe_remove.ps1 휴지통 이동), gen_version_index.ps1(docs/version-index.md 의 전체 버전 인덱스를 build-history 제목에서 재생성, `-Check` 로 드리프트 검사), gen_toc.ps1(h2 목차를 GitHub 앵커+줄번호로 생성, `-All -Check` 로 드리프트 검사), check_docs.ps1(문서 일관성 검사: ko/en 쌍·상대 링크·state/CMake/BUILD_STATUS/vcpkg 버전 일치·matrix 기준선·engine/DB/cache 상수 및 사용자 문서 cache 표기 일치·llms.txt 크기·state 줄 수·version-index 행 수/현재 버전·TOC 최신).
 - gui/ — Qt 위젯 앱. main.cpp(kVersion 포함), mainwindow.h/.cpp(한글 포함),
   video_decoder.h/.cpp.
 - src/ — 엔진(순수 C++ 공통 계층). GPU는 공통 abstraction 아래 선택적 backend로 연결하며 현재 NVIDIA CUDA가 기준 구현.
@@ -82,11 +82,12 @@
 - scripts/build_windows_gpu.ps1 -VcpkgRoot C:\src\vcpkg — GPU 빌드 진입점(0.9.4.x 목표; 현재 backend는 NVIDIA CUDA).
 - scripts/build_windows_cpu.ps1 -VcpkgRoot C:\src\vcpkg — CPU 빌드/CTest.
 - scripts/prepare_dataset.ps1 -Root ..\test_sample_img_vid [-Scale small|full] — D8 표준 dataset 결정론적 생성기(binary 미커밋). 산출물 설명/기대 fingerprint: docs/test_sample_img_vid.md.
-- scripts/backup_src.ps1 [-Keep 5] — GitHub과 동일한 소스+문서 zip 백업. `git archive`로만 생성하므로 워킹트리 편집이 섞일 수 없고, HEAD != origin/main 이거나 미커밋 tracked 변경이 있으면 refuse. 산출물은 저장소 루트 `backup/MediaSimilarityFinder-v<버전>-src.zip`. 기본 5개 보존이며 초과 시 가장 오래된 것을 휴지통으로 보낸다(AGENTS.md 4번).
+- scripts/backup_src.ps1 [-Keep 5] — GitHub과 동일한 소스+문서 zip 백업. `git archive`로만 생성하므로 워킹트리 편집이 섞일 수 없고, HEAD != origin/main 이거나 미커밋 tracked 변경이 있으면 refuse. 산출물은 저장소 루트 `backup/MediaSimilarityFinder-v<버전>-src.zip`. 기본 5개 보존이며 초과 시 가장 오래된 것을 `safe_remove.ps1`로 휴지통으로 보낸다(AGENTS.md 4번).
 - msf_dataset_report <root> — dataset fingerprint 출력 + <root>.fingerprint.json 기록(root 옆, root 안쪽 금지).
 - msf_dataset_baseline <root> <app-dir> [runs] — 동일 dataset 반복 스캔, walker queue / GPU 내부 타이밍 / stage 분해 리포트. CTest 아님(의사결정 입력). D9c: verify 내부 비용 분해(decode/key/crop/flip/frame_ssim/other, exclusive 합계 = verifyMs) 도 함께 출력.
-- 현재 CMakeLists.txt에는 146개 CTest 등록이 정의되어 있으며(+CUDA 조건부 1건), 현재 구성된 CPU/GPU Release 트리의 전체 CTest는 각각 146/146, 147/147이다 (0.9.4.187 빌드 기준 — 신규 `video_sparse_4k_test` 1건 추가, 소프트웨어 인코더 없는 환경에서는 SKIP 77). `MSF_BUILD_GUI=OFF` + `MSF_BUILD_TESTS=ON` 헤드리스 구성도 지원되며 GUI 테스트를 제외한 코어 테스트만 등록한다(참조 장비 기준 98개, 0.9.4.120+).
-- 환경 의존 5건(`image_dim_test`, `video_reencode_test`, `video_scan_e2e_test`, `video_sparse_4k_test`, `reveal_window_test`)은 **스스로 판정**한다: 픽스처를 만들 수 없거나 상호작용 Explorer 셸이 없으면 exit 77 → `SKIP_RETURN_CODE 77` 로 CTest `Skipped` 집계(실패도 조용한 통과도 아님). CI는 `-CTestExclude` 없이 전체를 실행한다.
+- 현재 CMakeLists.txt에는 146개 CTest 등록이 정의되어 있으며(+CUDA 조건부 1건), 현재 구성된 CPU/GPU Release 트리의 전체 CTest는 각각 146/146, 147/147이다 (0.9.4.188 빌드 기준 — `video_sparse_4k_test`는 PATH의 모든 FFmpeg 후보에서 `-encoders`를 확인해 libx264/libx265/AV1 소프트웨어 인코더가 있는 후보를 선택; 없으면 SKIP 77). `MSF_BUILD_GUI=OFF` + `MSF_BUILD_TESTS=ON` 헤드리스 구성도 지원되며 GUI 테스트를 제외한 코어 테스트만 등록한다(참조 장비 기준 98개, 0.9.4.120+).
+- 환경 의존 5건(`image_dim_test`, `video_reencode_test`, `video_scan_e2e_test`, `video_sparse_4k_test`, `reveal_window_test`)은 **스스로 판정**한다: 픽스처를 만들 수 없거나 상호작용 Explorer 셸이 없으면 exit 77 → `SKIP_RETURN_CODE 77` 로 CTest `Skipped` 집계(실패도 조용한 통과도 아님). CI 워크플로는 `workflow_dispatch` 수동 실행이며 `-CTestExclude` 없이 전체를 실행한다(마지막 실행 `.174`; `.188`은 로컬 검증).
+- 알려진 빌드 이슈: `--parallel 4`에서 `vcpkg z-applocal` 단계가 간헐적 `MSB3075`(exit 5)로 실패할 수 있다(`0.9.4.188` CPU 빌드에서 `msf_benchmark_data_contract_test` 확인). `--parallel 1` 재시도로 회복하며 제품 결함은 아니다.
 - MediaSimilarityFinder.exe --smoke(offscreen), --version — GUI 스모크/버전 확인. `--scan <folder> --media ...`는 카운터 뒤에 `stages wallMs=... workers=... videoDecodeMs=...` 단계 요약 한 줄을 additive로 출력한다(0.9.4.180, JSON `videos.*` 단계 키와 동일 원천).
 - MediaSimilarityFinderBackend.exe --help/--version (0.9.4.67+, P1 진입점. src/backend_main.cpp, msf_core + Qt6::Core only. --backend는 P3 실 IPC 서빙). portable에 GUI 옆 동봉.
 - P3 backend IPC: src/backend_ipc.* (JSONL 코덱) + src/backend_session.* (스레드/워커/모니터 공용 세션) + gui/backend_supervisor.* (QProcess/Job Object/bounded restart) + gui/backend_client.h (인터페이스) + gui/backend_loopback.* (thin forwarder). E2E: tests/backend_e2e_test.cpp (Windows 실프로세스).
