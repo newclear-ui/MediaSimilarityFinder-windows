@@ -22,13 +22,13 @@
 
 ## 이어갈 작업 (다음 3개)
 
-1. 실제 Windows acceptance 마무리 — 자동 PASS: PDB 짝, LocalDumps, Test Mode 토글/스크래치 격리, 미리보기/선택, Tiles/ListMode; 사용자 데이터셋 images-only 재스캔 PASS(복사 index, 182,885 스캔 / 4,609 분석 / 0 실패, 872.9 s, 원본 index 불변); 잔여: 새 동영상 94,234개(666 GB) 전체 재스캔, 수동 육안 확인(`docs/build-history/0.9.4.193.ko.md` §7)
+1. 실제 Windows acceptance 마무리 — 자동 PASS: PDB 짝, LocalDumps, Test Mode 토글/스크래치 격리, 미리보기/선택, Tiles/ListMode; 사용자 데이터셋 images-only 재스캔 PASS(복사 index, 182,885 스캔 / 4,609 분석 / 0 실패, 872.9 s, 원본 index 불변); 전체 사용자 데이터셋 재스캔 **IN PROGRESS** — 재사용 baseline `D:\Temp\OpenCodeWork\msf_user_index_full_193\app`(PID 69684, 새 동영상 94,234개 / 666 GB, `.done` 마커); 잔여: 수동 육안 확인(`docs/build-history/0.9.4.193.ko.md` §7)
 2. **(G2 Gate 검토 완료 — 승격 없음)** HEVC/AV1 gate와 기본 `ExactnessPolicy::RefuseAll`/sequential 유지, H.264 후보 검증은 opt-in 유지; 5회 cold 통계 기록(`docs/build-history/G2-exact-sparse-gate-review.ko.md`)
 3. 최종 Search/Index/Comparison acceptance 재확인
 
 ## 블로커
 
-- **실제 Windows acceptance** PARTIAL: 자동 프로브, LocalDumps 설정, 사용자 데이터셋 images-only 재스캔 PASS(복사 index); 전체 동영상 재스캔(새 동영상 94,234개 / 666 GB), 수동 육안 확인 잔여
+- **실제 Windows acceptance** PARTIAL: 자동 프로브, LocalDumps 설정, 사용자 데이터셋 images-only 재스캔 PASS(복사 index); 새 동영상 94,234개 전체 재스캔 **IN PROGRESS**(재사용 baseline `D:\Temp\OpenCodeWork\msf_user_index_full_193\app`, PID 69684, 수시간 규모); 수동 육안 확인 잔여
 - **적응형 디코드 AUTO**: `.185` 타입별 버킷을 RTX 3080 Ti에서 구현·검증; 추가 GPU가 없어 실제 내장/저성능 GPU 실기 검증 **DEFERRED (2026-12-21 사용자)** — 코드 개선은 계속 가능
 - **Sparse production**: 기본은 `ExactnessPolicy::RefuseAll`/sequential 유지; `.187` G2 4K 증명 완료, `.193` G2 Gate/정책 검토는 **승격 없이** 완료(HEVC/AV1 gate 유지, H.264 후보 검증 opt-in 유지; 재검토 조건은 `docs/build-history/G2-exact-sparse-gate-review.ko.md`)
 - **F-1 CONDITIONAL**: NVDEC production adoption **NO**

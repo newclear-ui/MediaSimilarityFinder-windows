@@ -53,3 +53,10 @@
 - `docs/build-history/0.9.4.118.*` — churn 실기 대조 예시, `0.9.4.119.*` — 요약 라벨.
 - `docs/architecture/crash-response-runbook.{ko,en}.md` — crash 대응.
 - `docs/development-progress.{ko,en}.md` — 현재 큐/판정.
+
+## 6. 재사용 가능한 대용량 baseline index (2026-12-26)
+
+- 제품 index는 root별로 `<appDir>\Index\<folderId>\`에 영구 보관된다(`index.sqlite`, `video_cache.sqlite`, `metadata.json`, `Index\PerformanceProfile.ini`). folder id는 canonical root 경로에서 파생되며 `G:\Downloads\ss_twit`는 `825f6e53bf5cd543397e7b6c45258edd`다. 일반 재스캔은 행과 video cache를 재사용하므로 전체를 다시 색인하지 않는다.
+- 빌드 간 비교를 위해 전체 데이터셋 baseline을 빌드 트리 밖에 하나 보관한다: `D:\Temp\OpenCodeWork\msf_user_index_full_193\app\Index\825f6e53bf5cd543397e7b6c45258edd`(0.9.4.193 default sequential/`RefuseAll`, all media). 완료된 baseline은 직접 재스캔하지 말고, warm/resume 비교 전에 후보 앱 디렉터리로 `Index` 폴더를 복사한다. 변경되지 않은 파일(size/mtime/quick hash)은 건너뛰고 video 지문은 `video_cache.sqlite`에서 재사용되므로 빌드 변경 비교에서 전체 동영상을 다시 디코드하지 않는다.
+- cold/full 비교는 보관한 index를 새 앱 디렉터리로 복사해 스캔한다. engine version이 다르면 설계된 저장 쌍 재검증이 실행되고, cache format이 다르면 설계된 1회성 캐시 재구성이 실행된다. `MSF_VIDEO_SAMPLING=sparse-candidate`는 production과 cache identity를 공유하므로 보관된 production baseline에 섞지 않는다.
+- 원본 사용자/빌드 index `build-windows-gpu\Release\Index\825f6e53bf5cd543397e7b6c45258edd`는 복사 기반 acceptance 스캔으로 변경하지 않는다.

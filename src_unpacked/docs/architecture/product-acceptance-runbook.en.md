@@ -53,3 +53,10 @@ Purpose: the executable procedure for the 0.9.4 line's **final product acceptanc
 - `docs/build-history/0.9.4.118.*` - churn field cross-check example; `0.9.4.119.*` - summary labels.
 - `docs/architecture/crash-response-runbook.{ko,en}.md` - crash handling.
 - `docs/development-progress.{ko,en}.md` - current queue/verdicts.
+
+## 6. Reusable large-dataset baseline index (2026-12-26)
+
+- Product indexes are persistent per root under `<appDir>\Index\<folderId>\` (`index.sqlite`, `video_cache.sqlite`, `metadata.json`, plus `Index\PerformanceProfile.ini`). The folder id is derived from the canonical root path; `G:\Downloads\ss_twit` is `825f6e53bf5cd543397e7b6c45258edd`. A normal repeat scan reuses the rows and video cache instead of re-indexing everything.
+- Keep one full-dataset baseline outside build trees for build-to-build comparisons: `D:\Temp\OpenCodeWork\msf_user_index_full_193\app\Index\825f6e53bf5cd543397e7b6c45258edd` (0.9.4.193 default sequential/`RefuseAll`, all media). Do not scan the kept baseline in place after it is complete; copy its `Index` folder into the candidate app directory before a warm/resume comparison. Unchanged files (size/mtime/quick hash) are skipped and video fingerprints come from `video_cache.sqlite`, so comparisons of build changes do not re-decode the whole library.
+- For a cold/full comparison, copy the saved index into a fresh app directory and scan; an engine-version mismatch runs the designed stored-pair revalidation, and a cache-format mismatch triggers the designed one-time cache rebuild. `MSF_VIDEO_SAMPLING=sparse-candidate` shares cache identity with production and must not be mixed into the retained production baseline.
+- The original user/build index at `build-windows-gpu\Release\Index\825f6e53bf5cd543397e7b6c45258edd` is left untouched by the copy-based acceptance scans.
