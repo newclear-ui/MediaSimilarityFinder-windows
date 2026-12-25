@@ -22,13 +22,13 @@
 
 ## Continuation (next 3)
 
-1. Finish real-Windows acceptance — automated PASS: PDB pairing, Test Mode toggle/scratch isolation, preview/selection, Tiles/ListMode; user-dataset images-only rescan PASS on copied index (182,885 scanned / 4,609 analyzed / 0 failed, 872.9 s, original index untouched); pending: elevated LocalDumps setup, full rescan of 94,234 new videos (666 GB), manual visual checks (`docs/build-history/0.9.4.193.en.md` §7)
+1. Finish real-Windows acceptance — automated PASS: PDB pairing, LocalDumps, Test Mode toggle/scratch isolation, preview/selection, Tiles/ListMode; user-dataset images-only rescan PASS on copied index (182,885 scanned / 4,609 analyzed / 0 failed, 872.9 s, original index untouched); pending: full rescan of 94,234 new videos (666 GB), manual visual checks (`docs/build-history/0.9.4.193.en.md` §7)
 2. **(G2 Gate review complete — no promotion)** HEVC/AV1 gates and default `ExactnessPolicy::RefuseAll`/sequential retained; H.264 candidate validation stays opt-in; 5-run cold stats recorded (`docs/build-history/G2-exact-sparse-gate-review.en.md`)
 3. Re-confirm the final Search/Index/Comparison acceptance
 
 ## Blockers
 
-- **Real Windows acceptance** PARTIAL: automated probes and images-only user-dataset rescan PASS (copied index); pending elevated LocalDumps, full video rescan (94,234 new videos / 666 GB), manual visual checks
+- **Real Windows acceptance** PARTIAL: automated probes, LocalDumps setup, and images-only user-dataset rescan PASS (copied index); pending full video rescan (94,234 new videos / 666 GB), manual visual checks
 - **Adaptive decode AUTO**: `.185` per-type buckets implemented/validated on RTX 3080 Ti; actual integrated/slow-GPU hardware validation **DEFERRED (2026-12-21 user, no additional GPU)** — code improvements can continue
 - **Sparse production**: default stays `ExactnessPolicy::RefuseAll`/sequential; `.187` G2 4K proof is complete and the `.193` G2 Gate/policy review completed with **no promotion** (HEVC/AV1 gates retained, H.264 candidate validation opt-in only; revisit conditions in `docs/build-history/G2-exact-sparse-gate-review.en.md`)
 - **F-1 CONDITIONAL**: NVDEC production adoption **NO**

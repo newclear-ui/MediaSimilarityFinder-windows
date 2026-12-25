@@ -49,7 +49,7 @@ Roadmap은 개발 방향의 뼈대이고, Progress는 실제 위치, 문제, 회
 
 | 우선순위 | 작업 | 상태 |
 | --- | --- | --- |
-| 1 | 실제 Windows acceptance(LocalDumps+PDB, 전체 사용자 데이터셋 재스캔, Test Mode 토글/스크래치 격리, 미리보기/선택, Tiles/ListMode, 대형 데이터셋 순회) | **PARTIAL — 자동 PASS: PDB 짝, Test Mode 토글/스크래치 격리, 미리보기/선택, Tiles/ListMode; 사용자 데이터셋 images-only warm-index 재스캔 PASS(복사 index, 182,885 스캔 / 4,609 분석 / 0 실패, 872.9 s, 원본 index 불변); 잔여: elevated LocalDumps, 새 동영상 94,234개(666 GB) 전체 재스캔, 수동 육안 확인** — 상세: `docs/build-history/0.9.4.193.ko.md` §7, `docs/architecture/product-acceptance-runbook.ko.md` |
+| 1 | 실제 Windows acceptance(LocalDumps+PDB, 전체 사용자 데이터셋 재스캔, Test Mode 토글/스크래치 격리, 미리보기/선택, Tiles/ListMode, 대형 데이터셋 순회) | **PARTIAL — 자동 PASS: PDB 짝, LocalDumps(두 이미지 모두 DumpFolder D:\Temp\OpenCodeWork\dumps, DumpCount 3, DumpType 1), Test Mode 토글/스크래치 격리, 미리보기/선택, Tiles/ListMode; 사용자 데이터셋 images-only warm-index 재스캔 PASS(복사 index, 182,885 스캔 / 4,609 분석 / 0 실패, 872.9 s, 원본 index 불변); 잔여: 새 동영상 94,234개(666 GB) 전체 재스캔, 수동 육안 확인** — 상세: `docs/build-history/0.9.4.193.ko.md` §7, `docs/architecture/product-acceptance-runbook.ko.md` |
 | 2 | 최종 Search / Index / Comparison acceptance 재확인 | **PENDING** — 기존 제품 acceptance ACCEPTED(18/18, 2026-10-18) |
 | 3 | S5 실제 dataset product benchmark | **IN PROGRESS / GATE OPEN** (XMP-REAL-001 부분 측정) |
 | 4 | S6 measurement / data-mining gate | **DEFERRED** (임계값·표본 대기) |
