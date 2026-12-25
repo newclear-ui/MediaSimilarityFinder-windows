@@ -286,7 +286,12 @@ private:
   // (the detailed-log path has no Pause).
   void updateExecutionUiState();
   void buildUi(); void buildToolbar(); void buildLeft(QWidget*); void buildMiddle(QWidget*); void buildRight(QWidget*);
+  void applyTheme(); // 0.9.4.186: Modern / Classic appearance (old UI kept)
   void paintTestButton(); // checked-state highlight for the Test Mode toggle
+  void paintMonitorButton(); // checked-state highlight for the Monitor toggle
+  void paintLogButton(bool ready); // detailed-log button style (ready record)
+  bool modernUi_ = true; // selected appearance; classic keeps the pre-.186 UI
+  int classicSplitHandleWidth_ = 4; // restored when switching back to Classic
   void setRunning(bool);
   void updateSortEnabled(); // group-sort combo enabled only when idle on a group tab
   void applyDetailLogVisibility(); // show/hide logTgl_ from ui/showDetailLog (default ON)

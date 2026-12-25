@@ -6,7 +6,7 @@
 
 <!-- BEGIN GENERATED VERSION INDEX -->
 
-## 전체 버전 인덱스 (0.9.4.0 – 0.9.4.185)
+## 전체 버전 인덱스 (0.9.4.0 – 0.9.4.186)
 
 > `docs/build-history/` 의 각 버전 파일 제목에서 자동 생성한다. 직접 편집하지 않는다.
 > 재생성: `pwsh -NoProfile -File scripts/gen_version_index.ps1` (검사만: `-Check`).
@@ -200,6 +200,7 @@
 | [0.9.4.183](build-history/0.9.4.183.ko.md) | Exact Sparse / Sample-Only 디코드 후보 검증 |
 | [0.9.4.184](build-history/0.9.4.184.ko.md) | D3D11VA/SW 적응형 디코드 선택 (AUTO + 프로파일 INI) |
 | [0.9.4.185](build-history/0.9.4.185.ko.md) | 타입별 적응형 영상 디코드 정책 (CPU/GPU 버킷 + 실제 사용 기록) |
+| [0.9.4.186](build-history/0.9.4.186.ko.md) | Modern UI 테마 추가(기존 클래식 UI 유지) |
 
 <!-- END GENERATED VERSION INDEX -->
 

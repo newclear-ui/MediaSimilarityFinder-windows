@@ -885,6 +885,8 @@ int main(int argc, char** argv) {
       "videoStrategyLabel", "videoStrategyLegacy", "videoStrategyAnchor", "videoStrategyAnchorV2", "videoStrategyAnchorV3", "videoStrategyNote",
       // 0.9.4.170 (F-2): hardware decode status + setting keys.
       "hwOn", "hwOff", "hwLive", "hwDecode", "hwDecodeTip",
+      // 0.9.4.186: Modern/Classic appearance selector.
+      "uiTheme", "themeModern", "themeClassic", "uiThemeTip",
     };
     int missing = 0;
     for (const char* k : kKeys) {

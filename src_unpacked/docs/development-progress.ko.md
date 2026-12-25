@@ -12,16 +12,16 @@
 - [현재 작업 우선순위 / Active Build Queue](#현재-작업-우선순위--active-build-queue) — L45
 - [완료된 주요 이정표](#완료된-주요-이정표) — L88
 - [현재 상태](#현재-상태) — L106
-- [개발 순서 상태](#개발-순서-상태) — L117
-- [Node B/C/D 상세 설계 상태](#node-bcd-상세-설계-상태) — L147
-- [Node A — Foundation / Terminology / Instrumentation](#node-a--foundation--terminology--instrumentation) — L160
-- [Recovery branch 기록](#recovery-branch-기록) — L192
-- [버전 진행 규칙](#버전-진행-규칙) — L291
-- [Roadmap / Progress / Build History](#roadmap--progress--build-history) — L303
-- [OpenCode 작업 원칙](#opencode-작업-원칙) — L319
-- [다음 상태 갱신](#다음-상태-갱신) — L335
-- [성능 실험 장기 기록 체계 (0.9.4.27 D1 이후)](#성능-실험-장기-기록-체계-09427-d1-이후) — L350
-- [상세 기록 (이관)](#상세-기록-이관) — L396
+- [개발 순서 상태](#개발-순서-상태) — L118
+- [Node B/C/D 상세 설계 상태](#node-bcd-상세-설계-상태) — L148
+- [Node A — Foundation / Terminology / Instrumentation](#node-a--foundation--terminology--instrumentation) — L161
+- [Recovery branch 기록](#recovery-branch-기록) — L193
+- [버전 진행 규칙](#버전-진행-규칙) — L292
+- [Roadmap / Progress / Build History](#roadmap--progress--build-history) — L304
+- [OpenCode 작업 원칙](#opencode-작업-원칙) — L320
+- [다음 상태 갱신](#다음-상태-갱신) — L336
+- [성능 실험 장기 기록 체계 (0.9.4.27 D1 이후)](#성능-실험-장기-기록-체계-09427-d1-이후) — L351
+- [상세 기록 (이관)](#상세-기록-이관) — L397
 
 <!-- END TOC -->
 
@@ -44,8 +44,8 @@ Roadmap은 개발 방향의 뼈대이고, Progress는 실제 위치, 문제, 회
 
 ## 현재 작업 우선순위 / Active Build Queue
 
-> 기준 버전 **0.9.4.185**. 현재 큐는 이 표가 기준이며, 버전별 변경 이력은 `docs/version-index.md` · `docs/build-history/`에 있다.
-> 0.9.4.169–.185는 V/TemporalAnchor·GPU 파이프라인·스캔 단계 계측·병렬 fingerprint/디스패치·sparse 후보 검증·적응형/타입별 영상 디코드 계열이고 전부 실험/성능 개선이며 기본값 LegacyV3이다. Gate PASS 선언은 없다.
+> 기준 버전 **0.9.4.186**. 현재 큐는 이 표가 기준이며, 버전별 변경 이력은 `docs/version-index.md` · `docs/build-history/`에 있다.
+> 0.9.4.169–.186은 V/TemporalAnchor·GPU 파이프라인·스캔 단계 계측·병렬 fingerprint/디스패치·sparse 후보 검증·적응형/타입별 영상 디코드 계열과 Modern UI 테마(클래식 UI 유지)이고 실험/성능 개선은 기본값 LegacyV3이다. Gate PASS 선언은 없다.
 
 | 우선순위 | 작업 | 상태 |
 | --- | --- | --- |
@@ -105,7 +105,8 @@ Roadmap은 개발 방향의 뼈대이고, Progress는 실제 위치, 문제, 회
 
 ## 현재 상태
 
-- 기준 버전: **0.9.4.185**
+- 기준 버전: **0.9.4.186**
+- 0.9.4.186: Modern UI 테마를 새 기본값으로 추가(**PASS**); Classic UI는 설정 > General에서 선택 가능하며 기존 외관을 그대로 복원(앱 스타일시트 제거, 네이티브 팔레트·여백·스플리터 핸들·기존 파랑 선택). 앱 수준 QSS/팔레트, 둥근 카드 3팬 레이아웃, 인디고 `#4f46e5` 강조, 커스텀 체크/콤보 아이콘, 토글/상태 페인팅 중앙화; `ui/theme` 저장 및 재시작 없이 즉시 전환; 기존 위젯/액션/레이아웃 계약과 engine/DB/schema/cache/판정/성능 불변; `ui_usability_test` 18→32 검사 확장; 실제 Windows 125% DPI Modern/Classic 캡처 확인; CPU 145/145, GPU 146/146 CTest
 - 0.9.4.185: 타입별 적응형 영상 디코드 정책 **PASS**(단일 cold 실행; 속도 향상 주장 없음). 메타데이터 사전 분류로 대기 동영상을 codec/해상도 타입별로 나누고, 워커 시작 전 정책 없는 버킷마다 격리 3회 교대 중앙값 probe(≤4초, 패리티, HW ≥5% 빠름 또는 명시적 SW) 수행; tiny-only 스캔은 정책 미생성; 프로파일 재사용 시 재probe 없음; CPU/GPU/드라이버 identity 불일치 시 재학습; 완료 스캔의 실제 타입별 파일 수/HW 파일 수/HW·SW 디코드 ms 기록. 과거 219 cold 패리티 완전 동일(전 필드·매치 132쌍·TP 132/FP 0·점수 차이 0); 6버킷(H.264 52 HW, MPEG-4 167 SW); cold wall 369.073 s vs `.184` 342.099 s(+7.885%, 1회성 사전분류/probe 약 8.4초 포함, 단일 실행 변동); 1,000 cold `.182` 대비 패리티 동일(999 지문·필드 차이 0, 후보 135/그룹 0/동일 f0332 실패; 3 H.264 버킷 873/114/12 모두 HW), wall 981.356 s(`.182` 대비 +5.329%, `.184` 대비 +7.011%; 1회성 사전분류/probe 약 20.6초 포함, 단일 실행·속도 향상 주장 없음)
 - 0.9.4.184: D3D11VA/SW 적응형 영상 디코드(AUTO + 프로파일 INI) **PASS**(단일 cold 실행). additive `[videoDecode]` 프로파일 데이터와 제한된 HW/SW probe(패리티 필수, HW ≥5% 빠름), profile 재사용, `gpuEnabled=false` SW 강제, 명시적 env override 유지 구현. 과거 219 cold 343.644→342.099 s(−0.45%, 단일 실행 변동; 매치 132/TP 132/FP 0·전 필드·점수 동일); 1,000 샘플 cold 931.702→917.062 s(−1.57%, 단일 실행 변동; 999 지문/후보 135/그룹 0/동일 실패). 내장/저성능 GPU 실기 검증은 후속
 - 0.9.4.183: exact sparse/sample-only 후보 **opt-in 검증 PASS**(1,000 샘플 931.702→410.044 s=2.272×, 과거 219 샘플 343.644→86.241 s=3.985×, 지문·매치·점수 패리티 완전 동일). 기본은 `ExactnessPolicy::RefuseAll`/sequential 유지, 4K H.264/HEVC/AV1 증명 전 기본 채택 보류. `.182` 영구 아카이브 추가(174·181·182)

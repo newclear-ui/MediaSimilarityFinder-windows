@@ -1,6 +1,6 @@
 # MediaSimilarityFinder
 
-## Current development version: **0.9.4.185** (engine 1.5.2, DB 1.0.6, cache 11, benchmark schema 9; CPU 145/145, GPU 146/146 CTest; official baseline 0.9.2.32; TemporalAnchorV3 is experimental opt-in, LegacyV3 is the default). Full history: `docs/build-history/` and `docs/version-index.md`; current state: `docs/state/current.en.md`.
+## Current development version: **0.9.4.186** (engine 1.5.2, DB 1.0.6, cache 11, benchmark schema 9; CPU 145/145, GPU 146/146 CTest; official baseline 0.9.2.32; TemporalAnchorV3 is experimental opt-in, LegacyV3 is the default; Modern UI is the default with Classic selectable in Settings). Full history: `docs/build-history/` and `docs/version-index.md`; current state: `docs/state/current.en.md`.
 
 > Session start: [`docs/llms.txt`](docs/llms.txt) → [`docs/state/current.en.md`](docs/state/current.en.md) · agent rules: [`../AGENTS.md`](../AGENTS.md), [`AGENTS.md`](AGENTS.md)
 
@@ -20,6 +20,7 @@ Windows 11 x64 media duplicate/similarity search engine under active CPU + GPU d
 - Search benchmark log: per-stage timings, per-file decode/hash costs, video time per play-minute and per GB, and 250 ms CPU/memory/GPU-duty sampling saved as a single JSON on completion or cancellation, with a summary popup.
 - Portable Windows deployment: Qt platform plugins, FFmpeg tools, and matching VC++ runtime bundled beside the executable.
 - Reveal in Explorer: reuses an already-open folder window when possible, otherwise opens a new one; group reference files keep highest similarity first and break ties by resolution, then size.
+- Modern UI (default) with the original Classic UI selectable immediately under Settings > General (existing widgets, behavior and layout contracts preserved).
 
 ### CPU + GPU cooperative execution
 

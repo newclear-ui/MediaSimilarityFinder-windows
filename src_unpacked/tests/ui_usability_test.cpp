@@ -11,10 +11,12 @@
 #include <QDialogButtonBox>
 #include <QElapsedTimer>
 #include <QLabel>
+#include <QLayout>
 #include <QLineEdit>
 #include <QListWidget>
 #include <QPushButton>
 #include <QSettings>
+#include <QSplitter>
 #include <QThread>
 #include <QTimer>
 #include <QTreeWidget>
@@ -71,6 +73,31 @@ void driveSettingsDialog(MainWindow& w, bool show, int* fires) {
         if (auto* dlg = w.findChild<QDialog*>("settingsDlg")) {
             if (auto* cb = dlg->findChild<QCheckBox*>("showDetailLogBox")) {
                 cb->setChecked(show);
+                dlg->accept();
+            }
+        }
+        if (n > 200) QApplication::quit();
+    });
+    poll.start();
+    if (auto* act = w.findChild<QAction*>("settingsAct")) act->trigger();
+    poll.stop();
+    if (fires) *fires = n;
+    QApplication::processEvents();
+}
+
+// 0.9.4.186: drives the settings dialog's UI-style selector. Same bounded
+// polling pattern as driveSettingsDialog so a missing dialog fails rather than
+// hangs CTest.
+void driveThemeChoice(MainWindow& w, int index, bool* sawBox, int* fires) {
+    QTimer poll;
+    poll.setInterval(100);
+    int n = 0;
+    QObject::connect(&poll, &QTimer::timeout, [&]() {
+        ++n;
+        if (auto* dlg = w.findChild<QDialog*>("settingsDlg")) {
+            if (auto* box = dlg->findChild<QComboBox*>("themeBox")) {
+                if (sawBox) *sawBox = true;
+                box->setCurrentIndex(index);
                 dlg->accept();
             }
         }
@@ -164,6 +191,7 @@ int main(int argc, char** argv) {
     scan->click();
     QApplication::processEvents();
     pumpUntil([&] { return scan->isEnabled(); }, 180000, "fixture scan finished");
+    closer.stop(); // the scan-phase modal closer must not race later settings dialogs
     if (!gOk) return 4;
     QApplication::processEvents();
     auto* tree = w.findChild<QTreeWidget*>("imgTree");
@@ -214,6 +242,31 @@ int main(int argc, char** argv) {
     }
     testBtn->setChecked(false);
     QApplication::processEvents();
+
+    // ---- Phase E: Modern UI default + Modern/Classic switch (0.9.4.186). ----
+    // Modern is the new default appearance; Classic must restore the previous
+    // native look (no app stylesheet, original pane margins, old blue
+    // selection) and both choices must persist through QSettings.
+    auto* split = w.findChild<QSplitter*>("mainSplit");
+    auto* imgTree = w.findChild<QTreeWidget*>("imgTree");
+    if (!split || !imgTree || !left->layout()) { std::cerr << "no theme surfaces\n"; return 8; }
+    check(!qApp->styleSheet().isEmpty(), "default: Modern stylesheet active");
+    check(left->layout()->contentsMargins().left() > 0, "default: Modern pane padding active");
+    check(split->handleWidth() >= 8, "default: Modern splitter handle width");
+    check(imgTree->styleSheet().contains("#4f46e5"), "default: Modern indigo selection");
+    bool sawThemeBox = false; int themeFires = 0;
+    driveThemeChoice(w, 1, &sawThemeBox, &themeFires);
+    check(sawThemeBox, "settings dialog exposes UI style selector");
+    check(QSettings().value("ui/theme").toString() == "classic", "Classic choice persists to QSettings");
+    check(qApp->styleSheet().isEmpty(), "Classic clears the Modern app stylesheet");
+    check(left->layout()->contentsMargins().left() == 0, "Classic restores original pane margins");
+    check(split->handleWidth() < 8, "Classic restores original splitter handle");
+    check(imgTree->styleSheet().contains("#2b6cb0"), "Classic keeps original blue selection");
+    driveThemeChoice(w, 0, &sawThemeBox, &themeFires);
+    check(QSettings().value("ui/theme").toString() == "modern", "Modern choice persists to QSettings");
+    check(!qApp->styleSheet().isEmpty(), "Modern stylesheet reapplied at runtime");
+    check(left->layout()->contentsMargins().left() > 0, "Modern pane padding reapplied");
+    check(imgTree->styleSheet().contains("#4f46e5"), "Modern indigo selection reapplied");
 
     fs::remove_all(d, ec);
     std::cout << "usability_selfcheck=" << (gOk ? "ok" : "FAILED")

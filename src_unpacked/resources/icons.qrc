@@ -2,5 +2,7 @@
 <RCC version="1.0">
   <qresource prefix="/icons">
     <file alias="app.ico">app.ico</file>
+    <file alias="check.png">check.png</file>
+    <file alias="chevron-down.png">chevron-down.png</file>
   </qresource>
 </RCC>

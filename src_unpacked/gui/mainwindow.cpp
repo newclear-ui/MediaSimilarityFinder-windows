@@ -65,6 +65,7 @@
 #include <QStatusBar>
 #include <QStyle>
 #include <QStyledItemDelegate>
+#include <QPalette>
 #include <QPainter>
 #include <QMouseEvent>
 #include <QFontMetrics>
@@ -188,8 +189,13 @@ QString trStr(UiLang lang, const char* key) {
   if (!std::strcmp(key,"videoStrategyAnchorV2")) return S("TemporalAnchorV2 (실험, opt-in)","TemporalAnchorV2 (experimental, opt-in)");
   if (!std::strcmp(key,"videoStrategyAnchorV3")) return S("TemporalAnchorV3 (실험, opt-in)","TemporalAnchorV3 (experimental, opt-in)");
   if (!std::strcmp(key,"videoStrategyNote")) return S("신규 방식은 검증 전까지 실험 실행만 하며 기본 판독을 바꾸지 않습니다. MSF_VIDEO_ANCHOR=1과 함께 사용합니다.","The new path runs experimentally until validated and never changes the default reading. Use together with MSF_VIDEO_ANCHOR=1.");
-if (!std::strcmp(key,"help")) return S("도움말","Help");
+  if (!std::strcmp(key,"help")) return S("도움말","Help");
   if (!std::strcmp(key,"language")) return S("언어:","Language:");
+  // 0.9.4.186: appearance switch (Modern is the new default, Classic keeps the old UI).
+  if (!std::strcmp(key,"uiTheme")) return S("UI 스타일","UI style");
+  if (!std::strcmp(key,"themeModern")) return S("모던 (새 디자인)","Modern (new design)");
+  if (!std::strcmp(key,"themeClassic")) return S("클래식 (기존 UI)","Classic (original UI)");
+  if (!std::strcmp(key,"uiThemeTip")) return S("새 모던 UI와 기존 클래식 UI를 전환합니다. 클래식은 기존 화면과 배치를 그대로 유지합니다.","Switch between the new Modern UI and the original Classic UI. Classic keeps the previous layout and styling.");
   if (!std::strcmp(key,"explorer")) return S("탐색기","Explorer");
   if (!std::strcmp(key,"favorites")) return S("즐겨찾기","Favorites");
   if (!std::strcmp(key,"desktop")) return S("바탕 화면","Desktop");
@@ -459,15 +465,128 @@ if (!std::strcmp(key,"help")) return S("도움말","Help");
   }
   return QString::fromUtf8(key);
 }
+// 0.9.4.186: Modern UI appearance. Classic keeps the exact previous native
+// layout/styles; Modern is a layered style-sheet + palette skin on the same
+// widgets/behavior (no widget or action is removed).
+static QString modernThemeStyleSheet() {
+  return QStringLiteral(R"MSF(
+QMainWindow { background:#eef2f7; }
+QWidget#mainCentral { background:#eef2f7; }
+QWidget#leftPane, QWidget#middlePane, QWidget#rightPane {
+  background:#ffffff; border:1px solid #dfe5ee; border-radius:12px;
+}
+QWidget#leftPane QLabel, QWidget#middlePane QLabel, QWidget#rightPane QLabel { background:transparent; }
+QSplitter#mainSplit::handle { background:transparent; }
+QToolBar#mainToolBar {
+  background:#ffffff; border:1px solid #dfe5ee; border-radius:12px;
+  spacing:6px; padding:4px 10px;
+}
+QToolBar#mainToolBar::separator { background:#e2e8f0; width:1px; margin:6px 4px; }
+QToolBar#fileBar { background:transparent; border:none; border-top:1px solid #e2e8f0; spacing:4px; padding:4px 0 0 0; }
+QToolBar#fileBar::separator { background:#e2e8f0; width:1px; margin:4px 6px; }
+QPushButton {
+  background:#ffffff; border:1px solid #d7dfeb; border-radius:8px; padding:4px 10px;
+  color:#1f2937; font-weight:500; min-height:18px;
+}
+QPushButton:hover { background:#f8fafc; border-color:#c4cfdf; }
+QPushButton:pressed { background:#eef2f7; }
+QPushButton:checked { background:#eef2ff; border-color:#4f46e5; color:#3730a3; font-weight:600; }
+QPushButton:disabled { color:#94a3b8; background:#f8fafc; border-color:#e2e8f0; }
+QPushButton#scan { background:#4f46e5; color:#ffffff; border:1px solid #4338ca; font-weight:600; padding:5px 14px; }
+QPushButton#scan:hover { background:#4338ca; }
+QPushButton#scan:pressed { background:#3730a3; }
+QPushButton#scan:disabled { background:#c7d2fe; border-color:#c7d2fe; color:#ffffff; }
+QPushButton#cancel { color:#b91c1c; }
+QPushButton#cancel:hover { background:#fef2f2; border-color:#fecaca; }
+QToolButton { background:transparent; border:1px solid transparent; border-radius:7px; padding:4px 8px; color:#334155; }
+QToolButton:hover { background:#f1f5f9; border-color:#e2e8f0; }
+QToolButton:checked { background:#eef2ff; border-color:#c7d2fe; color:#3730a3; }
+QToolButton#utilBtn { background:#eef2ff; border:1px solid #c7d2fe; color:#4f46e5; border-radius:16px; padding:1px 0 3px 2px; font-weight:700; }
+QToolButton#utilBtn:hover { background:#e0e7ff; }
+QLabel { color:#334155; background:transparent; }
+QLineEdit, QComboBox, QSpinBox, QAbstractSpinBox {
+  background:#f8fafc; border:1px solid #d7dfeb; border-radius:8px; padding:3px 8px;
+  color:#1f2937; min-height:20px; selection-background-color:#4f46e5; selection-color:#ffffff;
+}
+QLineEdit:hover, QComboBox:hover, QSpinBox:hover { border-color:#c4cfdf; background:#ffffff; }
+QLineEdit:focus, QComboBox:focus, QSpinBox:focus { border:1px solid #4f46e5; background:#ffffff; }
+QLineEdit:disabled, QComboBox:disabled, QSpinBox:disabled { color:#94a3b8; background:#f1f5f9; }
+QComboBox::drop-down { border:none; width:22px; subcontrol-origin:padding; subcontrol-position:center right; }
+QComboBox::down-arrow { image:url(:/icons/chevron-down.png); width:12px; height:12px; }
+QComboBox QAbstractItemView { background:#ffffff; border:1px solid #dfe5ee; border-radius:8px; padding:4px; outline:0; selection-background-color:#eef2ff; selection-color:#312e81; }
+QCheckBox { color:#334155; spacing:8px; }
+QCheckBox::indicator { width:18px; height:18px; border:1px solid #cbd5e1; border-radius:5px; background:#ffffff; }
+QCheckBox::indicator:hover { border-color:#4f46e5; }
+QCheckBox::indicator:checked { background:#4f46e5; border-color:#4f46e5; image:url(:/icons/check.png); }
+QTabWidget::pane { border:none; background:transparent; }
+QTabBar::tab { background:transparent; color:#64748b; padding:6px 12px; margin-right:3px; border-radius:8px; font-weight:500; }
+QTabBar::tab:selected { background:#eef2ff; color:#3730a3; font-weight:600; }
+QTabBar::tab:hover:!selected { background:#f1f5f9; color:#334155; }
+QTreeWidget, QListWidget { background:#ffffff; border:none; outline:0; }
+QTreeWidget::item:hover, QListWidget::item:hover { background:#f8fafc; }
+QTreeWidget::item:selected, QListWidget::item:selected { background:#4f46e5; color:#ffffff; }
+QTreeWidget::item:selected:!active, QListWidget::item:selected:!active { background:#a5b4fc; color:#ffffff; }
+QHeaderView::section { background:#f8fafc; color:#475569; border:none; border-bottom:1px solid #e2e8f0; padding:6px 8px; font-weight:600; }
+QTableCornerButton::section { background:#f8fafc; border:none; }
+QScrollBar:vertical { background:transparent; width:10px; margin:2px; }
+QScrollBar::handle:vertical { background:#cbd5e1; border-radius:4px; min-height:28px; }
+QScrollBar::handle:vertical:hover { background:#94a3b8; }
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height:0; }
+QScrollBar:horizontal { background:transparent; height:10px; margin:2px; }
+QScrollBar::handle:horizontal { background:#cbd5e1; border-radius:4px; min-width:28px; }
+QScrollBar::handle:horizontal:hover { background:#94a3b8; }
+QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal { width:0; }
+QProgressBar { background:#e2e8f0; border:none; border-radius:5px; color:#334155; text-align:center; font-size:8pt; }
+QProgressBar::chunk { background:#4f46e5; border-radius:5px; }
+QStatusBar { background:transparent; color:#64748b; }
+QStatusBar::item { border:none; }
+QMenu { background:#ffffff; border:1px solid #dfe5ee; border-radius:8px; padding:5px; }
+QMenu::item { padding:6px 20px 6px 10px; border-radius:5px; }
+QMenu::item:selected { background:#eef2ff; color:#312e81; }
+QMenu::separator { height:1px; background:#e2e8f0; margin:4px 6px; }
+QDialog { background:#f6f8fb; }
+QGroupBox { background:#ffffff; border:1px solid #dfe5ee; border-radius:10px; margin-top:12px; padding:12px 10px 8px 10px; font-weight:600; color:#475569; }
+QGroupBox::title { subcontrol-origin:margin; subcontrol-position:top left; left:10px; padding:0 4px; }
+QToolTip { background:#1e293b; color:#f8fafc; border:1px solid #334155; padding:5px 8px; border-radius:6px; }
+)MSF");
+}
+static QPalette modernThemePalette(const QPalette& classic) {
+  QPalette p = classic;
+  p.setColor(QPalette::Window, QColor("#eef2f7"));
+  p.setColor(QPalette::WindowText, QColor("#1f2937"));
+  p.setColor(QPalette::Base, QColor("#ffffff"));
+  p.setColor(QPalette::AlternateBase, QColor("#f8fafc"));
+  p.setColor(QPalette::Text, QColor("#1f2937"));
+  p.setColor(QPalette::Button, QColor("#ffffff"));
+  p.setColor(QPalette::ButtonText, QColor("#1f2937"));
+  p.setColor(QPalette::Highlight, QColor("#4f46e5"));
+  p.setColor(QPalette::HighlightedText, QColor("#ffffff"));
+  p.setColor(QPalette::ToolTipBase, QColor("#1e293b"));
+  p.setColor(QPalette::ToolTipText, QColor("#f8fafc"));
+  p.setColor(QPalette::Mid, QColor("#cbd5e1"));
+  p.setColor(QPalette::Dark, QColor("#94a3b8"));
+  p.setColor(QPalette::Light, QColor("#ffffff"));
+  p.setColor(QPalette::Link, QColor("#4f46e5"));
+  p.setColor(QPalette::PlaceholderText, QColor("#94a3b8"));
+  p.setColor(QPalette::Disabled, QPalette::Text, QColor("#94a3b8"));
+  p.setColor(QPalette::Disabled, QPalette::WindowText, QColor("#94a3b8"));
+  p.setColor(QPalette::Disabled, QPalette::ButtonText, QColor("#94a3b8"));
+  return p;
+}
 // High-contrast selection for result/file views: the native theme highlight
 // is too faint to tell which file is selected. One shared blue for active
-// selection, a lighter blue when the view is inactive.
-static void applySelectionStyle(QWidget* w) {
-  w->setStyleSheet(
-      "QListWidget::item:selected { background:#2b6cb0; color:#ffffff; }"
-      "QListWidget::item:selected:!active { background:#7aa7d9; color:#ffffff; }"
-      "QTreeWidget::item:selected { background:#2b6cb0; color:#ffffff; }"
-      "QTreeWidget::item:selected:!active { background:#7aa7d9; color:#ffffff; }");
+// selection, a lighter blue when the view is inactive. Modern uses the
+// indigo accent from the theme sheet; Classic keeps the original blue.
+static void applySelectionStyle(QWidget* w, bool modern) {
+  w->setStyleSheet(modern
+      ? QStringLiteral("QListWidget::item:selected { background:#4f46e5; color:#ffffff; }"
+                       "QListWidget::item:selected:!active { background:#a5b4fc; color:#ffffff; }"
+                       "QTreeWidget::item:selected { background:#4f46e5; color:#ffffff; }"
+                       "QTreeWidget::item:selected:!active { background:#a5b4fc; color:#ffffff; }")
+      : QStringLiteral("QListWidget::item:selected { background:#2b6cb0; color:#ffffff; }"
+                       "QListWidget::item:selected:!active { background:#7aa7d9; color:#ffffff; }"
+                       "QTreeWidget::item:selected { background:#2b6cb0; color:#ffffff; }"
+                       "QTreeWidget::item:selected:!active { background:#7aa7d9; color:#ffffff; }"));
 }
 // Small non-modal notice shown while the finished-scan report views rebuild
 // (or while a stop request winds down in-flight analyses). It is closed as
@@ -803,7 +922,11 @@ void ZoomSlider::mouseReleaseEvent(QMouseEvent* ev) {
 MainWindow::MainWindow(QWidget* p, BackendClient* backend) : QMainWindow(p) {
   const QStringList ig0 = QSettings().value("ui/ignored").toStringList();
   ignored_ = QSet<QString>(ig0.begin(), ig0.end());
+  // 0.9.4.186: Modern is the new default appearance; Classic preserves the
+  // previous native look and remains selectable in Settings > General.
+  modernUi_ = QSettings().value("ui/theme", "modern").toString() != "classic";
   buildUi();
+  applyTheme();
   applyStaticTexts();
   restoreUiState();
   // P2: the backend lives behind BackendClient; the loopback implementation
@@ -936,10 +1059,11 @@ UiLang MainWindow::lang() const {
 void MainWindow::buildUi() {
     setWindowTitle(trStr(lang(), "app") + QStringLiteral(" ") + QString::fromLatin1(MSF_BUILD_VERSION));
   resize(1500, 880);
-  auto* central = new QWidget(this); setCentralWidget(central);
+  auto* central = new QWidget(this); central->setObjectName("mainCentral"); setCentralWidget(central);
   auto* outer = new QVBoxLayout(central); outer->setContentsMargins(6, 6, 6, 6); outer->setSpacing(6);
   buildToolbar();
   split_ = new QSplitter(Qt::Horizontal, central);
+  classicSplitHandleWidth_ = split_->handleWidth();
   split_->setOpaqueResize(true);
   auto* leftW = new QWidget(split_); auto* midW = new QWidget(split_); auto* rightW = new QWidget(split_);
   leftW->setObjectName("leftPane"); midW->setObjectName("middlePane"); rightW->setObjectName("rightPane"); // automation hooks
@@ -962,7 +1086,7 @@ void MainWindow::buildUi() {
   statusBar_ = statusBar();
   statusMsg_ = new QLabel(this); statusMsg_->setObjectName("statusMsg"); statusCount_ = new QLabel(this); statusProg_ = new QProgressBar(this);
   statusProg_->setRange(0, 100); statusProg_->setValue(0); statusProg_->setFixedWidth(220);
-  gpuLbl_ = new QLabel(this);
+  gpuLbl_ = new QLabel(this); gpuLbl_->setObjectName("gpuLabel");
   hwLbl_ = new QLabel(this);
   hwLbl_->setObjectName("hwDecodeLabel"); // automation hook
   statusBar_->addWidget(statusMsg_, 1); statusBar_->addWidget(statusCount_); statusBar_->addWidget(statusProg_);
@@ -973,7 +1097,7 @@ void MainWindow::buildUi() {
 }
 
 void MainWindow::buildToolbar() {
-  toolBar_ = new QToolBar(this); toolBar_->setMovable(false);
+  toolBar_ = new QToolBar(this); toolBar_->setObjectName("mainToolBar"); toolBar_->setMovable(false);
   centralWidget()->layout()->addWidget(toolBar_);
   folder_ = new QLineEdit(toolBar_);
   // Automation hook (scan workflow regression test): stable lookup name.
@@ -1119,6 +1243,7 @@ void MainWindow::buildToolbar() {
   // Merged settings/help menu, docked at the far right (after the spacer):
   // monitor detail settings + help in one place.
   utilBtn_ = new QToolButton(toolBar_);
+  utilBtn_->setObjectName("utilBtn");
   utilBtn_->setText(QStringLiteral("☰"));
   QFont uf = utilBtn_->font(); uf.setPointSize(uf.pointSize() + 4); uf.setBold(true);
   utilBtn_->setFont(uf);
@@ -1333,8 +1458,8 @@ void MainWindow::buildMiddle(QWidget* w) {
   vidGrid_->setUniformItemSizes(true); vidGrid_->setLayoutMode(QListView::SinglePass);
   vidLay->addWidget(vidTree_); vidLay->addWidget(vidGrid_);
   midTabs_->addTab(vidTab, QString());
-  applySelectionStyle(imgTree_); applySelectionStyle(imgGrid_);
-  applySelectionStyle(vidTree_); applySelectionStyle(vidGrid_);
+  applySelectionStyle(imgTree_, modernUi_); applySelectionStyle(imgGrid_, modernUi_);
+  applySelectionStyle(vidTree_, modernUi_); applySelectionStyle(vidGrid_, modernUi_);
   connectResView(imgTree_, imgGrid_);
   connectResView(vidTree_, vidGrid_);
   tileDelegate_ = new TileDelegate(this); // shared Tiles renderer for both grids
@@ -1374,8 +1499,10 @@ void MainWindow::buildRight(QWidget* w) {
   // allotted width, never stretching the pane), not from clamping.
   auto* lay = new QVBoxLayout(w); lay->setContentsMargins(0, 0, 0, 0);
   auto* head = new QHBoxLayout;
-  detailTitle_ = new QLabel(w); detailTitle_->setStyleSheet("font-weight:bold;font-size:14px;");
-  detailSim_ = new QLabel(w); detailSim_->setStyleSheet("color:#2f855a;font-weight:bold;");
+  detailTitle_ = new QLabel(w); detailTitle_->setObjectName("detailTitle");
+  detailTitle_->setStyleSheet("font-weight:bold;font-size:14px;");
+  detailSim_ = new QLabel(w); detailSim_->setObjectName("detailSim");
+  detailSim_->setStyleSheet("color:#2f855a;font-weight:bold;");
   head->addWidget(detailTitle_); head->addWidget(detailSim_);
   detailCount_ = new QLabel(w);
   viewGrid_ = new QToolButton(w); viewGrid_->setText(QStringLiteral("▦")); viewGrid_->setCheckable(true);
@@ -1403,7 +1530,7 @@ void MainWindow::buildRight(QWidget* w) {
   // photo, and one layout pass for all rows (long/short names align).
   grid_->setMovement(QListView::Static); grid_->setSpacing(2); grid_->setUniformItemSizes(true);
   grid_->setIconSize(QSize(128, 128));
-  applySelectionStyle(grid_);
+  applySelectionStyle(grid_, modernUi_);
   connect(grid_, &QListWidget::currentItemChanged, this, [this](QListWidgetItem*, QListWidgetItem*) { fileGridSelected(); });
   connect(grid_, &QListWidget::itemDoubleClicked, this, &MainWindow::fileActivated);
   connect(grid_, &QListWidget::itemChanged, this, [this](QListWidgetItem* it) {
@@ -1423,7 +1550,7 @@ void MainWindow::buildRight(QWidget* w) {
   list_ = new QTreeWidget(w);
   list_->setObjectName("fileList"); // automation hook
   list_->setColumnCount(7); list_->setRootIsDecorated(false);
-  applySelectionStyle(list_);
+  applySelectionStyle(list_, modernUi_);
   connect(list_, &QTreeWidget::currentItemChanged, this, [this](QTreeWidgetItem*, QTreeWidgetItem*) { fileListSelected(); });
   connect(list_, &QTreeWidget::itemDoubleClicked, this, [this](QTreeWidgetItem* it, int) {
     // 0.9.4.101: same detail sync as fileActivated (see above).
@@ -1482,6 +1609,68 @@ void MainWindow::buildRight(QWidget* w) {
   detailTabs_->addTab(hashLabel_, QString());
   connect(detailTabs_, &QTabWidget::currentChanged, this, &MainWindow::detailTabChanged);
   lay->addWidget(detailTabs_, 2);
+}
+
+// 0.9.4.186: apply the selected appearance. Modern adds a palette + app style
+// sheet card layout; Classic restores the exact previous native styles,
+// margins, selection colors and splitter handle width. The same widgets and
+// behavior are used in both modes.
+void MainWindow::applyTheme() {
+  auto* app = qobject_cast<QApplication*>(QCoreApplication::instance());
+  if (!app) return;
+  static QPalette classicPalette;
+  static bool haveClassicPalette = false;
+  if (!haveClassicPalette) { classicPalette = app->palette(); haveClassicPalette = true; }
+  app->setStyleSheet(modernUi_ ? modernThemeStyleSheet() : QString());
+  app->setPalette(modernUi_ ? modernThemePalette(classicPalette) : classicPalette);
+  if (auto* cw = centralWidget()) {
+    if (auto* lay = qobject_cast<QVBoxLayout*>(cw->layout())) {
+      const int m = modernUi_ ? 8 : 6;
+      lay->setContentsMargins(m, m, m, m);
+      lay->setSpacing(modernUi_ ? 8 : 6);
+    }
+  }
+  if (split_) split_->setHandleWidth(modernUi_ ? 10 : classicSplitHandleWidth_);
+  for (const char* name : {"leftPane", "middlePane", "rightPane"}) {
+    auto* pane = findChild<QWidget*>(QString::fromLatin1(name));
+    if (pane && pane->layout()) {
+      // Modern keeps the spare 480 px height budget: 6 px vertical padding
+      // (still 10 px horizontal for the card look) and 6 px section spacing.
+      pane->layout()->setContentsMargins(modernUi_ ? 10 : 0, modernUi_ ? 6 : 0,
+                                         modernUi_ ? 10 : 0, modernUi_ ? 6 : 0);
+      pane->layout()->setSpacing(modernUi_ ? 6 : 6);
+    }
+  }
+  auto setLabelStyle = [&](const char* name, const char* modernCss, const char* classicCss) {
+    if (auto* lb = findChild<QLabel*>(QString::fromLatin1(name)))
+      lb->setStyleSheet(QString::fromLatin1(modernUi_ ? modernCss : classicCss));
+  };
+  setLabelStyle("leftTitle", "color:#1e293b;font-size:15px;font-weight:600;", "font-weight:bold;");
+  setLabelStyle("sumTitle", "color:#64748b;font-size:11px;font-weight:600;padding-top:6px;", "font-weight:bold;");
+  if (groupTitle_) groupTitle_->setStyleSheet(modernUi_
+      ? QStringLiteral("color:#1e293b;font-size:14px;font-weight:600;")
+      : QStringLiteral("font-weight:bold;"));
+  if (detailTitle_) detailTitle_->setStyleSheet(modernUi_
+      ? QStringLiteral("color:#0f172a;font-size:15px;font-weight:600;")
+      : QStringLiteral("font-weight:bold;font-size:14px;"));
+  if (detailSim_) detailSim_->setStyleSheet(modernUi_
+      ? QStringLiteral("color:#4f46e5;font-weight:600;")
+      : QStringLiteral("color:#2f855a;font-weight:bold;"));
+  if (preview_) preview_->setStyleSheet(modernUi_
+      ? QStringLiteral("border:1px solid #dfe5ee;border-radius:10px;background:#f8fafc;")
+      : QStringLiteral("border:1px solid #ccc;border-radius:6px;background:#f5f5f5;"));
+  if (toolBar_) toolBar_->setStyleSheet(modernUi_ ? QString()
+      : QStringLiteral("QToolBar::separator { background-color: #8c8c8c; width: 2px; margin-top: 6px; margin-bottom: 6px; }"));
+  if (fileBar_) fileBar_->setStyleSheet(modernUi_ ? QString()
+      : QStringLiteral("QToolBar::separator { background-color: #8c8c8c; width: 1px; margin-top: 6px; margin-bottom: 6px; }"));
+  applySelectionStyle(imgTree_, modernUi_); applySelectionStyle(imgGrid_, modernUi_);
+  applySelectionStyle(vidTree_, modernUi_); applySelectionStyle(vidGrid_, modernUi_);
+  applySelectionStyle(grid_, modernUi_); applySelectionStyle(list_, modernUi_);
+  paintTestButton();
+  paintMonitorButton();
+  paintLogButton(logBtn_ && logBtn_->isEnabled());
+  updateGpuLabel();
+  updateHwLabel();
 }
 
 void MainWindow::applyStaticTexts() {
@@ -1951,7 +2140,7 @@ void MainWindow::onDetailedLog(QString json) {
     }
   }
   logBtn_->setEnabled(true);
-  logBtn_->setStyleSheet(QStringLiteral("background:#ebf4ff; border:1px solid #2b6cb0; color:#2b6cb0; font-weight:bold;"));
+  paintLogButton(true);
   showDetailedLogDialog(json);
 }
 void MainWindow::showDetailedLogDialog(const QString& json) {
@@ -5070,8 +5259,9 @@ void MainWindow::updateGpuLabel() {  if (!gpuLbl_) return;
   else if (gpuOn_ && avail) txt = trStr(l, "gpuOn");
   else txt = trStr(l, "gpuOff");
   gpuLbl_->setText("⚡ " + txt);
-  gpuLbl_->setStyleSheet(gpuOn_ && avail
-                              ? QStringLiteral("color:#2e7d32;") : QStringLiteral("color:#999;"));
+  gpuLbl_->setStyleSheet(modernUi_
+      ? (gpuOn_ && avail ? QStringLiteral("color:#059669;font-weight:600;") : QStringLiteral("color:#94a3b8;"))
+      : (gpuOn_ && avail ? QStringLiteral("color:#2e7d32;") : QStringLiteral("color:#999;")));
 }
 // 0.9.4.170 (F-2): hardware decode status for the status bar. Shows the
 // backend device and HW-decoded file count while/after scanning; at rest,
@@ -5089,7 +5279,9 @@ void MainWindow::updateHwLabel() {
     txt = trStr(l, "hwOn").append(":" + backendStatus_.hwBackend);
   else txt = trStr(l, "hwOff");
   hwLbl_->setText(QString::fromUtf8("\xf0\x9f\x8e\xac ") + txt);
-  hwLbl_->setStyleSheet(n > 0 ? QStringLiteral("color:#2e7d32;") : QStringLiteral("color:#999;"));
+  hwLbl_->setStyleSheet(modernUi_
+      ? (n > 0 ? QStringLiteral("color:#059669;font-weight:600;") : QStringLiteral("color:#94a3b8;"))
+      : (n > 0 ? QStringLiteral("color:#2e7d32;") : QStringLiteral("color:#999;")));
 }
   void MainWindow::showHelp() {
     QMessageBox::about(this, trStr(lang(), "help"), trStr(lang(), "about"));
@@ -5116,6 +5308,18 @@ void MainWindow::configureMonitor() {
   langSel->setCurrentIndex(lang() == UiLang::Ko ? 0 : 1);
   langRow->addWidget(langLabel); langRow->addWidget(langSel); langRow->addStretch(1);
   generalLay->addLayout(langRow);
+  // 0.9.4.186: appearance choice. Modern is the new default; Classic keeps the
+  // previous native UI and remains available at any time.
+  auto* themeRow = new QHBoxLayout;
+  auto* themeLabel = new QLabel(trStr(lang(), "uiTheme"), generalTab);
+  auto* themeBox = new QComboBox(generalTab);
+  themeBox->setObjectName("themeBox");
+  themeBox->addItem(trStr(lang(), "themeModern"));   // index 0
+  themeBox->addItem(trStr(lang(), "themeClassic"));  // index 1
+  themeBox->setCurrentIndex(QSettings().value("ui/theme", "modern").toString() == "classic" ? 1 : 0);
+  themeBox->setToolTip(trStr(lang(), "uiThemeTip"));
+  themeRow->addWidget(themeLabel); themeRow->addWidget(themeBox); themeRow->addStretch(1);
+  generalLay->addLayout(themeRow);
   // Show Detailed Logs checkbox (0.9.4.63+): toolbar checkbox visibility only,
   // telemetry wiring untouched. Stored in portable QSettings like the rest.
   auto* showLog = new QCheckBox(trStr(lang(), "showDetailLog"), generalTab);
@@ -5424,7 +5628,10 @@ void MainWindow::configureMonitor() {
   }
   applyDetailLogVisibility();
   st.setValue("ui/language", langSel->currentData().toString());
+  st.setValue("ui/theme", themeBox->currentIndex() == 1 ? "classic" : "modern");
   setLanguage(langSel->currentIndex());
+  modernUi_ = (themeBox->currentIndex() == 0);
+  applyTheme();
   statusMsg_->setText(QString("%1 — %2 / %3").arg(trStr(lang(), "monSaved")).arg(watches.size()).arg(compares.size()));
 }
 void MainWindow::applyDetailLogVisibility() {
@@ -5460,8 +5667,25 @@ void MainWindow::paintTestButton() {
   // Same checked-highlight idiom as the monitor toggle: an unchecked button
   // is native, a checked button is unmistakably on.
   testBtn_->setStyleSheet(testBtn_->isChecked()
-      ? QStringLiteral("background:#6b46c1; color:white; font-weight:bold;")
+      ? (modernUi_ ? QStringLiteral("background:#4f46e5; color:white; font-weight:600; border:1px solid #4338ca; border-radius:8px;")
+                   : QStringLiteral("background:#6b46c1; color:white; font-weight:bold;"))
       : QString());
+}
+
+void MainWindow::paintMonitorButton() {
+  if (!monBtn_) return;
+  monBtn_->setStyleSheet(monBtn_->isChecked()
+      ? (modernUi_ ? QStringLiteral("background:#059669; color:white; font-weight:600; border:1px solid #047857; border-radius:8px;")
+                   : QStringLiteral("background:#2e7d32; color:white; font-weight:bold;"))
+      : QString());
+}
+
+void MainWindow::paintLogButton(bool ready) {
+  if (!logBtn_) return;
+  if (!ready) { logBtn_->setStyleSheet(QString()); return; }
+  logBtn_->setStyleSheet(modernUi_
+      ? QStringLiteral("background:#eef2ff; border:1px solid #c7d2fe; color:#3730a3; font-weight:600; border-radius:8px;")
+      : QStringLiteral("background:#ebf4ff; border:1px solid #2b6cb0; color:#2b6cb0; font-weight:bold;"));
 }
 
 void MainWindow::toggleTestMode(bool on) {
@@ -5475,14 +5699,9 @@ void MainWindow::toggleMonitor() {
   // The monitor button is a pure on/off toggle with highlight feedback.
   // First-run configuration lives in the far-right menu, not here: with no
   // roots the button only reports what is missing.
-  auto paintMonBtn = [this] {
-    monBtn_->setStyleSheet(monBtn_->isChecked()
-        ? QStringLiteral("background:#2e7d32; color:white; font-weight:bold;")
-        : QString());
-  };
   if (monitorEnabled_) {
     backend_->stopMonitor(); monitorEnabled_ = false;
-    monBtn_->setChecked(false); paintMonBtn();
+    monBtn_->setChecked(false); paintMonitorButton();
     tray_->setToolTip(trStr(lang(), "app"));
     statusMsg_->setText(trStr(lang(), "monStop"));
     return;
@@ -5500,7 +5719,7 @@ void MainWindow::toggleMonitor() {
                          st.value("monitor/gpuEnabled", gpuOn_).toBool(),
                          policy_);
   monitorEnabled_ = true;
-  monBtn_->setChecked(true); paintMonBtn();
+  monBtn_->setChecked(true); paintMonitorButton();
   tray_->setToolTip(trStr(lang(), "monRun"));
   statusMsg_->setText(trStr(lang(), "monRun"));
 }

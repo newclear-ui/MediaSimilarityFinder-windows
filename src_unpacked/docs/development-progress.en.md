@@ -12,16 +12,16 @@
 - [Active Build Queue / Current Work Priority](#active-build-queue--current-work-priority) — L45
 - [Completed Major Milestones](#completed-major-milestones) — L88
 - [Current Status](#current-status) — L106
-- [Development flow status](#development-flow-status) — L117
-- [Node B/C/D detailed-design state](#node-bcd-detailed-design-state) — L147
-- [Node A — Foundation / Terminology / Instrumentation](#node-a--foundation--terminology--instrumentation) — L163
-- [Recovery branch recording](#recovery-branch-recording) — L195
-- [Version progression policy](#version-progression-policy) — L296
-- [Roadmap / Progress / Build History](#roadmap--progress--build-history) — L308
-- [OpenCode working rule](#opencode-working-rule) — L324
-- [Updating the next state](#updating-the-next-state) — L340
-- [Long-term record system for performance experiments (after 0.9.4.27 D1)](#long-term-record-system-for-performance-experiments-after-09427-d1) — L355
-- [Detailed Record (moved)](#detailed-record-moved) — L407
+- [Development flow status](#development-flow-status) — L118
+- [Node B/C/D detailed-design state](#node-bcd-detailed-design-state) — L148
+- [Node A — Foundation / Terminology / Instrumentation](#node-a--foundation--terminology--instrumentation) — L164
+- [Recovery branch recording](#recovery-branch-recording) — L196
+- [Version progression policy](#version-progression-policy) — L297
+- [Roadmap / Progress / Build History](#roadmap--progress--build-history) — L309
+- [OpenCode working rule](#opencode-working-rule) — L325
+- [Updating the next state](#updating-the-next-state) — L341
+- [Long-term record system for performance experiments (after 0.9.4.27 D1)](#long-term-record-system-for-performance-experiments-after-09427-d1) — L356
+- [Detailed Record (moved)](#detailed-record-moved) — L408
 
 <!-- END TOC -->
 
@@ -44,8 +44,8 @@ Completed per-version detail is split into [`docs/development-progress-detail.en
 
 ## Active Build Queue / Current Work Priority
 
-> Baseline version **0.9.4.185**. This table is the current queue; per-version change history lives in `docs/version-index.md` and `docs/build-history/`.
-> 0.9.4.169–.185 cover the V/TemporalAnchor, GPU pipeline, scan-stage instrumentation, parallel fingerprint/dispatch, sparse-candidate validation, and adaptive/per-type video-decode line; experimental/performance changes with LegacyV3 default. No gate PASS was declared.
+> Baseline version **0.9.4.186**. This table is the current queue; per-version change history lives in `docs/version-index.md` and `docs/build-history/`.
+> 0.9.4.169–.186 cover the V/TemporalAnchor, GPU pipeline, scan-stage instrumentation, parallel fingerprint/dispatch, sparse-candidate validation, adaptive/per-type video-decode line, and the Modern UI theme (Classic UI preserved); experimental/performance changes keep LegacyV3 default. No gate PASS was declared.
 
 | Priority | Work item | Status |
 | --- | --- | --- |
@@ -105,7 +105,8 @@ This section keeps **node-level completion state** only. The full per-version ta
 
 ## Current Status
 
-- Baseline version: **0.9.4.185**
+- Baseline version: **0.9.4.186**
+- 0.9.4.186: Modern UI theme added as default (**PASS**); Classic UI selectable in Settings > General and restored exactly (app stylesheet cleared, native palette, margins, splitter handle, original blue selection). App-level QSS/palette, rounded card 3-pane layout, indigo `#4f46e5` accent, custom check/chevron icons, centralized toggle/status painting; `ui/theme` persists and applies immediately without restart; existing widgets/actions/layout contracts and engine/DB/schema/cache/verdicts/performance unchanged; `ui_usability_test` extended 18→32 checks; real Windows 125% DPI Modern/Classic captures inspected; CPU 145/145, GPU 146/146 CTest
 - 0.9.4.185: per-type adaptive video decode policy **PASS** (single cold runs; no speedup claim). Metadata pre-scan classifies pending videos by codec/resolution type; isolated 3-run median probe (≤4 s, parity, HW ≥5% faster or explicit SW) runs per unknown bucket before workers; tiny-only scan creates no policy; profile reuse skips re-probe; CPU/GPU/driver identity mismatch re-learns; completed scans record actual per-type files/HW files/HW·SW decode ms. Historical 219 cold parity fully identical (all fields, 132 matches / TP 132 / FP 0 / scores diff 0); 6 buckets learned (H.264 52 HW, MPEG-4 167 SW); cold wall 369.073 s vs `.184` 342.099 s (+7.885%, ~8.4 s one-time prep/probe overhead; single-run variation); 1,000 cold parity identical vs `.182` (999 fingerprints/fields diff 0, 135 candidates / 0 groups / same `f0332.mp4` failure; 3 H.264 buckets 873/114/12 all HW), wall 981.356 s (+5.329% vs `.182`, +7.011% vs `.184`; includes ~20.6 s one-time pre-scan/probe; single run, no speedup claim)
 - 0.9.4.184: adaptive D3D11VA/SW video decode (AUTO + profile INI) **PASS** (single cold runs). Added additive `[videoDecode]` profile data and a bounded HW-vs-SW probe (parity required, HW ≥5% faster), profile reuse, `gpuEnabled=false` SW forcing, and explicit env override retention. Historical 219 cold 343.644→342.099 s (−0.45%, single-run variation; 132 matches / TP 132 / FP 0 / all fields and scores identical); 1,000 sample cold 931.702→917.062 s (−1.57%, single-run variation; 999 fingerprints / 135 candidates / 0 groups / same failure identical). Integrated/slow-GPU hardware validation remains pending
 - 0.9.4.183: exact sparse/sample-only candidate **opt-in validation PASS** (1,000-sample 931.702→410.044 s = 2.272×, historical 219-sample 343.644→86.241 s = 3.985×, fingerprint/match/score parity fully identical). Default remains `ExactnessPolicy::RefuseAll`/sequential; default adoption deferred pending 4K H.264/HEVC/AV1 proof. Added `.182` to permanent archive (174·181·182)
