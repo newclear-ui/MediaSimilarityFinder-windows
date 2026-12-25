@@ -4,15 +4,15 @@
 > 이 문서는 요약/인덱스이며, 판정과 수치의 **원본은 아래 링크된 문서**다.
 
 - 갱신: 2026-12-25
-- 버전: **0.9.4.188**
+- 버전: **0.9.4.189**
 - engine **1.5.2** / cache format **11** (출처: `BUILD_STATUS.md`)
 - DB **1.0.6** / benchmark schema **9** (출처: `src/database.h`, `docs/llms.txt`)
 - CPU CTest **146/146**, GPU CTest **147/147**
-- CI(GitHub Actions): CPU/CUDA 워크플로는 `workflow_dispatch` 전용, 마지막 실행은 0.9.4.174(각 145개, green). 현재 0.9.4.188은 로컬 CPU/GPU CTest로 검증(근거: `BUILD_STATUS.md`, `docs/build-history/0.9.4.174.ko.md` §7)
+- CI(GitHub Actions): CPU/CUDA 워크플로는 `workflow_dispatch` 전용, 마지막 실행은 0.9.4.174(각 145개, green). 현재 0.9.4.189는 로컬 CPU/GPU CTest로 검증(근거: `BUILD_STATUS.md`, `docs/build-history/0.9.4.174.ko.md` §7)
 
 ## 지금 하는 일
 
-- **0.9.4.187**: G2 exact sparse 4K H.264/HEVC/AV1 패리티·fallback 증명 — 생성 4K 클립(30fps 4s: H.264 8bit keyint30 B3 ref4, HEVC 10bit open-GOP, AV1 10bit SVT-AV1)에서 실행기 exact sparse가 sequential과 96×96/32×32 픽셀·timestamp 100% 동일(HW-first/SW 12/12, 5 targets, landing/seek 오류 0); 지문 엔진·실제 `MediaSearchEngine::scan`에서 H.264 sparse-candidate 지문 동일(accepted, seeks 5), HEVC/AV1은 보수적 codec 게이트로 명시적 fallback(`HEVCFallback`/`SparseUnsupported`)·지문 동일, 기본 `off`/adaptive는 sequential 동일; benchmark JSON sampling telemetry에 사유 카운트 노출. `video_sparse_4k_test` CTest 추가(149 checks, 인코더 없으면 SKIP 77); planner selfcheck 36 checks; 기존 219(219 분석/실패 0, 169 후보/132 그룹, 지문 필드 차이 0) 및 1,000 세트 지문 필드 완전 동일. 기본 `ExactnessPolicy::RefuseAll`/sequential과 HEVC/AV1 차단은 Gate 검토 전까지 유지(자동 승격 없음); engine/DB/schema/cache/판정/성능 불변
+- **0.9.4.189**: 규칙·빌드 신뢰성 정리 — `prepare_dataset.ps1`·`validation/e1`·`e2a`의 직접 삭제를 `safe_remove.ps1` 휴지통 이동으로 교체, e2a 스테이지 `D:\Temp\OpenCodeWork`, `prepare_dataset -FingerprintOnly`가 sibling fingerprint 파일을 보존하도록 수정. CPU/GPU 빌드 스크립트는 `-BuildParallelism > 1` 실패 시 `--parallel 1`로 1회 재시도(알려진 z-applocal MSB3075). `video_sampling_e2e_test.cpp`의 하드코딩 0.9.4.42 제거 후 `MSF_BUILD_VERSION` 사용. engine/DB/schema/cache/판정 불변. CPU 146/146·GPU 147/147, 4 binaries 0.9.4.189
 - **0.9.4.188**: 검증·규칙 정합성 정리 — `video_sparse_4k_test`가 PATH의 모든 FFmpeg 후보에서 `-encoders`를 확인해 libx264/libx265/AV1 인코더가 있는 FFmpeg를 선택(정규 빌드의 vcpkg 축약 FFmpeg는 건너뛰고 G2 149 checks 실제 실행). CPU/CUDA CI에 인코더 지원 FFmpeg 준비 단계, CUDA 워크플로를 `build_windows_gpu.ps1`/`build-windows-gpu`·버전 기반 아티팩트로 현행화. `package_portable.ps1`을 `build-windows-gpu` 기본·`D:\Temp\OpenCodeWork` 스테이징(`src_unpacked` 밖)·직접 삭제 제거·`safe_remove.ps1` 5개 회전으로 재작성, `backup_src.ps1` 회전도 `safe_remove.ps1` 사용. `check_docs.ps1`에 vcpkg 버전·문서 cache 버전 검사 추가, `AGENTS.md` 백업 5개 통일, 문서 드리프트 별도 `docs:` 커밋(`ea2df4f`) 정리. engine/DB/schema/cache/판정 불변. CPU 146/146(wall 336.158 s)·GPU 147/147(wall 353.145 s), G2 테스트 정규 PATH 149 checks PASS, 4 binaries 0.9.4.188
 - 프로세스 분리 **P1-P4 완료**, G4/G6 검증 완료(.111)
 - **0.9.4.185**: 타입별 적응형 영상 디코드(codec/해상도 버킷 + 실제 사용 기록) — walk 후 메타데이터 사전 분류로 대기 동영상을 타입별로 나누고, 정책 없는 각 버킷은 적격 대표 파일(길이 ≥8초, short side ≥360px) 하나를 워커 시작 전에 최대 4초·3회 교대 HW/SW 중앙값으로 격리 측정(96/32 정확 패리티, HW ≥5% 빠름; HW가 한 번도 안 쓰이면 명시적 SW). additive `[videoDecodeBuckets]`에 저장·재사용(재probe 없음), CPU/GPU/드라이버 identity 불일치 시 재학습; 완료 스캔은 타입별 파일 수/HW 파일 수/HW·SW 디코드 ms 기록; tiny/short 파일은 정책을 결정하지 않음; 명시적 `MSF_VIDEO_HW`/GPU off 동작 유지. 과거 219 cold 패리티 완전 동일(전 필드·매치 132쌍·TP 132/FP 0·점수 차이 0; 6버킷: H.264 52파일 HW, MPEG-4 167파일 SW); cold wall 369.073 s vs `.184` 342.099 s(+7.885%, 1회성 사전분류/probe 약 8.4초 포함, 단일 실행·속도 향상 주장 없음). 1,000 cold `.182` 대비 패리티 동일(999 지문·필드 차이 0, 후보 135/그룹 0/동일 f0332 실패; 3 H.264 버킷 모두 HW), wall 981.356 s(`.182` 대비 +5.329%, 1회성 사전분류/probe 약 20.6초 포함, 단일 실행·속도 향상 주장 없음). engine/DB/schema/cache/판정 불변

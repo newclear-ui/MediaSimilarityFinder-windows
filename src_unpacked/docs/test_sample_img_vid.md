@@ -3,8 +3,9 @@
 > This document is intentionally **not** inside the dataset root. Any file
 > placed under that root becomes part of the dataset manifest and therefore
 > changes the fingerprint, so the root contains media and nothing else.
-> `scripts/prepare_dataset.ps1` deletes and recreates the root on every run,
-> which would remove a README kept there.
+> `scripts/prepare_dataset.ps1` recycles and recreates the root on every
+> generation run, which would remove a README kept there (the recycle bin keeps
+> a recoverable copy).
 
 ## Purpose
 

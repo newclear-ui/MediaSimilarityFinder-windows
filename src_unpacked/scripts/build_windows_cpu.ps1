@@ -40,6 +40,12 @@ $args = @(
 if ($LASTEXITCODE -ne 0) { throw 'CMake configure failed.' }
 
 & cmake --build $BuildDir --config Release --parallel $BuildParallelism
+if ($LASTEXITCODE -ne 0 -and $BuildParallelism -gt 1) {
+    # One bounded fallback for the known intermittent vcpkg z-applocal MSB3075
+    # failure under parallel MSBuild. A genuine compile error simply fails again.
+    Write-Warning "Parallel build failed (known vcpkg z-applocal MSB3075); retrying once with --parallel 1."
+    & cmake --build $BuildDir --config Release --parallel 1
+}
 if ($LASTEXITCODE -ne 0) { throw 'Windows Release build failed.' }
 
 # Tests generate media fixtures by calling the ffmpeg CLI. vcpkg installs the

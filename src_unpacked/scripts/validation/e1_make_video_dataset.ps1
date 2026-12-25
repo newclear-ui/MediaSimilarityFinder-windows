@@ -22,6 +22,8 @@ param(
 
 $ErrorActionPreference = 'Stop'
 if (-not (Test-Path -LiteralPath $Ffmpeg)) { throw "ffmpeg not found: $Ffmpeg" }
+$safeRemove = Join-Path (Split-Path -Parent $PSScriptRoot) 'safe_remove.ps1'
+if (-not (Test-Path -LiteralPath $safeRemove)) { throw "safe_remove.ps1 not found: $safeRemove" }
 New-Item -ItemType Directory -Path $Out -Force | Out-Null
 
 # name, codec, container, size, fps, seconds
@@ -39,7 +41,7 @@ $specs = @(
 $results = @()
 foreach ($s in $specs) {
     $path = Join-Path $Out "$($s.n).$($s.m)"
-    if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Force }
+    if (Test-Path -LiteralPath $path) { & $safeRemove -Path $path }
     $args = @(
         '-hide_banner','-loglevel','error','-y',
         '-fflags','+bitexact',

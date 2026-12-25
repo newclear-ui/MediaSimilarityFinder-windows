@@ -6,7 +6,7 @@
 
 <!-- BEGIN GENERATED VERSION INDEX -->
 
-## 전체 버전 인덱스 (0.9.4.0 – 0.9.4.188)
+## 전체 버전 인덱스 (0.9.4.0 – 0.9.4.189)
 
 > `docs/build-history/` 의 각 버전 파일 제목에서 자동 생성한다. 직접 편집하지 않는다.
 > 재생성: `pwsh -NoProfile -File scripts/gen_version_index.ps1` (검사만: `-Check`).
@@ -203,6 +203,7 @@
 | [0.9.4.186](build-history/0.9.4.186.ko.md) | Modern UI 테마 추가(기존 클래식 UI 유지) |
 | [0.9.4.187](build-history/0.9.4.187.ko.md) | G2 exact sparse 4K H.264/HEVC/AV1 패리티·fallback 증명 |
 | [0.9.4.188](build-history/0.9.4.188.ko.md) | 검증 자동화·규칙 스크립트 정합성·문서 드리프트 정리 |
+| [0.9.4.189](build-history/0.9.4.189.ko.md) | 규칙 정합성·빌드 신뢰성 정리 |
 
 <!-- END GENERATED VERSION INDEX -->
 

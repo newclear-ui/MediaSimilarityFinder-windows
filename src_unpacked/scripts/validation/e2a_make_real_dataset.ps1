@@ -31,8 +31,10 @@ param(
 
 $ErrorActionPreference = 'Continue'
 if (-not (Test-Path -LiteralPath $Ffmpeg)) { throw "ffmpeg not found" }
+$safeRemove = Join-Path (Split-Path -Parent $PSScriptRoot) 'safe_remove.ps1'
+if (-not (Test-Path -LiteralPath $safeRemove)) { throw "safe_remove.ps1 not found: $safeRemove" }
 New-Item -ItemType Directory -Path $Out -Force | Out-Null
-$stage = Join-Path $env:TEMP 'e2a_stage'
+$stage = Join-Path 'D:\Temp\OpenCodeWork' 'e2a_stage'
 New-Item -ItemType Directory -Path $stage -Force | Out-Null
 
 # ffprobe writes container/stream warnings to stderr for perfectly usable files
@@ -99,7 +101,7 @@ foreach ($want1 in $want) {
     } else {
         & $Ffmpeg -hide_banner -loglevel error -y -i $staged -c copy -map 0:v:0 -map_metadata -1 $dst 2>&1 | Out-Null
     }
-    Remove-Item -LiteralPath $staged -Force -ErrorAction SilentlyContinue
+    if (Test-Path -LiteralPath $staged) { & $safeRemove -Path $staged }
     if (Test-Path -LiteralPath $dst) {
         $p = Probe $dst
         $sz = (Get-Item -LiteralPath $dst).Length

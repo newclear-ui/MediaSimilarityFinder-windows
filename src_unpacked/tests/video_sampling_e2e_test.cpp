@@ -26,6 +26,7 @@
 #include <chrono>
 #include <filesystem>
 
+#include "msf_build_version.h"
 #include "../src/media_search_engine.h"
 #include "../src/path_utils.h"
 
@@ -64,7 +65,7 @@ RunResult runScan(const std::string& root, const std::string& app) {
         return r;
     }
     msf::ScanControl control;
-    control.buildVersion = "0.9.4.42";
+    control.buildVersion = MSF_BUILD_VERSION;
     const auto t0 = std::chrono::steady_clock::now();
     const msf::SearchReport rep = engine.scan(root, 8, &control);
     r.wallMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();

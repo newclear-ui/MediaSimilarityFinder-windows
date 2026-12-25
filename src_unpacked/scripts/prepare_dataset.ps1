@@ -14,9 +14,9 @@
 # already-prepared root, which is how you validate a fixture that came from
 # somewhere else (for example a different checkout on another drive).
 #
-# IMPORTANT: this script deletes and recreates the root. Any file kept inside
-# the dataset root (a README, a manifest, a stray note) becomes part of the
-# dataset manifest and changes the fingerprint, so the root must contain
+# IMPORTANT: this script recycles and recreates the generation root. Any file
+# kept inside the dataset root (a README, a manifest, a stray note) becomes part
+# of the dataset manifest and changes the fingerprint, so the root must contain
 # media and nothing else. Documentation and the expected fingerprint live in
 # src_unpacked/docs/test_sample_img_vid.md and
 # src_unpacked/docs/build-history/0.9.4.22.*.md.
@@ -104,11 +104,15 @@ Write-Output "dataset_scale=$Scale"
 # under the root joins the manifest and changes the fingerprint it is meant to
 # describe, so keeping it outside makes that mistake impossible.
 $identityPath = $rootPath.TrimEnd('\', '/') + '.fingerprint.json'
-if (Test-Path -LiteralPath $identityPath) { Remove-Item -LiteralPath $identityPath -Force }
+$safeRemove = Join-Path $PSScriptRoot 'safe_remove.ps1'
+if (-not (Test-Path -LiteralPath $safeRemove)) { throw "safe_remove.ps1 not found: $safeRemove" }
 
 if (-not $FingerprintOnly) {
+    # Deletion is always Recycle Bin (AGENTS.md item 10). -FingerprintOnly
+    # reads an existing dataset without touching its sibling fingerprint file.
+    if (Test-Path -LiteralPath $identityPath) { & $safeRemove -Path $identityPath }
     if (Test-Path -LiteralPath $rootPath) {
-        Remove-Item -LiteralPath $rootPath -Recurse -Force
+        & $safeRemove -Path $rootPath
     }
 
     # --- v1 sections (identical in both scales) ---
