@@ -12,16 +12,16 @@
 - [Active Build Queue / Current Work Priority](#active-build-queue--current-work-priority) — L45
 - [Completed Major Milestones](#completed-major-milestones) — L88
 - [Current Status](#current-status) — L106
-- [Development flow status](#development-flow-status) — L122
-- [Node B/C/D detailed-design state](#node-bcd-detailed-design-state) — L152
-- [Node A — Foundation / Terminology / Instrumentation](#node-a--foundation--terminology--instrumentation) — L168
-- [Recovery branch recording](#recovery-branch-recording) — L200
-- [Version progression policy](#version-progression-policy) — L301
-- [Roadmap / Progress / Build History](#roadmap--progress--build-history) — L313
-- [OpenCode working rule](#opencode-working-rule) — L329
-- [Updating the next state](#updating-the-next-state) — L345
-- [Long-term record system for performance experiments (after 0.9.4.27 D1)](#long-term-record-system-for-performance-experiments-after-09427-d1) — L360
-- [Detailed Record (moved)](#detailed-record-moved) — L412
+- [Development flow status](#development-flow-status) — L123
+- [Node B/C/D detailed-design state](#node-bcd-detailed-design-state) — L153
+- [Node A — Foundation / Terminology / Instrumentation](#node-a--foundation--terminology--instrumentation) — L169
+- [Recovery branch recording](#recovery-branch-recording) — L201
+- [Version progression policy](#version-progression-policy) — L302
+- [Roadmap / Progress / Build History](#roadmap--progress--build-history) — L314
+- [OpenCode working rule](#opencode-working-rule) — L330
+- [Updating the next state](#updating-the-next-state) — L346
+- [Long-term record system for performance experiments (after 0.9.4.27 D1)](#long-term-record-system-for-performance-experiments-after-09427-d1) — L361
+- [Detailed Record (moved)](#detailed-record-moved) — L413
 
 <!-- END TOC -->
 
@@ -44,8 +44,8 @@ Completed per-version detail is split into [`docs/development-progress-detail.en
 
 ## Active Build Queue / Current Work Priority
 
-> Baseline version **0.9.4.190**. This table is the current queue; per-version change history lives in `docs/version-index.md` and `docs/build-history/`.
-> 0.9.4.169–.190 cover the V/TemporalAnchor, GPU pipeline, scan-stage instrumentation, parallel fingerprint/dispatch, sparse-candidate validation, adaptive/per-type video-decode line, the Modern UI theme (Classic UI preserved), the G2 4K exact sparse parity/fallback proof, verification/rule/documentation hardening, script/build-reliability cleanup, and test-harness captureSilent/edge-check hardening; experimental/performance changes keep LegacyV3 default. No gate PASS was declared.
+> Baseline version **0.9.4.191**. This table is the current queue; per-version change history lives in `docs/version-index.md` and `docs/build-history/`.
+> 0.9.4.169–.191 cover the V/TemporalAnchor, GPU pipeline, scan-stage instrumentation, parallel fingerprint/dispatch, sparse-candidate validation, adaptive/per-type video-decode line, the Modern UI theme (Classic UI preserved), the G2 4K exact sparse parity/fallback proof, verification/rule/documentation hardening, script/build-reliability cleanup, test-harness captureSilent/edge-check hardening, and guarded test work-root/cleanup policy; experimental/performance changes keep LegacyV3 default. No gate PASS was declared.
 
 | Priority | Work item | Status |
 | --- | --- | --- |
@@ -101,11 +101,12 @@ This section keeps **node-level completion state** only. The full per-version ta
 | F-1 | **CONDITIONAL / PRODUCTION ADOPTION NO** | NVIDIA NVDEC investigation completed; production integration prohibited |
 | S0–S3 | **CLOSED** | Initial Validation / Benchmark track infrastructure completed |
 | S4 | **CLOSED** | GUI Detailed Logs + functional acceptance PASS (0.9.4.112) + product acceptance ACCEPTED (per status board) |
-| CI | **MANUAL DISPATCH / LAST RUN .174** | GitHub Actions workflows are `workflow_dispatch` only. Last executed run (0.9.4.174) was green at 145 tests each (144 Passed + `reveal_window_test` Skipped); 0.9.4.190 is verified locally at CPU 146/146 and GPU 147/147. Five environment-gated tests decide for themselves and report SKIP 77 |
+| CI | **MANUAL DISPATCH / LAST RUN .174** | GitHub Actions workflows are `workflow_dispatch` only. Last executed run (0.9.4.174) was green at 145 tests each (144 Passed + `reveal_window_test` Skipped); 0.9.4.191 is verified locally at CPU 146/146 and GPU 147/147. Five environment-gated tests decide for themselves and report SKIP 77 |
 
 ## Current Status
 
-- Baseline version: **0.9.4.190**
+- Baseline version: **0.9.4.191**
+- 0.9.4.191: test scratch-path/cleanup policy — added `testWorkRoot`/`testWorkPath` (`D:\Temp\OpenCodeWork` preferred, system-temp fallback for CI/non-D) and guarded `removeTestPath` to `tests/test_support.h`; migrated `temp_directory_path`/hard-coded `D:/Temp/OpenCodeWork`/`remove_all`/`remove` across all affected test files, so deletion outside test-owned `msf_*` paths under the work root aborts. CPU 146/146 (wall 418.652 s), GPU 147/147 (wall 540.965 s), no local SKIPs; engine/DB/schema/cache/verdicts unchanged; no speedup claim
 - 0.9.4.190: test-harness/edge-check cleanup — added `tests/test_support.h` (`runTestCommand` via `msf::captureSilent`, 120 s timeout, promotes `-loglevel error`/`quiet` to `info`) and migrated all 20 test files that used raw `std::system`; `video_sparse_4k_test` adds 8 empty-target, pre-cancelled, and beyond-EOF rejection checks with output-clearing assertions (149→157 checks). CPU 146/146 (wall 484.979 s), GPU 147/147 (wall 506.157 s), no local SKIPs; engine/DB/schema/cache/verdicts unchanged; no speedup claim
 - 0.9.4.189: script/build-reliability cleanup — `prepare_dataset.ps1`, `validation/e1`, and `e2a` now recycle existing files/root via `safe_remove.ps1` instead of direct deletion; e2a staging moved to `D:\Temp\OpenCodeWork`; `prepare_dataset -FingerprintOnly` preserves the sibling fingerprint file; CPU/GPU build scripts retry once with `--parallel 1` after a failed parallel build (known z-applocal MSB3075); `video_sampling_e2e_test.cpp` uses `MSF_BUILD_VERSION` instead of hardcoded 0.9.4.42. CPU 146/146 (build+CTest wall 779.175 s), GPU 147/147 (wall 770.851 s), no local SKIPs; engine/DB/schema/cache/verdicts unchanged; no speedup claim
 - 0.9.4.188: verification/rule alignment — `video_sparse_4k_test` now probes every PATH FFmpeg with `-encoders` and skips the reduced vcpkg build, selecting an encoder-capable FFmpeg so the G2 149 checks run under canonical build scripts; CPU/CUDA CI prepare encoder-capable FFmpeg and CUDA uses `build_windows_gpu.ps1`/`build-windows-gpu` with a version-derived artifact; `package_portable.ps1` defaults to `build-windows-gpu`, stages under `D:\Temp\OpenCodeWork` outside `src_unpacked`, uses no direct deletion, and rotates five archives through `safe_remove.ps1`; `backup_src.ps1` rotation also uses `safe_remove.ps1`; `check_docs.ps1` checks vcpkg/cache versions; AGENTS backup count aligned to five; docs drift cleaned in `ea2df4f`. CPU 146/146 (wall 336.158 s), GPU 147/147 (wall 353.145 s), G2 test 149 checks PASS under canonical PATH, no SKIPs locally; engine/DB/schema/cache/verdicts unchanged; no speedup claim

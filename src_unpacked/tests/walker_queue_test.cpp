@@ -7,6 +7,7 @@
 // (completion, maxDepth bound, parity) and a direct engine scan with
 // background pause toggles (pause transparency + parity).
 #include "walker_queue.h"
+#include "test_support.h"
 #include "mainwindow.h"
 #include "scan_worker.h"
 #include "media_search_engine.h"
@@ -134,9 +135,9 @@ int main(int argc, char** argv) {
     check(q.tryPop(got) && got.path == "a", "unit-post-shutdown-pop");
   }
   namespace fs = std::filesystem;
-  auto d = fs::temp_directory_path() / "msf_walker_test";
+  auto d = testWorkPath("msf_walker_test");
   std::error_code ec;
-  fs::remove_all(d, ec);
+  removeTestPath(d, ec);
   fs::create_directories(d / "media", ec);
   fs::create_directories(d / "appdir", ec);
   for (int i = 0; i < 60; ++i) bmp(d / "media" / ("dup" + std::to_string(i) + ".bmp"));
@@ -160,8 +161,8 @@ int main(int argc, char** argv) {
   // E. pause transparency: background pause toggles during a direct engine
   // scan (fresh data) must still complete with the full pair set.
   {
-    auto d2 = fs::temp_directory_path() / "msf_walker_test2";
-    fs::remove_all(d2, ec);
+    auto d2 = testWorkPath("msf_walker_test2");
+    removeTestPath(d2, ec);
     fs::create_directories(d2 / "media", ec);
     fs::create_directories(d2 / "appdir", ec);
     for (int i = 0; i < 12; ++i) bmp(d2 / "media" / ("p" + std::to_string(i) + ".bmp"));
@@ -188,7 +189,7 @@ int main(int argc, char** argv) {
     e2.close();
     check(r.completed, "pause-completed");
     check(pairs == 12 * 11 / 2, "pause-parity");
-    fs::remove_all(d2, ec);
+    removeTestPath(d2, ec);
   }
   // F. Hybrid (AB) live parity (0.9.4.129 regression pin). With a streaming
   // consumer the AB final pass skips both-changed image pairs because the live
@@ -198,8 +199,8 @@ int main(int argc, char** argv) {
   // returned zero pairs while A/B modes returned the full set -- the field
   // bug behind "similar groups 0 / duplicate files 0" in Auto mode.
   {
-    auto d3 = fs::temp_directory_path() / "msf_walker_test3";
-    fs::remove_all(d3, ec);
+    auto d3 = testWorkPath("msf_walker_test3");
+    removeTestPath(d3, ec);
     fs::create_directories(d3 / "media", ec);
     fs::create_directories(d3 / "appdir", ec);
     for (int i = 0; i < 12; ++i) bmp(d3 / "media" / ("h" + std::to_string(i) + ".bmp"));
@@ -223,7 +224,7 @@ int main(int argc, char** argv) {
     check(r.imgPairs == 12 * 11 / 2, "ab-img-pairs");
     check(r.imgGroups == 1, "ab-img-groups");
     check(r.imgDupFiles == 12, "ab-img-dup-files");
-    fs::remove_all(d3, ec);
+    removeTestPath(d3, ec);
   }
   // G. Completeness-baseline self-heal (0.9.4.130). An index written by
   // 0.9.4.81-0.9.4.129 holds no persisted live pairs while every file is
@@ -232,8 +233,8 @@ int main(int argc, char** argv) {
   // run one full-coverage pass when the baseline marker is absent, stamp it
   // afterwards, and not repeat the pass on the next unchanged scan.
   {
-    auto d4 = fs::temp_directory_path() / "msf_walker_test4";
-    fs::remove_all(d4, ec);
+    auto d4 = testWorkPath("msf_walker_test4");
+    removeTestPath(d4, ec);
     fs::create_directories(d4 / "media", ec);
     fs::create_directories(d4 / "appdir", ec);
     for (int i = 0; i < 12; ++i) bmp(d4 / "media" / ("g" + std::to_string(i) + ".bmp"));
@@ -301,14 +302,14 @@ int main(int argc, char** argv) {
       check(r3.analyzed == 0 && r3.unchanged == 12, "heal-second-unchanged");
       check(pairs == 0, "heal-one-time");
     }
-    fs::remove_all(d4, ec);
+    removeTestPath(d4, ec);
   }
   // I. Fast-rescan integrity mode (0.9.4.134): a content change that preserves
   // (size, mtime) is trusted (not analyzed) in fast mode and caught by the
   // quick hash in strict mode -- the exact trade the setting exposes.
   {
-    auto d5 = fs::temp_directory_path() / "msf_walker_test5";
-    fs::remove_all(d5, ec);
+    auto d5 = testWorkPath("msf_walker_test5");
+    removeTestPath(d5, ec);
     fs::create_directories(d5 / "media", ec);
     fs::create_directories(d5 / "appdir", ec);
     for (int i = 0; i < 4; ++i) bmp(d5 / "media" / ("f" + std::to_string(i) + ".bmp"));
@@ -346,14 +347,14 @@ int main(int argc, char** argv) {
       check(r.analyzed == 1 && r.unchanged == 3, "strict-detects-hash-change");
       e.close();
     }
-    fs::remove_all(d5, ec);
+    removeTestPath(d5, ec);
   }
   // J. Forced duplicate re-verification (0.9.4.134): the same preserved
   // (size, mtime) edit that fast mode misses is caught by re-reading the
   // member hashes; the changed file is re-analyzed and its pairs drop.
   {
-    auto d6 = fs::temp_directory_path() / "msf_walker_test6";
-    fs::remove_all(d6, ec);
+    auto d6 = testWorkPath("msf_walker_test6");
+    removeTestPath(d6, ec);
     fs::create_directories(d6 / "media", ec);
     fs::create_directories(d6 / "appdir", ec);
     for (int i = 0; i < 6; ++i) bmp(d6 / "media" / ("r" + std::to_string(i) + ".bmp"));
@@ -385,7 +386,7 @@ int main(int argc, char** argv) {
     check(st.pairsBefore == 15 && st.pairsAfter == 10, "reverify-pairs-updated");
     check(e.loadMatches().size() == 10, "reverify-persisted");
     e.close();
-    fs::remove_all(d6, ec);
+    removeTestPath(d6, ec);
   }
   // H. Displayed result-set telemetry (0.9.4.131). Case D's Sequential scan
   // left a complete stored set and the 0.9.4.130 baseline. A Hybrid rescan over
@@ -409,7 +410,7 @@ int main(int argc, char** argv) {
     check(jsonUint(tj, "imageDuplicateFiles") == 60, "display-telemetry-img-dup");
     check(jsonUint(tj, "videoPairs") == 0, "display-telemetry-vid-pairs");
   }
-  fs::remove_all(d, ec);
+  removeTestPath(d, ec);
   if (failures) {
     std::cerr << "walker_queue failures=" << failures << "\n";
     return 1;

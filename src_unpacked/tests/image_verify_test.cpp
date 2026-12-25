@@ -3,6 +3,7 @@
 // must cut them while keeping true duplicates (exact, re-encode-like) and
 // degrading gracefully on missing files / video kinds.
 #include "image_verify.h"
+#include "test_support.h"
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -32,8 +33,8 @@ static void bmp(const std::filesystem::path& p, int mode, unsigned char r, unsig
 }
 int main() {
   namespace fs = std::filesystem;
-  auto d = fs::temp_directory_path() / "msf_imgverify_test";
-  std::error_code ec; fs::remove_all(d, ec); fs::create_directories(d, ec);
+  auto d = testWorkPath("msf_imgverify_test");
+  std::error_code ec; removeTestPath(d, ec); fs::create_directories(d, ec);
   const std::string red = (d / "red.bmp").string(), red2 = (d / "red2.bmp").string();
   const std::string chkA = (d / "chkA.bmp").string(), chkB = (d / "chkB.bmp").string();
   bmp(d / "red.bmp", 0, 255, 0, 0); bmp(d / "red2.bmp", 0, 255, 0, 0);
@@ -60,7 +61,7 @@ int main() {
   const std::string wide = (d / "wide.bmp").string(), center = (d / "center.bmp").string();
   bmp(d / "wide.bmp", 3, 0, 0, 0, 16, 8); bmp(d / "center.bmp", 1, 0, 0, 0, 8, 8);
   if (msf::verifyImagePair(wide, center, true, 90.0, kThr) < kThr) return 8;
-  fs::remove_all(d, ec);
+  removeTestPath(d, ec);
   std::cout << "image_verify=ok\n";
   return 0;
 }

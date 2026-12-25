@@ -1,6 +1,7 @@
 // L3 SSIM cell verification: frame_ssim() behavior plus the Hamming-gate
 // fallback contract of video_similarity() (no thumbs == legacy scoring).
 #include "video_fingerprint.h"
+#include "test_support.h"
 #include "gpu_backend.h"
 #include <cmath>
 #include <iostream>

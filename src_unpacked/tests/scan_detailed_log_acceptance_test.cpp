@@ -21,6 +21,7 @@
 // rendering of the dialog (headless environment).
 
 #include "mainwindow.h"
+#include "test_support.h"
 #include "scan_worker.h"
 #include "dataset_fingerprint.h"
 
@@ -72,8 +73,8 @@ int main(int argc, char** argv) {
   QApplication app(argc, argv);
   namespace fs = std::filesystem;
   std::error_code ec;
-  auto d = fs::temp_directory_path() / "msf_detailed_log_accept";
-  fs::remove_all(d, ec);
+  auto d = testWorkPath("msf_detailed_log_accept");
+  removeTestPath(d, ec);
   fs::create_directories(d / "media", ec);
   fs::create_directories(d / "settings", ec);
   for (int i = 0; i < 4; ++i)
@@ -269,7 +270,7 @@ int main(int argc, char** argv) {
   if (w.testSaveDetailedLog(QString::fromStdString((d / "no_such_dir" / "x.json").string())))
     return fail("unwritable save path reported success");
 
-  fs::remove_all(d, ec);
+  removeTestPath(d, ec);
   std::cout << "detailed_log_acceptance=ok groups=1 purpose=UserDiagnostic save=ok\n";
   return 0;
 }

@@ -2,6 +2,7 @@
 // faithful reconstruction of the per-mode state that S2 produced.
 
 #include <cstdio>
+#include "test_support.h"
 #include <filesystem>
 #include <fstream>
 #include <string>
@@ -22,9 +23,9 @@ void chk(bool ok, const std::string& what) {
 namespace fs = std::filesystem;
 
 fs::path scratchJournal() {
-    const fs::path p = fs::temp_directory_path() / "msf_s3_journal_test";
+    const fs::path p = testWorkPath("msf_s3_journal_test");
     std::error_code ec;
-    fs::remove_all(p, ec);
+    removeTestPath(p, ec);
     fs::create_directories(p, ec);
     return p;
 }
@@ -390,7 +391,7 @@ int main() {
     }
 
     std::error_code ec;
-    fs::remove_all(dir, ec);
+    removeTestPath(dir, ec);
     std::printf("\nbenchmark_journal_selfcheck=%s checks=%d\n", gFails ? "FAIL" : "ok", gChecks);
     return gFails ? 1 : 0;
 }

@@ -4,6 +4,7 @@
 // scanned source folder, and that separation is itself asserted.
 
 #include <cstdio>
+#include "test_support.h"
 #include <ctime>
 #include <filesystem>
 #include <string>
@@ -24,9 +25,9 @@ void chk(bool ok, const std::string& what) {
 namespace fs = std::filesystem;
 
 fs::path scratchRoot() {
-    const fs::path p = fs::temp_directory_path() / "msf_s3_store_test";
+    const fs::path p = testWorkPath("msf_s3_store_test");
     std::error_code ec;
-    fs::remove_all(p, ec);
+    removeTestPath(p, ec);
     fs::create_directories(p, ec);
     return p;
 }
@@ -189,7 +190,7 @@ int main() {
     }
 
     std::error_code ec0;
-    fs::remove_all(root, ec0);
+    removeTestPath(root, ec0);
 
     // ---- UTC stamp honesty --------------------------------------------------
     // benchmarkNowStamp() carries a literal `Z`, so it must read real UTC, not

@@ -1,12 +1,13 @@
 // Disk thumbnail-cache regression test: put/get round-trip, stale-entry
 // rejection on size/mtime change, and prune of index-orphaned rows.
 #include "database.h"
+#include "test_support.h"
 #include <filesystem>
 #include <iostream>
 int main() {
   namespace fs = std::filesystem;
-  auto d = fs::temp_directory_path() / "msf_thumb_test";
-  std::error_code ec; fs::remove_all(d, ec); fs::create_directories(d, ec);
+  auto d = testWorkPath("msf_thumb_test");
+  std::error_code ec; removeTestPath(d, ec); fs::create_directories(d, ec);
   const std::string dbp = (d / "index.sqlite").string();
   msf::Database db;
   if (!db.open(dbp) || !db.initialize()) return 1;
@@ -25,7 +26,7 @@ int main() {
   if (!db.getThumb("a.jpg", 100, 1000, got)) return 9;
   if (db.getThumb("gone.jpg", 50, 500, got)) return 10;
   db.close();
-  fs::remove_all(d, ec);
+  removeTestPath(d, ec);
   std::cout << "thumb_cache=ok\n";
   return 0;
 }

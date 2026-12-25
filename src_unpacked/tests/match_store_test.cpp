@@ -1,10 +1,11 @@
 #include "database.h"
+#include "test_support.h"
 #include <filesystem>
 #include <iostream>
 #include <algorithm>
 int main(){
-    const auto p=(std::filesystem::temp_directory_path()/"msf_match_store_test.sqlite").string();
-    std::filesystem::remove(p);
+    const auto p=(testWorkPath("msf_match_store_test.sqlite")).string();
+    removeTestPath(p);
     msf::Database db; if(!db.open(p)||!db.initialize()) return 1;
     // Round-trip on a fresh database.
     std::vector<msf::StoredMatch> in{
@@ -34,6 +35,6 @@ int main(){
     if(!db.loadMatches().empty()) return 11;
     std::cout<<"match_store=ok\n";
     db.close();
-    std::filesystem::remove(p);
+    removeTestPath(p);
     return 0;
 }

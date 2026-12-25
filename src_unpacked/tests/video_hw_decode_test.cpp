@@ -44,7 +44,7 @@ static bool sameFingerprint(const msf::VideoFingerprint& a,
 
 int main(int argc, char** argv) {
   std::error_code ec;
-  const auto d = fs::path("D:/Temp/OpenCodeWork/msf_video_hw");
+  const auto d = testWorkPath("msf_video_hw");
   fs::create_directories(d, ec);
   const bool useArg = argc > 1;
   const std::string clip = useArg ? std::string(argv[1]) : (d / "clip.mp4").string();

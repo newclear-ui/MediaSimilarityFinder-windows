@@ -6,6 +6,7 @@
 // Filenames below spell "test" in Korean via explicit UTF-8 byte escapes so
 // the test is independent of the compiler's source-file encoding.
 #include "database.h"
+#include "test_support.h"
 #include "dataset_fingerprint.h"
 #include "image_verify.h"
 #include "media_pipeline.h"
@@ -44,8 +45,8 @@ static void writePgm(const fs::path& p) {
   for (int i = 0; i < 64; i++) f.put((char)((i % 8) < 4 ? 20 : 220));
 }
 int main() {
-  auto d = fs::temp_directory_path() / "msf_unicode_test";
-  std::error_code ec; fs::remove_all(d, ec); fs::create_directories(d, ec);
+  auto d = testWorkPath("msf_unicode_test");
+  std::error_code ec; removeTestPath(d, ec); fs::create_directories(d, ec);
   const fs::path bmp = kofile(d, ".bmp");
   const fs::path pgm = kofile(d, ".pgm");
   const fs::path dbp = kofile(d, ".sqlite");
@@ -130,7 +131,7 @@ int main() {
       if (eng.loadMatches().size() < 1) return 10;
     }
   }
-  fs::remove_all(d, ec);
+  removeTestPath(d, ec);
   std::cout << "unicode_path=ok\n";
   return 0;
 }

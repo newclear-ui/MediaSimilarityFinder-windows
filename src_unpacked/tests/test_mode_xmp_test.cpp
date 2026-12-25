@@ -16,6 +16,7 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
+#include "test_support.h"
 #include <objbase.h>
 #include <wincodec.h>
 #include <wrl/client.h>
@@ -296,8 +297,8 @@ int main(int argc, char** argv) {
     QCoreApplication app(argc, argv);
     namespace fs = std::filesystem;
     std::error_code ec;
-    const auto work = fs::temp_directory_path() / "msf_test_mode_xmp";
-    fs::remove_all(work, ec);
+    const auto work = testWorkPath("msf_test_mode_xmp");
+    removeTestPath(work, ec);
     fs::create_directories(work / "media", ec);
     fs::create_directories(work / "app", ec);
     const std::string bmp = (work / "media" / "base.bmp").string();
@@ -315,7 +316,7 @@ int main(int argc, char** argv) {
     make("b1.jpg", {xmpApp1("6")});
     make("c1.jpg", {exifApp1(6), xmpApp1("1")});
     make("d1.jpg", {xmpApp1("banana")});
-    fs::remove(work / "media" / "base.bmp", ec);
+    removeTestPath(work / "media" / "base.bmp", ec);
     const QString root = QString::fromStdString((work / "media").string());
     const QString appDir = QString::fromStdString((work / "app").string());
 
@@ -373,7 +374,7 @@ int main(int argc, char** argv) {
     }
     chk(scratchIndexFound, "Test Mode wrote its index inside scratch, not production");
 
-    fs::remove_all(work, ec);
+    removeTestPath(work, ec);
     std::cout << "test_mode_xmp_selfcheck=" << (gOk ? "ok" : "FAIL") << "\n";
     return gOk ? 0 : 1;
 #else

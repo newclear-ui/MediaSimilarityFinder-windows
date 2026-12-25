@@ -2,8 +2,9 @@
 //
 // Generates one short 4K 30 fps clip per codec with an encoder-capable ffmpeg
 // discovered on PATH (or MSF_TEST_FFMPEG), never assuming the first PATH hit has
-// software encoders. Writes the clips under D:/Temp/OpenCodeWork when available.
-// Then proves three things against the real production paths:
+// software encoders. Uses test_support's D:/Temp/OpenCodeWork work root with a
+// system-temp fallback on CI/other machines. Then proves three things against
+// the real production paths:
 //   1. Executor parity: framesAt96Plus32ExactSparse produces the same 96x96 and
 //      32x32 pixels and timestamps as the sequential framesAt96Plus32 sweep,
 //      in both default (hardware-first) and forced-software decode modes.
@@ -18,6 +19,7 @@
 // asserted unchanged. When ffmpeg or a software encoder is unavailable the
 // test returns 77 (CTest SKIP, environment-gated like other media fixtures).
 #include "../src/proc_capture.h"
+#include "test_support.h"
 #include "../src/video_decoder.h"
 #include "../src/video_sampling.h"
 #include "../src/video_sampling_planner.h"
@@ -186,15 +188,9 @@ struct ScanSnap {
 } // namespace
 
 int main() {
-#ifdef _WIN32
-    fs::path root;
-    if (fs::exists("D:/Temp/OpenCodeWork")) root = "D:/Temp/OpenCodeWork/msf_sparse_4k_test";
-    else root = fs::temp_directory_path() / "msf_sparse_4k_test";
-#else
-    fs::path root = fs::temp_directory_path() / "msf_sparse_4k_test";
-#endif
+    fs::path root = testWorkPath("msf_sparse_4k_test");
     std::error_code ec;
-    fs::remove_all(root, ec);
+    removeTestPath(root, ec);
     fs::create_directories(root / "media", ec);
 
     const std::string savedSampling = getEnv("MSF_VIDEO_SAMPLING");
@@ -214,7 +210,7 @@ int main() {
         setEnv("MSF_VIDEO_HW", savedHw);
         setEnv("MSF_VIDEO_ANCHOR", savedAnchor);
         setEnv("MSF_VIDEO_STRUCTURE", savedStructure);
-        fs::remove_all(root, ec);
+        removeTestPath(root, ec);
         return 77;
     }
     std::printf("ffmpeg=%s\n", gFfmpegPath.c_str());
@@ -252,7 +248,7 @@ int main() {
         setEnv("MSF_VIDEO_HW", savedHw);
         setEnv("MSF_VIDEO_ANCHOR", savedAnchor);
         setEnv("MSF_VIDEO_STRUCTURE", savedStructure);
-        fs::remove_all(root, ec);
+        removeTestPath(root, ec);
         return 77;
     }
 
@@ -453,7 +449,7 @@ int main() {
     setEnv("MSF_VIDEO_HW", savedHw);
     setEnv("MSF_VIDEO_ANCHOR", savedAnchor);
     setEnv("MSF_VIDEO_STRUCTURE", savedStructure);
-    fs::remove_all(root, ec);
+    removeTestPath(root, ec);
     std::printf("\nvideo_sparse_4k=%s checks=%d\n", gFails ? "FAIL" : "ok", gChecks);
     return gFails ? 1 : 0;
 }

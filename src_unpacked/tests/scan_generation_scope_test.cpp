@@ -88,9 +88,9 @@ int main() {
     std::error_code ec;
 
     // ---- D. image-only scans never touch the video generation. ----
-    const auto rootD = fs::temp_directory_path() / "msf_genscope_d";
-    const auto appD = fs::temp_directory_path() / "msf_genscope_d_app";
-    fs::remove_all(rootD, ec); fs::remove_all(appD, ec);
+    const auto rootD = testWorkPath("msf_genscope_d");
+    const auto appD = testWorkPath("msf_genscope_d_app");
+    removeTestPath(rootD, ec); removeTestPath(appD, ec);
     fs::create_directories(rootD, ec); fs::create_directories(appD, ec);
     for (int i = 0; i < 4; ++i) {
         if (!genClip(rootD / ("v" + std::to_string(i) + ".mp4"), 1, i)) {
@@ -134,12 +134,12 @@ int main() {
         check(readGeneration(dbD) == "0", "D3 leaves the video generation untouched");
         e.close();
     }
-    fs::remove_all(rootD, ec); fs::remove_all(appD, ec);
+    removeTestPath(rootD, ec); removeTestPath(appD, ec);
 
     // ---- E. ignored stale videos block promotion; unignore regrids. ----
-    const auto rootE = fs::temp_directory_path() / "msf_genscope_e";
-    const auto appE = fs::temp_directory_path() / "msf_genscope_e_app";
-    fs::remove_all(rootE, ec); fs::remove_all(appE, ec);
+    const auto rootE = testWorkPath("msf_genscope_e");
+    const auto appE = testWorkPath("msf_genscope_e_app");
+    removeTestPath(rootE, ec); removeTestPath(appE, ec);
     fs::create_directories(rootE, ec); fs::create_directories(appE, ec);
     for (int i = 0; i < 3; ++i) {
         if (!genClip(rootE / ("v" + std::to_string(i) + ".mp4"), 1, i)) {
@@ -182,12 +182,12 @@ int main() {
         check(r.unchanged == 0, "E3 reuses nothing while unstamped");
         e.close();
     }
-    fs::remove_all(rootE, ec); fs::remove_all(appE, ec);
+    removeTestPath(rootE, ec); removeTestPath(appE, ec);
 
     // ---- F. stamp write failure keeps a valid scan and the old value. ----
-    const auto rootF = fs::temp_directory_path() / "msf_genscope_f";
-    const auto appF = fs::temp_directory_path() / "msf_genscope_f_app";
-    fs::remove_all(rootF, ec); fs::remove_all(appF, ec);
+    const auto rootF = testWorkPath("msf_genscope_f");
+    const auto appF = testWorkPath("msf_genscope_f_app");
+    removeTestPath(rootF, ec); removeTestPath(appF, ec);
     fs::create_directories(rootF, ec); fs::create_directories(appF, ec);
     for (int i = 0; i < 2; ++i) {
         if (!genClip(rootF / ("v" + std::to_string(i) + ".mp4"), 1, i)) {
@@ -236,12 +236,12 @@ int main() {
         check(readGeneration(dbF) == std::string(msf::MediaSearchEngine::kSamplingGeneration) + ":" + msf::VideoPolicy().policyId(), "F2 stamp recovers once writable");
         e.close();
     }
-    fs::remove_all(rootF, ec); fs::remove_all(appF, ec);
+    removeTestPath(rootF, ec); removeTestPath(appF, ec);
 
     // ---- G. DB error with the cancel flag set is Failed, not Cancelled. ----
-    const auto rootG = fs::temp_directory_path() / "msf_genscope_g";
-    const auto appG = fs::temp_directory_path() / "msf_genscope_g_app";
-    fs::remove_all(rootG, ec); fs::remove_all(appG, ec);
+    const auto rootG = testWorkPath("msf_genscope_g");
+    const auto appG = testWorkPath("msf_genscope_g_app");
+    removeTestPath(rootG, ec); removeTestPath(appG, ec);
     fs::create_directories(rootG, ec); fs::create_directories(appG, ec);
     for (int i = 0; i < 3; ++i) {
         if (!genClip(rootG / ("v" + std::to_string(i) + ".mp4"), 1, i)) {
@@ -294,7 +294,7 @@ int main() {
         check(r.analyzed == 3, "G2 analyzes everything fresh (exact)");
         e.close();
     }
-    fs::remove_all(rootG, ec); fs::remove_all(appG, ec);
+    removeTestPath(rootG, ec); removeTestPath(appG, ec);
 
     std::cout << "generation_scope_selfcheck=" << (gOk ? "ok" : "FAILED")
               << " checks=" << gChecks << "\n";

@@ -18,6 +18,7 @@
 // Usage: msf_video_sampling_e2e_test <datasetRoot> <scratchAppDir> [repeats]
 
 #include <cstdio>
+#include "test_support.h"
 #include <cstdlib>
 #include <cstring>
 #include <string>
@@ -56,7 +57,7 @@ RunResult runScan(const std::string& root, const std::string& app) {
     // A distinct app dir keeps every index cold. Reusing one would let run 2+
     // skip analysis entirely and turn the measurement into a no-op.
     std::error_code ec;
-    std::filesystem::remove_all(msf::path_from_utf8(app), ec);
+    removeTestPath(msf::path_from_utf8(app), ec);
     std::filesystem::create_directories(msf::path_from_utf8(app), ec);
 
     msf::MediaSearchEngine engine;
@@ -78,7 +79,7 @@ RunResult runScan(const std::string& root, const std::string& app) {
                                    f.crop9x16, f.mirrorCrop4x3, f.mirrorCrop1x1, f.mirrorCrop9x16};
         r.videoPaths.push_back(key);
     }
-    std::filesystem::remove_all(msf::path_from_utf8(app), ec);
+    removeTestPath(msf::path_from_utf8(app), ec);
     return r;
 }
 

@@ -11,6 +11,7 @@
 // (e.g. missing organization/application names -> AccessError -> nothing
 // persists, which is exactly the bug this guards against).
 #include "mainwindow.h"
+#include "test_support.h"
 #include <QApplication>
 #include <QCheckBox>
 #include <QComboBox>

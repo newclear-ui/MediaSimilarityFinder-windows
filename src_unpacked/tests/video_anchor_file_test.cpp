@@ -40,8 +40,8 @@ static int run(const std::string& c) { return runTestCommand(c.c_str()); }
 
 int main() {
   std::error_code ec;
-  const auto d = fs::path("D:/Temp/OpenCodeWork/msf_anchor_file");
-  fs::remove_all(d, ec);
+  const auto d = testWorkPath("msf_anchor_file");
+  removeTestPath(d, ec);
   fs::create_directories(d, ec);
   const std::string base = (d / "base.mp4").string();
   const std::string lead = (d / "lead.mp4").string();
@@ -194,7 +194,7 @@ int main() {
     check(!st.anchorBuilt, "disarmed no stats");
   }
   setEnv("MSF_VIDEO_ANCHOR", nullptr);
-  fs::remove_all(d, ec);
+  removeTestPath(d, ec);
   if (fails == 0) std::cout << "video_anchor_file=ok\n";
   return fails == 0 ? 0 : 1;
 }

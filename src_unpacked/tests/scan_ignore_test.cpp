@@ -1,4 +1,5 @@
 #include "media_search_engine.h"
+#include "test_support.h"
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -9,8 +10,8 @@ static void img(const std::filesystem::path& p, int high) {
 }
 int main() {
   namespace fs = std::filesystem;
-  auto d = fs::temp_directory_path() / "msf_ignore_test";
-  std::error_code ec; fs::remove_all(d, ec); fs::create_directories(d, ec);
+  auto d = testWorkPath("msf_ignore_test");
+  std::error_code ec; removeTestPath(d, ec); fs::create_directories(d, ec);
   img(d / "a.jpg", 220); img(d / "b.jpg", 200); img(d / "c.jpg", 20);
   msf::MediaSearchEngine e;
   if (!e.openIndex((d / "index.sqlite").string())) return 1;
@@ -32,7 +33,7 @@ int main() {
   for (const auto& f : e.files())
     if (f.path == victim) return 7;
   e.close();
-  fs::remove_all(d, ec);
+  removeTestPath(d, ec);
   std::cout << "scan_ignore=ok\n";
   return 0;
 }

@@ -23,8 +23,8 @@ static void bmpRed(const std::filesystem::path& p) {
 }
 int main() {
   namespace fs = std::filesystem;
-  auto d = fs::temp_directory_path() / "msf_color_test";
-  std::error_code ec; fs::remove_all(d, ec); fs::create_directories(d, ec);
+  auto d = testWorkPath("msf_color_test");
+  std::error_code ec; removeTestPath(d, ec); fs::create_directories(d, ec);
 #ifdef _WIN32
   // WIC BGRA lane: solid red must come back red, not gray.
   const std::string rp = (d / "red.bmp").string(); bmpRed(d / "red.bmp");
@@ -52,7 +52,7 @@ int main() {
   std::string gen = "ffmpeg -hide_banner -loglevel error -y -f lavfi -i testsrc=size=160x90:rate=10:duration=3 -c:v mpeg4 -pix_fmt yuv420p \"" + vp + "\"";
   if (runTestCommand(gen.c_str()) != 0) {
     if (!ffmpegLaneRequired) {
-      fs::remove_all(d, ec);
+      removeTestPath(d, ec);
       std::cout << "color_thumb=ok wic=ok ffmpeg_lane=skip (no-ffmpeg build, no CLI)\n";
       return 0;
     }
@@ -61,7 +61,7 @@ int main() {
   msf::VideoDecoder dec;
   if (!dec.open(vp)) {
     if (!ffmpegLaneRequired) {
-      fs::remove_all(d, ec);
+      removeTestPath(d, ec);
       std::cout << "color_thumb=ok wic=ok ffmpeg_lane=skip (no-ffmpeg build, no decode lane)\n";
       return 0;
     }
@@ -74,7 +74,7 @@ int main() {
     // (frameAtColor returns false by design), so this is a configuration
     // capability gap, not a product defect (brief R1).
     if (!ffmpegLaneRequired) {
-      fs::remove_all(d, ec);
+      removeTestPath(d, ec);
       std::cout << "color_thumb=ok wic=ok ffmpeg_lane=skip (no-ffmpeg build, frame lane unavailable)\n";
       return 0;
     }
@@ -89,7 +89,7 @@ int main() {
     if (mx - mn > 60) ++colorful;
   }
   if (colorful * 20 < m) { std::cerr << "colorful pixels " << colorful << "/" << m << "\n"; return 8; }
-  fs::remove_all(d, ec);
+  removeTestPath(d, ec);
   std::cout << "color_thumb=ok wic=ok ffmpeg=ok\n";
   return 0;
 }

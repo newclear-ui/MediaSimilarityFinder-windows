@@ -3,6 +3,7 @@
 // file must end up selected), case B re-invokes with the window already open
 // (the same window must be reused: no new window, same HWND, still selected).
 #include "mainwindow.h"
+#include "test_support.h"
 #include <QApplication>
 #include <QTemporaryDir>
 #include <QFile>

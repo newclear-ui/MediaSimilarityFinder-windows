@@ -11,6 +11,7 @@
 // layout settles. No explicit doItemsLayout() calls: they would mask a
 // layout that never completes on its own.
 #include "mainwindow.h"
+#include "test_support.h"
 #include <QApplication>
 #include <QComboBox>
 #include <QElapsedTimer>
@@ -200,8 +201,8 @@ int main(int argc, char** argv) {
   // ---- REAL path: MainWindow + fixture scan, viewBox-driven transitions ----
   namespace fs = std::filesystem;
   std::error_code ec;
-  const auto d = fs::temp_directory_path() / "msf_viewmode_probe";
-  fs::remove_all(d, ec);
+  const auto d = testWorkPath("msf_viewmode_probe");
+  removeTestPath(d, ec);
   fs::create_directories(d / "media", ec);
   fs::create_directories(d / "settings", ec);
   for (int i = 0; i < 40; ++i) {
@@ -427,7 +428,7 @@ int main(int argc, char** argv) {
   }
   }
 
-  fs::remove_all(d, ec);
+  removeTestPath(d, ec);
   std::cout << "viewmode_selfcheck=" << (gOk ? "ok" : "FAILED")
             << " checks=" << gChecks << "\n";
   if (rc == 0 && gOk) std::cout << "viewmode_roundtrip=ok\n";

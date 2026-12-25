@@ -1,4 +1,5 @@
 #include "gpu_backend.h"
+#include "test_support.h"
 #include <iostream>
 #include <string>
 int main(){

@@ -11,6 +11,7 @@
 // isCancelled wiring feeds.
 
 #include <cstdio>
+#include "test_support.h"
 #include <filesystem>
 #include <fstream>
 #include <string>
@@ -77,9 +78,9 @@ int main() {
     {
         // A temporary storage root so the collision walk can be exercised without
         // touching the product's real benchmark storage.
-        const auto root = std::filesystem::temp_directory_path() / "msf_s5_suiteid_test";
+        const auto root = testWorkPath("msf_s5_suiteid_test");
         std::error_code ec;
-        std::filesystem::remove_all(root, ec);
+        removeTestPath(root, ec);
         const std::string appdata = root.string();
         std::string err;
 
@@ -147,9 +148,9 @@ int main() {
         // product's real benchmark storage. The journal below is the smallest
         // shape replayJournal() accepts: one run_started plus its terminal
         // record (field spellings follow benchmark_journal_test's fixtures).
-        const auto root = std::filesystem::temp_directory_path() / "msf_s5_recover_test";
+        const auto root = testWorkPath("msf_s5_recover_test");
         std::error_code ec;
-        std::filesystem::remove_all(root, ec);
+        removeTestPath(root, ec);
         const std::string appdata = root.string();
 
         msf::ConsoleBenchmarkRecoverOptions bad{};
@@ -234,7 +235,7 @@ int main() {
                 "recovery under a held lock is refused");
         }
 
-        std::filesystem::remove_all(root, ec);
+        removeTestPath(root, ec);
     }
 
     std::printf("\nconsole_benchmark_cli_selfcheck=%s checks=%d\n", gFails ? "FAIL" : "ok", gChecks);

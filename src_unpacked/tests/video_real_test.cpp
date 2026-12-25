@@ -5,7 +5,7 @@
 #include <filesystem>
 #include <cstdlib>
 #include <iostream>
- int main(){auto d=std::filesystem::temp_directory_path()/"msf_real_video";std::filesystem::remove_all(d);std::filesystem::create_directories(d);auto a=(d/"a.mp4").string(),b=(d/"b.mp4").string();
+ int main(){auto d=testWorkPath("msf_real_video");removeTestPath(d);std::filesystem::create_directories(d);auto a=(d/"a.mp4").string(),b=(d/"b.mp4").string();
  std::string cmd="ffmpeg -hide_banner -loglevel error -y -f lavfi -i testsrc=size=128x96:rate=10:duration=8 -c:v mpeg4 -pix_fmt yuv420p \""+a+"\"";if(runTestCommand(cmd.c_str())!=0)return 1;std::filesystem::copy_file(a,b);msf::GpuBackend gpu;const bool gpuAvailable=gpu.available();msf::VideoFingerprintEngine eng;msf::VideoFingerprint va,vb;msf::VideoBuildStats stats;if(!eng.build(a,va,gpuAvailable?&gpu:nullptr,nullptr,&stats)||!eng.build(b,vb,gpuAvailable?&gpu:nullptr,nullptr,nullptr))return 2;if(gpuAvailable&&!stats.gpuUsed)return 5;
  // 0.9.4.156 (V workstream): Auto short-form 5 s on the 8 s clip -> 3 probe
  // timestamps ([0,5,8]); the 8.0 target has no decoded frame at/after it, so 2
@@ -31,5 +31,5 @@
    msf::VideoFingerprint ve; msf::VideoBuildStats st4;
    if(!eng.build(a,ve,nullptr,nullptr,&st4))return 8;
    if(st4.decodedFrames!=0||ve.hashes.size()!=2)return 8; }
- double sim=msf::video_similarity(va,vb);if(sim<99.9)return 4;std::cout<<"real_video_decode=ok\nframes="<<va.hashes.size()<<" decoded="<<stats.decodedFrames<<" sampled="<<stats.sampledFrames<<"\nsimilarity="<<sim<<"\ninterval="<<msf::sampling_interval(8)<<"\ngpu_video_hash="<<(stats.gpuUsed?"yes":"no")<<"\ngpu_hash_ms="<<stats.gpuMs<<"\n";std::filesystem::remove_all(d);return 0;}
+ double sim=msf::video_similarity(va,vb);if(sim<99.9)return 4;std::cout<<"real_video_decode=ok\nframes="<<va.hashes.size()<<" decoded="<<stats.decodedFrames<<" sampled="<<stats.sampledFrames<<"\nsimilarity="<<sim<<"\ninterval="<<msf::sampling_interval(8)<<"\ngpu_video_hash="<<(stats.gpuUsed?"yes":"no")<<"\ngpu_hash_ms="<<stats.gpuMs<<"\n";removeTestPath(d);return 0;}
 

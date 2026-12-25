@@ -6,7 +6,7 @@
 
 <!-- BEGIN GENERATED VERSION INDEX -->
 
-## 전체 버전 인덱스 (0.9.4.0 – 0.9.4.190)
+## 전체 버전 인덱스 (0.9.4.0 – 0.9.4.191)
 
 > `docs/build-history/` 의 각 버전 파일 제목에서 자동 생성한다. 직접 편집하지 않는다.
 > 재생성: `pwsh -NoProfile -File scripts/gen_version_index.ps1` (검사만: `-Check`).
@@ -205,6 +205,7 @@
 | [0.9.4.188](build-history/0.9.4.188.ko.md) | 검증 자동화·규칙 스크립트 정합성·문서 드리프트 정리 |
 | [0.9.4.189](build-history/0.9.4.189.ko.md) | 규칙 정합성·빌드 신뢰성 정리 |
 | [0.9.4.190](build-history/0.9.4.190.ko.md) | 테스트 하네스 process 안전화·sparse 경계 검증 |
+| [0.9.4.191](build-history/0.9.4.191.ko.md) | 테스트 작업 루트·정리 경로 가드 정책 |
 
 <!-- END GENERATED VERSION INDEX -->
 

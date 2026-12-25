@@ -6,6 +6,7 @@
 // (same pattern as gpu_backend_policy_test). No absolute performance
 // values asserted: machine speeds vary.
 #include "calibration.h"
+#include "test_support.h"
 #include "profile.h"
 #include <ctime>
 #include <filesystem>
@@ -28,7 +29,7 @@ msf::ProfileIdentity testIdentity() {
   return id;
 }
 std::string tmpIni(const char* name) {
-  auto d = std::filesystem::temp_directory_path() / "msf_calib_test";
+  auto d = testWorkPath("msf_calib_test");
   std::error_code ec;
   std::filesystem::create_directories(d, ec);
   return (d / name).string();
@@ -68,7 +69,7 @@ int main() {
     const auto r = c.run(cfg, nullptr);
     const std::string path = tmpIni("calib-created.ini");
     std::error_code ec;
-    std::filesystem::remove(path, ec);
+    removeTestPath(path, ec);
     msf::ProfileStore w;
     w.setProfile(r.profile);
     check(w.save(path), "reload-save");
@@ -161,7 +162,7 @@ int main() {
     // Consistent update: metrics replaced, confidence stepped, record kept.
     const std::string path = tmpIni("calib-update.ini");
     std::error_code ec;
-    std::filesystem::remove(path, ec);
+    removeTestPath(path, ec);
     msf::ProfileStore s;
     msf::PerformanceProfile p;
     msf::ProfileIdentity id = testIdentity();
@@ -245,7 +246,7 @@ int c4checks() {
     // no-write rule, reload identical.
     const std::string path = tmpIni("calib-keep.ini");
     std::error_code ec;
-    std::filesystem::remove(path, ec);
+    removeTestPath(path, ec);
     msf::ProfileStore s;
     msf::PerformanceProfile p;
     p.identity = testIdentity();

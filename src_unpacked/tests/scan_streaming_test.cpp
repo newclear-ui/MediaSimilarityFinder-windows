@@ -6,6 +6,7 @@
 // matches stream during the scan, and they survive in a fresh engine handle
 // (the "previous results reappear" path). QCoreApplication suffices (no GUI).
 #include "mainwindow.h"
+#include "test_support.h"
 #include "scan_worker.h"
 #include "media_search_engine.h"
 #include <QCoreApplication>
@@ -35,8 +36,8 @@ static void bmp(const std::filesystem::path& p) {
 int main(int argc, char** argv) {
   QCoreApplication app(argc, argv);
   namespace fs = std::filesystem;
-  auto d = fs::temp_directory_path() / "msf_stream_test";
-  std::error_code ec; fs::remove_all(d, ec);
+  auto d = testWorkPath("msf_stream_test");
+  std::error_code ec; removeTestPath(d, ec);
   fs::create_directories(d / "media", ec); fs::create_directories(d / "appdir", ec);
   for (int i = 0; i < 4; ++i) bmp(d / "media" / ("dup" + std::to_string(i) + ".bmp"));
   { std::ofstream f(d / "media" / "notes.txt"); f << "not media: must not count"; }
@@ -94,7 +95,7 @@ int main(int argc, char** argv) {
     if (!walkerFailed) { std::cerr << "walker exception was not reported\n"; return 10; }
   }
 
-  fs::remove_all(d, ec);
+  removeTestPath(d, ec);
   std::cout << "scan_streaming=ok streamed=" << pending.size() << " stored=" << stored.size() << "\n";
   return 0;
 }

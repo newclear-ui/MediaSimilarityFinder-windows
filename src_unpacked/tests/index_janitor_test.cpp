@@ -4,6 +4,7 @@
 // directories behind. The janitor removes them once meaningless for 7+ days.
 // Pure filesystem logic under fake clocks plus one temp-dir sweep; no scan.
 #include "index_janitor.h"
+#include "test_support.h"
 
 #include <chrono>
 #include <cstdio>
@@ -91,8 +92,8 @@ int main() {
 
     // End-to-end sweep on a temp app dir.
     std::error_code ec;
-    const fs::path app = fs::temp_directory_path() / "msf_janitor_test";
-    fs::remove_all(app, ec);
+    const fs::path app = testWorkPath("msf_janitor_test");
+    removeTestPath(app, ec);
     const fs::path idx = app / "Index";
     const std::string goneRoot = (app / "nope-root").string();
     const std::string liveRoot = (app / "live-root").string();
@@ -126,7 +127,7 @@ int main() {
     check(fs::exists(scratch / "newleaf", ec), "fresh scratch kept");
     check(!fs::exists(idx / "old1", ec), "stale index gone");
     check(!fs::exists(scratch / "oldleaf", ec), "old scratch gone");
-    fs::remove_all(app, ec);
+    removeTestPath(app, ec);
     std::cout << "janitor_selfcheck=" << (gOk ? "ok" : "FAILED")
               << " checks=" << gChecks << "\n";
     return gOk ? 0 : 1;

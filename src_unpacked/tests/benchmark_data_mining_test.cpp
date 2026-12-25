@@ -11,6 +11,7 @@
 // the real BenchmarkJournalWriter, so the fixtures are the same bytes S3 writes.
 
 #include <cstdio>
+#include "test_support.h"
 #include <filesystem>
 #include <fstream>
 #include <string>
@@ -41,9 +42,9 @@ void chk(bool ok, const std::string& what) {
 }
 
 fs::path scratchRoot() {
-    const fs::path d = fs::temp_directory_path() / "msf_s6_ingest_test";
+    const fs::path d = testWorkPath("msf_s6_ingest_test");
     std::error_code ec;
-    fs::remove_all(d, ec);
+    removeTestPath(d, ec);
     fs::create_directories(d);
     return d;
 }
@@ -234,7 +235,7 @@ int main(int argc, char** argv) {
 
     // ---- empty root ---------------------------------------------------------
     {
-        const auto r = msf::ingestBenchmarks(path_to_utf8(fs::temp_directory_path() / "msf_s6_absent_root"));
+        const auto r = msf::ingestBenchmarks(path_to_utf8(testWorkPath("msf_s6_absent_root")));
         chk(r.journalsDiscovered == 0, "a missing storage root yields no journals, not an error");
         chk(r.runs.empty() && r.runsAccepted == 0, "  and no runs");
     }
@@ -534,7 +535,7 @@ int main(int argc, char** argv) {
     }
 
     std::error_code ec;
-    fs::remove_all(root, ec);
+    removeTestPath(root, ec);
     std::printf("\nbenchmark_data_mining_selfcheck=%s checks=%d\n", gFails ? "FAIL" : "ok", gChecks);
     return gFails ? 1 : 0;
 }

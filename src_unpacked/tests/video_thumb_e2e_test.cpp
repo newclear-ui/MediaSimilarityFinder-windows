@@ -14,8 +14,8 @@
 int main(int argc, char** argv) {
   QCoreApplication app(argc, argv);
   namespace fs = std::filesystem;
-  auto d = fs::temp_directory_path() / "msf_video_thumb_e2e";
-  std::error_code ec; fs::remove_all(d, ec);
+  auto d = testWorkPath("msf_video_thumb_e2e");
+  std::error_code ec; removeTestPath(d, ec);
   fs::create_directories(d / "media", ec); fs::create_directories(d / "appdir", ec);
   const std::string clip = (d / "media" / "clip.mp4").string();
   std::string c1 = "ffmpeg -hide_banner -loglevel error -y -f lavfi -i testsrc=size=160x90:rate=10:duration=8 -c:v mpeg4 -pix_fmt yuv420p \"" + clip + "\"";
@@ -41,7 +41,7 @@ int main(int argc, char** argv) {
   if (!store2.ensureOpen(ad, root)) { std::cerr << "thumb store reopen failed\n"; return 6; }
   msf::StoredThumb st2 = store2.fetch(clip, 128, []() { return msf::RawArt{}; });
   if (!st2.ok || st2.jpeg.empty()) { std::cerr << "disk-cached thumb not served\n"; return 7; }
-  fs::remove_all(d, ec);
+  removeTestPath(d, ec);
   std::cout << "video_thumb_e2e=ok bytes=" << st.jpeg.size() << "\n";
   return 0;
 }

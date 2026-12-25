@@ -18,6 +18,7 @@
 // Signal emission (sliderPressed/Released) and synthetic key events drive
 // the same handlers as real input; only the rebuild is gated, never input.
 #include "mainwindow.h"
+#include "test_support.h"
 #include <QApplication>
 #include <QComboBox>
 #include <QDialog>
@@ -120,8 +121,8 @@ int main(int argc, char** argv) {
     std::cout << std::unitbuf;
     namespace fs = std::filesystem;
     std::error_code ec;
-    auto d = fs::temp_directory_path() / "msf_scroll_test";
-    fs::remove_all(d, ec);
+    auto d = testWorkPath("msf_scroll_test");
+    removeTestPath(d, ec);
     fs::create_directories(d / "media", ec);
     fs::create_directories(d / "settings", ec);
     static constexpr int kGroups = 120;
@@ -988,7 +989,7 @@ int main(int argc, char** argv) {
         }
     }
 
-    fs::remove_all(d, ec);
+    removeTestPath(d, ec);
     std::cout << "scroll_regression_selfcheck=" << (gOk ? "ok" : "FAILED")
               << " checks=" << gChecks << "\n";
     return gOk ? 0 : 1;

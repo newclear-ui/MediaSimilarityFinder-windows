@@ -1,11 +1,12 @@
 #include "media_search_engine.h"
+#include "test_support.h"
 #include <cassert>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
 int main(){
- auto d=std::filesystem::temp_directory_path()/"msf_report_test";
- std::filesystem::remove_all(d); std::filesystem::create_directories(d);
+ auto d=testWorkPath("msf_report_test");
+ removeTestPath(d); std::filesystem::create_directories(d);
  std::ofstream(d/"a.jpg")<<"not image";
  std::ofstream(d/"b.jpg")<<"not image";
  msf::MediaSearchEngine e; if(!e.openIndex((d/"index.sqlite").string())) return 1;
@@ -26,5 +27,5 @@ int main(){
  if(r3.matches.size()>1) return 6;
  if(all!=r3.candidates && all>0) return 7;
  std::cout<<"search_report=ok\nstreamed="<<streamed<<"\ncompact="<<compact<<"\nall_matches="<<all<<"\n";
- e.close(); std::filesystem::remove_all(d); return 0;
+ e.close(); removeTestPath(d); return 0;
 }

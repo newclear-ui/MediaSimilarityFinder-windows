@@ -1,4 +1,5 @@
 #include "media_search_engine.h"
+#include "test_support.h"
 #include "benchmark.h"
 #include "dataset_fingerprint.h"
 #include "path_utils.h"
@@ -43,7 +44,7 @@ void writeBmp(const std::filesystem::path& p, int seed) {
 // same dataset and their fingerprints must match.
 void buildFixture(const std::filesystem::path& root) {
   std::error_code ec;
-  std::filesystem::remove_all(root, ec);
+  removeTestPath(root, ec);
   std::filesystem::create_directories(root / "images" / "exact", ec);
   std::filesystem::create_directories(root / "images" / "varied", ec);
   for (int g = 0; g < 12; ++g) {
@@ -65,7 +66,7 @@ void buildFixture(const std::filesystem::path& root) {
 int main(int argc, char** argv) {
   namespace fs = std::filesystem;
   const bool external = argc >= 2;
-  const auto base = fs::temp_directory_path() / "msf_dataset_e2e";
+  const auto base = testWorkPath("msf_dataset_e2e");
   const fs::path mediaDir = external ? fs::path(msf::path_from_utf8(argv[1])) : (base / "media");
   const fs::path appDir = external ? fs::path(msf::path_from_utf8(argv[2])) : (base / "app");
   if (!external) {
@@ -167,7 +168,7 @@ int main(int argc, char** argv) {
 
   if (!external) {
     std::error_code ec;
-    fs::remove_all(base, ec);
+    removeTestPath(base, ec);
   }
   return rc;
 }

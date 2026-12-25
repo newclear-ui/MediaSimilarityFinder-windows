@@ -1,10 +1,11 @@
 #include "scanner.h"
+#include "test_support.h"
 #include "scan_pipeline.h"  // MediaKind
 #include <filesystem>
 #include <fstream>
 #include <iostream>
 int main(){
-  auto d=std::filesystem::temp_directory_path()/"msf_scan_test";std::filesystem::remove_all(d);std::filesystem::create_directories(d/"sub");
+  auto d=testWorkPath("msf_scan_test");removeTestPath(d);std::filesystem::create_directories(d/"sub");
   std::ofstream(d/"a.jpg")<<"image";std::ofstream(d/"sub"/"b.mp4")<<"video";std::ofstream(d/"ignore.txt")<<"no";
   // Uppercase and mixed-case extensions: isVideoPath() lowercases before comparing,
   // so these must classify the same way rather than becoming Unknown.
@@ -38,4 +39,4 @@ int main(){
   if(msf::Scanner::isVideoPath(d/"b.mp4")!=true)return 11;
 
   std::cout<<"scanner=ok\nmedia_files="<<v.size()<<"\nimages="<<images<<"\nvideos="<<videos<<"\n";
-  std::filesystem::remove_all(d);return 0;}
+  removeTestPath(d);return 0;}

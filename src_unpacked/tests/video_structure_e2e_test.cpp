@@ -16,8 +16,8 @@ namespace fs = std::filesystem;
 
 int main() {
   std::error_code ec;
-  const auto d = fs::path("D:/Temp/OpenCodeWork/msf_video_struct");
-  fs::remove_all(d, ec);
+  const auto d = testWorkPath("msf_video_struct");
+  removeTestPath(d, ec);
   fs::create_directories(d, ec);
   const std::string clip = (d / "bwb.mp4").string();
   // Black 3 s + white 2 s + black 3 s at 10 fps. Frame selection admits
@@ -58,7 +58,7 @@ int main() {
   unsetenv("MSF_VIDEO_STRUCTURE");
 #endif
   e.closePersistentCache();
-  fs::remove_all(d, ec);
+  removeTestPath(d, ec);
   std::cout << "video_structure_e2e=ok\n";
   return 0;
 }

@@ -1,4 +1,5 @@
 #include "index_manager.h"
+#include "test_support.h"
 #include "media_search_engine.h"
 #include <filesystem>
 #include <fstream>
@@ -6,11 +7,11 @@
 
 int main(){
     namespace fs=std::filesystem;
-    const auto base=fs::temp_directory_path()/"msf_index_manager_test";
+    const auto base=testWorkPath("msf_index_manager_test");
     const auto app=base/"app";
     const auto root1=base/"media1";
     const auto root2=base/"media2";
-    fs::remove_all(base); fs::create_directories(app); fs::create_directories(root1); fs::create_directories(root2);
+    removeTestPath(base); fs::create_directories(app); fs::create_directories(root1); fs::create_directories(root2);
 
     msf::IndexPaths a,b,c;
     if(!msf::IndexManager::resolve(app,root1,a)) return 1;
@@ -45,6 +46,6 @@ int main(){
               << "central_index=ok\n"
               << "target_folder_untouched=ok\n";
     engine.close(); parentEngine.close(); // Windows cannot remove open database files.
-    fs::remove_all(base);
+    removeTestPath(base);
     return 0;
 }

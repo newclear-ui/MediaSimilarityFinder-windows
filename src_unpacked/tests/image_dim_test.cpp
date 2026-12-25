@@ -59,8 +59,8 @@ void writePngHeader(const std::string& path, std::uint32_t w, std::uint32_t h) {
 
 int main() {
   namespace fs = std::filesystem;
-  auto d = fs::temp_directory_path() / "msf_dim_test";
-  std::error_code ec; fs::remove_all(d, ec); fs::create_directories(d, ec);
+  auto d = testWorkPath("msf_dim_test");
+  std::error_code ec; removeTestPath(d, ec); fs::create_directories(d, ec);
   const std::string jpg = (d / "t.jpg").string(), png = (d / "t.png").string();
   std::string g1 = "ffmpeg -hide_banner -loglevel error -y -f lavfi -i testsrc=size=160x90:rate=1:duration=1 -c:v mjpeg -frames:v 1 \"" + jpg + "\"";
   if (runTestCommand(g1.c_str()) != 0) {
@@ -80,7 +80,7 @@ int main() {
   const std::string tiny = (d / "tiny.png").string();
   { std::ofstream f(tiny, std::ios::binary); const unsigned char sig[8] = {137, 80, 78, 71, 13, 10, 26, 10}; f.write((const char*)sig, 8); }
   if (dec.dimensionsFast(tiny, w, h)) return 6;
-  fs::remove_all(d, ec);
+  removeTestPath(d, ec);
   std::cout << "image_dim=ok\n";
   return 0;
 }

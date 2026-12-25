@@ -1,4 +1,5 @@
 #include "database.h"
+#include "test_support.h"
 #include "media_search_engine.h"
 #include <filesystem>
 #include <fstream>
@@ -13,8 +14,8 @@ static void img(const std::filesystem::path& p, int high) {
 }
 int main() {
   namespace fs = std::filesystem;
-  auto d = fs::temp_directory_path() / "msf_cancel_test";
-  std::error_code ec; fs::remove_all(d, ec); fs::create_directories(d, ec);
+  auto d = testWorkPath("msf_cancel_test");
+  std::error_code ec; removeTestPath(d, ec); fs::create_directories(d, ec);
   for (int i = 0; i < 6; i++) img(d / ("c" + std::to_string(i) + ".jpg"), 200 - i);
   const std::string dbp = (d / "index.sqlite").string();
   msf::MediaSearchEngine e;
@@ -38,7 +39,7 @@ int main() {
   if (!r2.completed) return 6;
   if (e2.files().size() != 6) return 7;
   e2.close();
-  fs::remove_all(d, ec);
+  removeTestPath(d, ec);
   std::cout << "scan_cancel=ok\n";
   return 0;
 }

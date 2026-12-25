@@ -9,6 +9,7 @@
 // scan_workflow_test.
 
 #include <cstdio>
+#include "test_support.h"
 #include <filesystem>
 #include <fstream>
 #include <memory>
@@ -42,9 +43,9 @@ QCheckBox* cb(MainWindow& w, const char* name) { return w.findChild<QCheckBox*>(
 QPushButton* pb(MainWindow& w, const char* name) { return w.findChild<QPushButton*>(name); }
 
 fs::path scratch() {
-    const fs::path p = fs::temp_directory_path() / "msf_s4_ui_detailed_log_test";
+    const fs::path p = testWorkPath("msf_s4_ui_detailed_log_test");
     std::error_code ec;
-    fs::remove_all(p, ec);
+    removeTestPath(p, ec);
     fs::create_directories(p / "source", ec);
     return p;
 }
@@ -143,7 +144,7 @@ int main(int argc, char** argv) {
     QApplication::processEvents();
 
     std::error_code ec;
-    fs::remove_all(base, ec);
+    removeTestPath(base, ec);
     std::printf("\ngui_detailed_log_selfcheck=%s checks=%d\n", gFails ? "FAIL" : "ok", gChecks);
     return gFails ? 1 : 0;
 }

@@ -5,6 +5,7 @@
 // keeps the true pair, drops the bogus one, and stamps the current version.
 // A second call must be a no-op. Also covers semver ordering + db stamp.
 #include "media_search_engine.h"
+#include "test_support.h"
 #include "database.h"
 #include "index_manager.h"
 #include "path_utils.h"
@@ -31,8 +32,8 @@ static void bmp(const std::filesystem::path& p, int mode, unsigned char r, unsig
 }
 int main() {
   namespace fs = std::filesystem;
-  auto d = fs::temp_directory_path() / "msf_revalidate_test";
-  std::error_code ec; fs::remove_all(d, ec);
+  auto d = testWorkPath("msf_revalidate_test");
+  std::error_code ec; removeTestPath(d, ec);
   fs::create_directories(d / "media", ec); fs::create_directories(d / "appdir", ec);
   bmp(d / "media" / "a.bmp", 0, 255, 0, 0); bmp(d / "media" / "b.bmp", 0, 255, 0, 0);
   bmp(d / "media" / "c.bmp", 1, 0, 0, 0);
@@ -76,7 +77,7 @@ int main() {
   if (!e.revalidateMatches(nullptr, &kept, &dropped)) return 13;
   if (kept != 0 || dropped != 0) return 14;
   e.close();
-  fs::remove_all(d, ec);
+  removeTestPath(d, ec);
   std::cout << "match_revalidate=ok\n";
   return 0;
 }

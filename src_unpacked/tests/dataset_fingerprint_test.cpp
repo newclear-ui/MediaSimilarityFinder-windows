@@ -1,4 +1,5 @@
 #include "benchmark.h"
+#include "test_support.h"
 #include "dataset_fingerprint.h"
 #include "path_utils.h"
 #include <cstdint>
@@ -66,7 +67,7 @@ void writeBmp(const std::filesystem::path& p, int seed) {
 // the D8 dataset uses, so this test exercises the same structure.
 void buildFixture(const std::filesystem::path& root) {
   std::error_code ec;
-  std::filesystem::remove_all(root, ec);
+  removeTestPath(root, ec);
   std::filesystem::create_directories(root / "images" / "exact", ec);
   std::filesystem::create_directories(root / "images" / "varied", ec);
   for (int g = 0; g < 3; ++g) {
@@ -87,7 +88,7 @@ void buildFixture(const std::filesystem::path& root) {
 
 int main() {
   namespace fs = std::filesystem;
-  const auto base = fs::temp_directory_path() / "msf_dataset_fp_test";
+  const auto base = testWorkPath("msf_dataset_fp_test");
   const std::string baseRoot = msf::path_to_utf8(base / "rootA");
   const std::string otherRoot = msf::path_to_utf8(base / "somewhere_else" / "rootB");
   buildFixture(base / "rootA");
@@ -160,7 +161,7 @@ int main() {
   {
     const std::string copyRoot = msf::path_to_utf8(base / "rootC");
     std::error_code ec;
-    fs::remove_all(fs::path(msf::path_from_utf8(copyRoot)), ec);
+    removeTestPath(fs::path(msf::path_from_utf8(copyRoot)), ec);
     fs::copy(base / "rootA", fs::path(msf::path_from_utf8(copyRoot)),
              fs::copy_options::recursive, ec);
     const auto before = msf::computeDatasetFingerprint(copyRoot);
@@ -179,7 +180,7 @@ int main() {
     // A rename also changes identity: the manifest includes the relative path.
     {
       const std::string renamedRoot = msf::path_to_utf8(base / "rootD");
-      fs::remove_all(fs::path(msf::path_from_utf8(renamedRoot)), ec);
+      removeTestPath(fs::path(msf::path_from_utf8(renamedRoot)), ec);
       fs::create_directories(fs::path(msf::path_from_utf8(renamedRoot)) / "images", ec);
       fs::copy_file(victim,
                     fs::path(msf::path_from_utf8(renamedRoot)) / "images" / "moved.bmp", ec);
@@ -197,14 +198,14 @@ int main() {
   {
     const std::string revRoot = msf::path_to_utf8(base / "rootE");
     std::error_code ec;
-    fs::remove_all(fs::path(msf::path_from_utf8(revRoot)), ec);
+    removeTestPath(fs::path(msf::path_from_utf8(revRoot)), ec);
     fs::create_directories(fs::path(msf::path_from_utf8(revRoot)) / "zz" / "last", ec);
     fs::create_directories(fs::path(msf::path_from_utf8(revRoot)) / "aa" / "first", ec);
     writeBmp(fs::path(msf::path_from_utf8(revRoot)) / "zz" / "last" / "b.bmp", 5);
     writeBmp(fs::path(msf::path_from_utf8(revRoot)) / "aa" / "first" / "a.bmp", 5);
     const auto d1 = msf::computeDatasetFingerprint(revRoot);
     // Re-create from scratch so the walk encounters the other file first.
-    fs::remove_all(fs::path(msf::path_from_utf8(revRoot)), ec);
+    removeTestPath(fs::path(msf::path_from_utf8(revRoot)), ec);
     fs::create_directories(fs::path(msf::path_from_utf8(revRoot)) / "aa" / "first", ec);
     fs::create_directories(fs::path(msf::path_from_utf8(revRoot)) / "zz" / "last", ec);
     writeBmp(fs::path(msf::path_from_utf8(revRoot)) / "aa" / "first" / "a.bmp", 5);
@@ -266,9 +267,9 @@ int main() {
     // G: media-scope filtering (0.9.4.57+). An images-only scan must not hash
     // videos first: on a video-heavy dataset that blocks all walk/index work.
     // Unrestricted scope keeps the historical all-files behavior exactly.
-    const auto scopeBase = fs::temp_directory_path() / "msf_dataset_fp_scope";
+    const auto scopeBase = testWorkPath("msf_dataset_fp_scope");
     std::error_code sec;
-    fs::remove_all(scopeBase, sec);
+    removeTestPath(scopeBase, sec);
     fs::create_directories(scopeBase, sec);
     auto blob = [&](const fs::path& p) {
       std::ofstream f(p, std::ios::binary);
@@ -291,7 +292,7 @@ int main() {
     expect(vids.fileCount == 1, "G: videos-only hashes only videos");
     expect(imgs.fingerprint != all.fingerprint, "G: scoped fingerprint differs from all-scope");
     expect(vids.fingerprint != all.fingerprint, "G: video fingerprint differs from all-scope");
-    fs::remove_all(scopeBase, sec);
+    removeTestPath(scopeBase, sec);
   }
   if (!gFail.empty()) { std::cerr << "G section: " << gFail << "\n"; return 8; }
   {
@@ -361,7 +362,7 @@ int main() {
   if (!gFail.empty()) { std::cerr << "H section: " << gFail << "\n"; return 9; }
 
   std::error_code ec;
-  fs::remove_all(base, ec);
+  removeTestPath(base, ec);
   if (failures) { std::cerr << "dataset_fingerprint=failed " << failures << " failure(s)\n"; return 1; }
   std::cout << "dataset_fingerprint=ok checks=" << checks
             << " fingerprint=" << a1.fingerprint

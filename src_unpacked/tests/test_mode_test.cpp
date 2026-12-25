@@ -7,6 +7,7 @@
 // asserts that the Test Mode run fully reprocesses the files while the
 // production index.sqlite/video_cache.sqlite/metadata.json bytes are unchanged.
 #include "backend_session.h"
+#include "test_support.h"
 #include "index_manager.h"
 #include "path_utils.h"
 
@@ -137,8 +138,8 @@ int main(int argc, char** argv) {
     QCoreApplication app(argc, argv);
     namespace fs = std::filesystem;
     std::error_code ec;
-    const auto work = fs::temp_directory_path() / "msf_test_mode";
-    fs::remove_all(work, ec);
+    const auto work = testWorkPath("msf_test_mode");
+    removeTestPath(work, ec);
     fs::create_directories(work / "media", ec);
     fs::create_directories(work / "app", ec);
     for (int i = 0; i < 4; ++i) {
@@ -194,7 +195,7 @@ int main(int argc, char** argv) {
     }
     check(scratchIndexFound, "Test Mode wrote its index inside scratch, not production");
 
-    fs::remove_all(work, ec);
+    removeTestPath(work, ec);
     std::cout << "test_mode_selfcheck=" << (gOk ? "ok" : "FAILED") << " checks=" << gChecks << "\n";
     return gOk ? 0 : 1;
 }

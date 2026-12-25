@@ -18,9 +18,9 @@ static fs::path u8path(const std::string& s) {
 }
 
 int main() {
-  const auto root = fs::temp_directory_path() / "msf_unicode_video_test";
+  const auto root = testWorkPath("msf_unicode_video_test");
   std::error_code ec;
-  fs::remove_all(root, ec);
+  removeTestPath(root, ec);
   fs::create_directories(root, ec);
   const auto source = root / "source.mp4";
   const std::string command =
@@ -60,7 +60,7 @@ int main() {
     if (msf::video_similarity(va, vb) < 99.9) return 7;
     if (gpuAvailable && !stats.gpuUsed) return 8;
   }
-  fs::remove_all(root, ec);
+  removeTestPath(root, ec);
   std::cout << "unicode_video_path=ok languages=" << labels.size()
             << " gpu=" << (gpuAvailable ? "yes" : "no") << "\n";
   return 0;

@@ -53,12 +53,12 @@ bool genClip(const std::filesystem::path& out, int seconds, int variant) {
 
 int main() {
     namespace fs = std::filesystem;
-    const auto rootA = fs::temp_directory_path() / "msf_vcancel_a";
-    const auto appA = fs::temp_directory_path() / "msf_vcancel_a_app";
-    const auto rootB = fs::temp_directory_path() / "msf_vcancel_b";
-    const auto appB = fs::temp_directory_path() / "msf_vcancel_b_app";
+    const auto rootA = testWorkPath("msf_vcancel_a");
+    const auto appA = testWorkPath("msf_vcancel_a_app");
+    const auto rootB = testWorkPath("msf_vcancel_b");
+    const auto appB = testWorkPath("msf_vcancel_b_app");
     std::error_code ec;
-    for (const auto& d : {rootA, appA, rootB, appB}) { fs::remove_all(d, ec); fs::create_directories(d, ec); }
+    for (const auto& d : {rootA, appA, rootB, appB}) { removeTestPath(d, ec); fs::create_directories(d, ec); }
 
     static constexpr int kClips = 6;
     for (int i = 0; i < kClips; ++i) {
@@ -156,9 +156,9 @@ int main() {
     // written even though 2 videos were admitted: the unreached rows must
     // still regrid next scan. The stored "0" is forced directly to simulate
     // a legacy unstamped DB (fresh rows, old stamp).
-    const auto rootC = fs::temp_directory_path() / "msf_vcancel_c";
-    const auto appC = fs::temp_directory_path() / "msf_vcancel_c_app";
-    fs::remove_all(rootC, ec); fs::remove_all(appC, ec);
+    const auto rootC = testWorkPath("msf_vcancel_c");
+    const auto appC = testWorkPath("msf_vcancel_c_app");
+    removeTestPath(rootC, ec); removeTestPath(appC, ec);
     fs::create_directories(rootC, ec); fs::create_directories(appC, ec);
     static constexpr int kClipsC = 8;
     for (int i = 0; i < kClipsC; ++i) {
@@ -211,7 +211,7 @@ int main() {
         check(r.unchanged == 0, "C3 reuses nothing while unstamped");
         e3.close();
     }
-    fs::remove_all(rootC, ec); fs::remove_all(appC, ec);
+    removeTestPath(rootC, ec); removeTestPath(appC, ec);
 
     // ---- Scenario D: deterministic mid-sweep abort (0.9.4.165). ----
     // A tiny clip (completes in ~50ms) is harvested first and fires cancel;
@@ -219,9 +219,9 @@ int main() {
     // is guaranteed to be mid-sweep at that point, so its abort is not a
     // wall-clock race. Pre-fix code settles the aborted build as failed;
     // fixed code leaves it pending (failed==0, rescan analyzes it).
-    const auto rootD = fs::temp_directory_path() / "msf_vcancel_d";
-    const auto appD = fs::temp_directory_path() / "msf_vcancel_d_app";
-    fs::remove_all(rootD, ec); fs::remove_all(appD, ec);
+    const auto rootD = testWorkPath("msf_vcancel_d");
+    const auto appD = testWorkPath("msf_vcancel_d_app");
+    removeTestPath(rootD, ec); removeTestPath(appD, ec);
     fs::create_directories(rootD, ec);
     if (!genClip(rootD / "a.mp4", 2, 0)) {
         std::cout << "[SKIP] tiny fixture missing; abort race untestable\n";
@@ -259,9 +259,9 @@ int main() {
         check(r2.failed == 0, "D: rescan records no failures");
         e2.close();
     }
-    fs::remove_all(rootD, ec); fs::remove_all(appD, ec);
+    removeTestPath(rootD, ec); removeTestPath(appD, ec);
 
-    for (const auto& d : {rootA, appA, rootB, appB}) fs::remove_all(d, ec);
+    for (const auto& d : {rootA, appA, rootB, appB}) removeTestPath(d, ec);
     std::cout << "video_cancel_selfcheck=" << (gOk ? "ok" : "FAILED")
               << " checks=" << gChecks << "\n";
     return gOk ? 0 : 1;

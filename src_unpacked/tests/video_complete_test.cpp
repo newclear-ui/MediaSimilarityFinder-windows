@@ -51,8 +51,8 @@ static bool diskHit(msf::VideoFingerprintEngine& e, const std::string& p) {
 int main() {
     std::error_code ec;
     // AGENTS.md item 12: scratch stays under D:\Temp\OpenCodeWork, never C:.
-    const auto d = fs::path("D:/Temp/OpenCodeWork/msf_video_complete");
-    fs::remove_all(d, ec);
+    const auto d = testWorkPath("msf_video_complete");
+    removeTestPath(d, ec);
     fs::create_directories(d, ec);
     const std::string clip = (d / "clip.mp4").string();
     if (gen(clip, "160x90", 8) != 0 || !fs::exists(clip, ec)) {
@@ -216,7 +216,7 @@ int main() {
     }
 
     e.closePersistentCache();
-    fs::remove_all(d, ec);
+    removeTestPath(d, ec);
     std::cout << "video_complete=ok\n";
     return 0;
 }

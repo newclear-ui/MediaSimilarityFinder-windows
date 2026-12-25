@@ -21,6 +21,7 @@
 //   git-ignored build-*), same as a real run. Temp media uses a fresh dir
 //   per run, so no state leaks between runs.
 #include "mainwindow.h"
+#include "test_support.h"
 #include "scan_worker.h"
 #include <QApplication>
 #include <QDialog>
@@ -60,8 +61,8 @@ int main(int argc, char** argv) {
   QApplication app(argc, argv);
   namespace fs = std::filesystem;
   std::error_code ec;
-  auto d = fs::temp_directory_path() / "msf_workflow_test";
-  fs::remove_all(d, ec);
+  auto d = testWorkPath("msf_workflow_test");
+  removeTestPath(d, ec);
   fs::create_directories(d / "media", ec);
   fs::create_directories(d / "settings", ec);
   for (int i = 0; i < 4; ++i)
@@ -119,7 +120,7 @@ int main(int argc, char** argv) {
     return 8;
   }
   if (!dialogSeen) { std::cerr << "no benchmark summary dialog\n"; return 9; }
-  fs::remove_all(d, ec);
+  removeTestPath(d, ec);
   std::cout << "scan_workflow=ok groups=1\n";
   return 0;
 }

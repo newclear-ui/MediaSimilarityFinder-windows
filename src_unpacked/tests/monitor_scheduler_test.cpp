@@ -1,4 +1,5 @@
 #include "monitor.h"
+#include "test_support.h"
 #include <cassert>
 #include <filesystem>
 #include <fstream>
@@ -6,7 +7,7 @@
 #include <chrono>
 using namespace msf;
 int main(){
-    auto dir=std::filesystem::temp_directory_path()/"msf_monitor_scheduler_test";
+    auto dir=testWorkPath("msf_monitor_scheduler_test");
     std::filesystem::create_directories(dir);
     auto f=dir/"busy.jpg"; { std::ofstream o(f); o<<"a"; }
     StableFileDetector d;
@@ -15,5 +16,5 @@ int main(){
     assert(d.isStable(f.string(),1));
     { std::ofstream o(f,std::ios::app); o<<"b"; }
     assert(!d.isStable(f.string(),1));
-    std::filesystem::remove_all(dir);
+    removeTestPath(dir);
 }

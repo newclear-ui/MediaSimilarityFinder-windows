@@ -22,6 +22,7 @@
 //   msf_shared_wic_source_probe --selfcheck      no-dataset unit checks
 //   msf_shared_wic_source_probe --exif <dir>     EXIF fixture set from <dir>
 #include <cmath>
+#include "test_support.h"
 #ifdef _WIN32
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -1224,8 +1225,7 @@ int runExif(const std::string& root, const std::string& outDir) {
 int selfcheck() {
   int checks = 0;
   // Fixtures live in the system temp directory, never in the repository tree.
-  const std::string dir = msf::path_to_utf8(std::filesystem::temp_directory_path() /
-                                            "msf_shared_wic_source_selfcheck");
+  const std::string dir = msf::path_to_utf8(testWorkPath("msf_shared_wic_source_selfcheck"));
   std::error_code ec;
   std::filesystem::create_directories(msf::path_from_utf8(dir), ec);
   const std::string bmp = dir + "/tiny.bmp";

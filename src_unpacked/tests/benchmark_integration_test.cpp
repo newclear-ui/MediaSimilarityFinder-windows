@@ -156,9 +156,9 @@ std::vector<msf::BenchmarkFileItem> threeFiles(const fs::path& source) {
 }
 
 fs::path makeFixtureDir() {
-    const fs::path p = fs::temp_directory_path() / "msf_s3_integration";
+    const fs::path p = testWorkPath("msf_s3_integration");
     std::error_code ec;
-    fs::remove_all(p, ec);
+    removeTestPath(p, ec);
     fs::create_directories(p, ec);
     return p;
 }
@@ -825,7 +825,7 @@ int main(int argc, char** argv) {
     }
 
     std::error_code ec;
-    fs::remove_all(base, ec);
+    removeTestPath(base, ec);
     std::printf("\nbenchmark_integration_selfcheck=%s checks=%d\n", gFails ? "FAIL" : "ok", gChecks);
     return gFails ? 1 : 0;
 }

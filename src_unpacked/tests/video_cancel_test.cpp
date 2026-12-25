@@ -26,8 +26,8 @@ double nowMs() {
 int main() {
     namespace fs = std::filesystem;
     std::error_code ec;
-    const auto d = fs::temp_directory_path() / "msf_video_cancel";
-    fs::remove_all(d, ec);
+    const auto d = testWorkPath("msf_video_cancel");
+    removeTestPath(d, ec);
     fs::create_directories(d, ec);
     const std::string clip = (d / "clip.mp4").string();
     // 8s testsrc, same generator shape as video_scan_e2e_test.
@@ -56,7 +56,7 @@ int main() {
         if (dt > 5000.0) { std::cerr << "cancelled build took too long: " << dt << "ms\n"; return 6; }
         std::cout << "  [ok] pre-cancelled build fails fast (" << dt << "ms)\n";
     }
-    fs::remove_all(d, ec);
+    removeTestPath(d, ec);
     std::cout << "video_cancel_selfcheck=ok checks=4\n";
     return 0;
 }

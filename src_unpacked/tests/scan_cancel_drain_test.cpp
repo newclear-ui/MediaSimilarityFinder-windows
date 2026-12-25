@@ -12,6 +12,7 @@
 // counts throughout: 3 admitted/drained, then rescan reuses exactly those 3
 // as unchanged and analyzes exactly the remaining 7 fresh.
 #include "media_search_engine.h"
+#include "test_support.h"
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -51,11 +52,11 @@ void check(bool cond, const char* what) {
 
 int main() {
     namespace fs = std::filesystem;
-    const auto root = fs::temp_directory_path() / "msf_cancel_drain";
-    const auto app = fs::temp_directory_path() / "msf_cancel_drain_app";
+    const auto root = testWorkPath("msf_cancel_drain");
+    const auto app = testWorkPath("msf_cancel_drain_app");
     std::error_code ec;
-    fs::remove_all(root, ec);
-    fs::remove_all(app, ec);
+    removeTestPath(root, ec);
+    removeTestPath(app, ec);
     fs::create_directories(root, ec);
     fs::create_directories(app, ec);
     for (int i = 0; i < 10; ++i)
@@ -97,8 +98,8 @@ int main() {
         e2.close();
     }
     e.close();
-    fs::remove_all(root, ec);
-    fs::remove_all(app, ec);
+    removeTestPath(root, ec);
+    removeTestPath(app, ec);
 
     std::cout << "cancel_drain_selfcheck="
               << (gOk ? "ok" : "FAILED") << " checks=" << gChecks << "\n";

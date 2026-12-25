@@ -24,6 +24,7 @@
 // benchmark summary are modal and would hang an offscreen run. Failures are
 // recorded through signals instead.
 #include "mainwindow.h"
+#include "test_support.h"
 
 #include <QApplication>
 #include <QComboBox>
@@ -320,8 +321,8 @@ int main(int argc, char** argv) {
     QApplication app(argc, argv);
     namespace fs = std::filesystem;
     std::error_code ec;
-    const auto d = fs::temp_directory_path() / "msf_backend_e2e";
-    fs::remove_all(d, ec);
+    const auto d = testWorkPath("msf_backend_e2e");
+    removeTestPath(d, ec);
     fs::create_directories(d / "media", ec);
     fs::create_directories(d / "settings", ec);
     // 300 groups (0.9.4.111): the scan must outlive the 3 s consumer stall in
@@ -918,7 +919,7 @@ int main(int argc, char** argv) {
         // (DELETE ... WHERE path ...) the statement fails and the whole
         // adoption rolls back.
         std::error_code removeEc;
-        fs::remove(d / "media" / "g6_a.bmp", removeEc);
+        removeTestPath(d / "media" / "g6_a.bmp", removeEc);
         check(!removeEc, "test1h fixture file deleted");
         check(countContentHash(dbPath, "g6_a.bmp") >= 1, "test1h doomed content_hash row exists");
         // 0.9.4.152: stale the completeness baseline. A partial adoption must
@@ -1415,7 +1416,7 @@ int main(int argc, char** argv) {
               "test6b no-job orphan exits by itself after parent death");
     }
 
-    fs::remove_all(d, ec);
+    removeTestPath(d, ec);
     std::cout << "backend_e2e_selfcheck=" << (gOk ? "ok" : "FAILED")
               << " checks=" << gChecks << "\n";
     return gOk ? 0 : 1;

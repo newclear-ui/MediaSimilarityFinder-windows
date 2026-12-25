@@ -4,6 +4,7 @@
 // the path proves encoding). No QuickLook installation needed. Windows-only.
 #ifdef _WIN32
 #include "mainwindow.h"
+#include "test_support.h"
 #define WIN32_LEAN_AND_MEAN
 #ifndef NOMINMAX
 #define NOMINMAX

@@ -52,9 +52,9 @@ static std::set<std::pair<std::string, std::string>> runScan(const std::string& 
 }
 int main(int argc, char** argv) {
   QCoreApplication app(argc, argv);
-  auto d = fs::path("D:/Temp/OpenCodeWork/msf_anchor_scan");
+  auto d = testWorkPath("msf_anchor_scan");
   std::error_code ec;
-  fs::remove_all(d, ec);
+  removeTestPath(d, ec);
   fs::create_directories(d / "m1", ec);
   fs::create_directories(d / "a1", ec);
   fs::create_directories(d / "m2", ec);
@@ -108,7 +108,7 @@ int main(int argc, char** argv) {
     std::cerr << "duplicate pair missing on anchor path\n";
     return 3;
   }
-  fs::remove_all(d, ec);
+  removeTestPath(d, ec);
   std::cout << "video_anchor_scan=ok\n";
   return 0;
 }

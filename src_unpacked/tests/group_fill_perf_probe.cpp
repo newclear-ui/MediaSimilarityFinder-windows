@@ -9,6 +9,7 @@
 //   - event-loop responsiveness while the fill proceeds (timer ticks),
 //   - the total fill wall time and the final row counts of both panes.
 #include "mainwindow.h"
+#include "test_support.h"
 
 #include <QApplication>
 #include <QElapsedTimer>
@@ -35,8 +36,8 @@ int main(int argc, char** argv) {
     QApplication app(argc, argv);
     namespace fs = std::filesystem;
     std::error_code ec;
-    const auto d = fs::temp_directory_path() / "msf_group_fill_probe";
-    fs::remove_all(d, ec);
+    const auto d = testWorkPath("msf_group_fill_probe");
+    removeTestPath(d, ec);
     fs::create_directories(d / "settings", ec);
     initAppSettings(QString::fromStdString((d / "settings").string()));
     qRegisterMetaType<QVector<BackendFile>>();

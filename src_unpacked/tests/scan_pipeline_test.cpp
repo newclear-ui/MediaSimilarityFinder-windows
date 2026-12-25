@@ -1,4 +1,5 @@
 #include "scan_pipeline.h"
+#include "test_support.h"
 #include <algorithm>
 #include <cstddef>
 #include <filesystem>
@@ -70,9 +71,9 @@ int main(){
   // carry the flag (this fixture reproduced the mislabel before the fix).
   {
     namespace fs = std::filesystem;
-    const auto idDir = fs::temp_directory_path() / "msf_scan_pipeline_id";
+    const auto idDir = testWorkPath("msf_scan_pipeline_id");
     std::error_code idEc;
-    fs::remove_all(idDir, idEc);
+    removeTestPath(idDir, idEc);
     fs::create_directories(idDir, idEc);
     const auto writeFile = [&](const char* name, std::size_t size, unsigned char fill,
                                std::size_t tailStart, unsigned char tailFill) {
@@ -110,7 +111,7 @@ int main(){
     auto sd = dv.analyze(8);
     if (sd.matches.size() != 1 || sd.matches[0].contentIdentical) return 34;
 
-    fs::remove_all(idDir, idEc);
+    removeTestPath(idDir, idEc);
     std::cout << "content_identical_flag=ok\n";
   }
  msf::ScanPipeline mixed; mixed.add({"i1",msf::MediaKind::Image,1,1,0x1234}); mixed.add({"i2",msf::MediaKind::Image,1,1,0x1235}); mixed.add({"v1",msf::MediaKind::Video,1,1,0x1234}); mixed.add({"v2",msf::MediaKind::Video,1,1,0x1235}); auto ms=mixed.analyze(1); if(ms.possiblePairs!=2) return 8; std::cout<<"mixed_kind=ok\n"; std::cout<<"scan_pipeline=ok\n";return 0;

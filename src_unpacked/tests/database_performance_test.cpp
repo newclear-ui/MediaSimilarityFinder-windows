@@ -1,12 +1,13 @@
 #include "database.h"
+#include "test_support.h"
 #include <chrono>
 #include <filesystem>
 #include <iostream>
 
 int main(){
     namespace fs=std::filesystem;
-    const auto p=(fs::temp_directory_path()/"msf_db_perf_test.sqlite");
-    fs::remove(p); fs::remove(p.string()+"-wal"); fs::remove(p.string()+"-shm");
+    const auto p=(testWorkPath("msf_db_perf_test.sqlite"));
+    removeTestPath(p); removeTestPath(p.string()+"-wal"); removeTestPath(p.string()+"-shm");
     msf::Database db;
     if(!db.open(p.string()) || !db.initialize()) return 1;
     constexpr int N=5000;
@@ -30,6 +31,6 @@ int main(){
     if(ms>15000.0) return 6;
     std::cout<<"database_upserts="<<N<<"\ntransaction_ms="<<ms<<"\nprepared_statement_reuse=ok\n";
     db.close(); // Windows cannot remove an open database file; close first.
-    fs::remove(p); fs::remove(p.string()+"-wal"); fs::remove(p.string()+"-shm");
+    removeTestPath(p); removeTestPath(p.string()+"-wal"); removeTestPath(p.string()+"-shm");
     return 0;
 }

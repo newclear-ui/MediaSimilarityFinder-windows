@@ -21,8 +21,8 @@ static bool hasPair(const std::vector<msf::SearchMatch>& ms, const std::string& 
 int main(int argc, char** argv) {
   QCoreApplication app(argc, argv);
   namespace fs = std::filesystem;
-  auto d = fs::temp_directory_path() / "msf_video_e2e";
-  std::error_code ec; fs::remove_all(d, ec);
+  auto d = testWorkPath("msf_video_e2e");
+  std::error_code ec; removeTestPath(d, ec);
   fs::create_directories(d / "media", ec); fs::create_directories(d / "appdir", ec);
   const std::string orig = (d / "media" / "orig.mp4").string();
   const std::string copy = (d / "media" / "copy.mp4").string();
@@ -83,7 +83,7 @@ int main(int argc, char** argv) {
   const auto stored = e2.loadMatches();
   e2.close();
   if (!hasPair(stored, orig, copy) || !hasPair(stored, orig, reen)) { std::cerr << "stored=" << stored.size() << "\n"; return 4; }
-  fs::remove_all(d, ec);
+  removeTestPath(d, ec);
   std::cout << "video_scan_e2e=ok streamed=" << ms.size() << " stored=" << stored.size() << "\n";
   return 0;
 }

@@ -11,6 +11,7 @@
 // handle. Phase 2 rescans cleanly and asserts full analysis with no frontier
 // left behind. QCoreApplication suffices (no GUI).
 #include "scan_worker.h"
+#include "test_support.h"
 #include "media_search_engine.h"
 #include "database.h"
 #include "index_manager.h"
@@ -90,8 +91,8 @@ int main(int argc, char** argv) {
     QCoreApplication app(argc, argv);
     namespace fs = std::filesystem;
     std::error_code ec;
-    const auto work = fs::temp_directory_path() / "msf_crash_frontier";
-    fs::remove_all(work, ec);
+    const auto work = testWorkPath("msf_crash_frontier");
+    removeTestPath(work, ec);
     fs::create_directories(work / "media", ec);
     fs::create_directories(work / "appdir", ec);
     for (int i = 0; i < 8; ++i)
@@ -172,7 +173,7 @@ int main(int argc, char** argv) {
     check(e2.openIndexForRoot(root, ad), "index reopens after frontier rescan");
     check((long)e2.loadMatches().size() >= 28, "all 28 pairs indexed");
 
-    fs::remove_all(work, ec);
+    removeTestPath(work, ec);
     std::cout << "crash_frontier_selfcheck=" << (gOk ? "ok" : "FAILED")
               << " checks=" << gChecks << "\n";
     return gOk ? 0 : 1;

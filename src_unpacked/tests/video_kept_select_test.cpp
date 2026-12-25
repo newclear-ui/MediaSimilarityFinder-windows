@@ -38,8 +38,8 @@ static int countFlat(const msf::VideoFingerprint& vf) {
 
 int main() {
   std::error_code ec;
-  const auto d = fs::path("D:/Temp/OpenCodeWork/msf_video_kept");
-  fs::remove_all(d, ec);
+  const auto d = testWorkPath("msf_video_kept");
+  removeTestPath(d, ec);
   fs::create_directories(d, ec);
   const std::string clip = (d / "half.mp4").string();
   if (gen(clip) != 0 || !fs::exists(clip, ec)) {
@@ -85,7 +85,7 @@ int main() {
   if (v1.hashes.size() != 2) { std::cerr << "default kept != 2\n"; return 7; }
   if (flatDefault < 1) { std::cerr << "default misses flat half\n"; return 8; }
   if (flatLegacy != 0) { std::cerr << "legacy unexpectedly covers flat half\n"; return 9; }
-  fs::remove_all(d, ec);
+  removeTestPath(d, ec);
   std::cout << "video_kept_select=ok\n";
   return 0;
 }

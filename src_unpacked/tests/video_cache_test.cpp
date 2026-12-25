@@ -1,4 +1,5 @@
 #include "video_fingerprint.h"
+#include "test_support.h"
 #include <filesystem>
 #include <iostream>
 #include <sqlite3.h>
@@ -38,7 +39,7 @@ static bool insert_seed(sqlite3* raw,const std::string& media,int version,const 
 }
 
 int main(){
- auto d=std::filesystem::temp_directory_path()/"msf_v327_cache"; std::filesystem::remove_all(d); std::filesystem::create_directories(d);
+ auto d=testWorkPath("msf_v327_cache"); removeTestPath(d); std::filesystem::create_directories(d);
  auto db=(d/"cache.sqlite").string(); msf::VideoFingerprintEngine e; if(!e.openPersistentCache(db))return 1;
  auto media=(d/"x.mp4").string(); std::ofstream(d/"x.mp4")<<"not a video";
  sqlite3* raw=nullptr; if(sqlite3_open(db.c_str(),&raw)!=SQLITE_OK)return 2;
@@ -69,5 +70,5 @@ int main(){
  raw=nullptr; if(sqlite3_open(db.c_str(),&raw)!=SQLITE_OK)return 22;
  if(!insert_seed(raw,media,11,"other-policy"))return 23; sqlite3_close(raw);
  msf::VideoFingerprint foreign; if(e.build(media,foreign))return 24;
- e.closePersistentCache(); std::filesystem::remove_all(d); std::cout<<"video_cache_api=ok\n";return 0;
+ e.closePersistentCache(); removeTestPath(d); std::cout<<"video_cache_api=ok\n";return 0;
 }

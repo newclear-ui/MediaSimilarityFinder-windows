@@ -54,8 +54,8 @@ static void check(bool cond, const char* msg) {
 
 int main() {
   std::error_code ec;
-  const auto d = fs::path("D:/Temp/OpenCodeWork/msf_video_cacheid");
-  fs::remove_all(d, ec);
+  const auto d = testWorkPath("msf_video_cacheid");
+  removeTestPath(d, ec);
   fs::create_directories(d, ec);
   const std::string clip = (d / "clip.mp4").string();
   if (gen(clip) != 0 || !fs::exists(clip, ec)) {
@@ -138,7 +138,7 @@ int main() {
       if (clean.build(probe, vf)) { chosen = off; break; }
     }
     if (!chosen) { std::cerr << "no decodable tail offset\n"; return 7; }
-    fs::remove(d / "probe.mp4", ec);
+    removeTestPath(d / "probe.mp4", ec);
     msf::VideoFingerprintEngine e;
     if (!e.openPersistentCache((d / "dbD.sqlite").string())) return 3;
     msf::VideoFingerprint vf; msf::VideoBuildStats st;
@@ -155,7 +155,7 @@ int main() {
     restore();
   }
 
-  fs::remove_all(d, ec);
+  removeTestPath(d, ec);
   if (failures) { std::cerr << "video_cache_identity FAILED\n"; return 1; }
   std::cout << "video_cache_identity=ok\n";
   return 0;

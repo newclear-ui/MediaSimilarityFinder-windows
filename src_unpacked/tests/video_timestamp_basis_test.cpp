@@ -80,8 +80,8 @@ static int checkFile(msf::VideoFingerprintEngine& e, const std::string& p,
 
 int main() {
   std::error_code ec;
-  const auto d = fs::path("D:/Temp/OpenCodeWork/msf_video_tsbasis");
-  fs::remove_all(d, ec);
+  const auto d = testWorkPath("msf_video_tsbasis");
+  removeTestPath(d, ec);
   fs::create_directories(d, ec);
   const std::string clip0 = (d / "clip0.mp4").string();
   const std::string clipOff = (d / "clipOff.mp4").string();
@@ -100,7 +100,7 @@ int main() {
   if (s0 > 0.001) { std::cerr << "baseline fixture has nonzero start_time\n"; return 2; }
   if (!(s1 > 1.0)) {
     std::cout << "video_timestamp_basis=SKIP (no nonzero start_time fixture)\n";
-    fs::remove_all(d, ec);
+    removeTestPath(d, ec);
     return 0;
   }
   msf::VideoFingerprintEngine e;
@@ -132,7 +132,7 @@ int main() {
   // stream-time shift, or does sampling follow request time?
   std::cout << "  [info] first-shift=" << (f1 - f0) << " last-shift=" << (l1 - l0)
             << " kept0=" << k0 << " keptOff=" << k1 << "\n";
-  fs::remove_all(d, ec);
+  removeTestPath(d, ec);
   std::cout << "video_timestamp_basis=ok\n";
   return 0;
 }

@@ -12,9 +12,9 @@
 #include <iostream>
 int main() {
   namespace fs = std::filesystem;
-  auto d = fs::temp_directory_path() / "msf_decode_parity";
+  auto d = testWorkPath("msf_decode_parity");
   std::error_code ec;
-  fs::remove_all(d, ec);
+  removeTestPath(d, ec);
   fs::create_directories(d, ec);
   const auto src = (d / "src.mp4").string();
   const std::string cmd =
@@ -60,6 +60,6 @@ int main() {
             << " worstBits=" << worst << " similarity=" << sim << "\n";
   if (worst > 4) return 7;
   if (sim < 95.0) return 8;
-  fs::remove_all(d, ec);
+  removeTestPath(d, ec);
   return 0;
 }

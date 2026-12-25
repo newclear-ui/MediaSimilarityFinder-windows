@@ -1,4 +1,5 @@
 #include "monitor.h"
+#include "test_support.h"
 #include <cassert>
 #include <chrono>
 #include <filesystem>
@@ -7,7 +8,7 @@
 #include <thread>
 int main(){
     msf::SystemLoadMonitor lm; msf::ResourcePolicy p=msf::make_policy(msf::ResourceMode::Gaming); msf::SystemLoad low{}; assert(lm.allowAnalysis(p,low)); msf::SystemLoad critical{};critical.cpuPercent=95;assert(!lm.allowAnalysis(p,critical));
-    auto dir=std::filesystem::temp_directory_path()/"msf_monitor_test";std::filesystem::create_directories(dir);
+    auto dir=testWorkPath("msf_monitor_test");std::filesystem::create_directories(dir);
     msf::MediaSearchEngine engine; auto db=dir/"index.sqlite"; assert(engine.openIndex(db.string()));
     msf::FileState fs; fs.path=(dir/"existing.jpg").string(); fs.size=1; fs.modified=1; fs.fingerprint=0x123456789abcdef0ULL; fs.kind=1; assert(engine.upsertFingerprint(fs.path,fs.fingerprint,fs.kind,fs.size,fs.modified)); auto matches=engine.compareFingerprint(fs.fingerprint,1,100.0,fs.path); assert(matches.empty());
     auto matches2=engine.compareFingerprint(fs.fingerprint,1,90.0); assert(matches2.size()==1); assert(matches2[0].rightPath==fs.path);
@@ -21,5 +22,5 @@ int main(){
     // one bounded child, the rest are cached), so 20 samples complete in a
     // fraction of the budget on any machine, with or without a GPU.
     { msf::SystemLoadMonitor m; auto t0=std::chrono::steady_clock::now(); for(int i=0;i<20;++i){ auto l=m.sample(); (void)l.cpuPercent; (void)l.memoryPercent; (void)l.gpuPercent; } auto ms=std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now()-t0).count(); assert(ms<120000); }
-    std::filesystem::remove_all(dir);std::cout<<"monitor test ok\n";
+    removeTestPath(dir);std::cout<<"monitor test ok\n";
 }

@@ -23,6 +23,7 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
+#include "test_support.h"
 #include <objbase.h>
 #include <wincodec.h>
 #include <wrl/client.h>
@@ -277,8 +278,8 @@ int main(int argc, char** argv) {
 #ifdef _WIN32
   const bool disc = argc > 1 && std::string(argv[1]) == "--discover";
   std::error_code ec;
-  auto d = fs::temp_directory_path() / "msf_xmp_test";
-  fs::remove_all(d, ec);
+  auto d = testWorkPath("msf_xmp_test");
+  removeTestPath(d, ec);
   fs::create_directories(d, ec);
   const std::string bmp = (d / "base.bmp").string();
   if (!writeBmp(bmp)) { std::cout << "bmp write failed\n"; return 2; }
@@ -425,7 +426,7 @@ int main(int argc, char** argv) {
     expectDims(r, 16, 32, "IT: EXIF wrong-type -> XMP=8 applies");
     chk(r.orientApplied > 0, "IT: orientApplied incremented");
   }
-  fs::remove_all(d, ec);
+  removeTestPath(d, ec);
   std::cout << "\nxmp_orientation_selfcheck=" << (gFails ? "FAIL" : "ok")
             << " checks=" << gChecks << "\n";
   return gFails ? 1 : 0;

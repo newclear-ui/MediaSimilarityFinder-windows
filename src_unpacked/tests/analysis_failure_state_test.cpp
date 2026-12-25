@@ -18,6 +18,7 @@
 // (openIndexForRoot + scan) on both the CPU and the GPU tree; it does not disable
 // the GPU and does not use a helper-only path.
 #include "media_search_engine.h"
+#include "test_support.h"
 #include "index_manager.h"
 #include "database.h"
 #include <sqlite3.h>
@@ -108,10 +109,10 @@ static bool readRow(const std::filesystem::path& dbPath, const std::string& leaf
 }
 
 int main() {
-    const auto root = std::filesystem::temp_directory_path() / "msf_analysis_failure_state";
-    const auto app  = std::filesystem::temp_directory_path() / "msf_analysis_failure_app";
-    std::filesystem::remove_all(root);
-    std::filesystem::remove_all(app);
+    const auto root = testWorkPath("msf_analysis_failure_state");
+    const auto app  = testWorkPath("msf_analysis_failure_app");
+    removeTestPath(root);
+    removeTestPath(app);
     std::filesystem::create_directories(root);
     std::filesystem::create_directories(app);
 
@@ -211,8 +212,8 @@ int main() {
     check(r5.failed == 0, "no failure is reported once analysis succeeds");
 
     engine.close();
-    std::filesystem::remove_all(root);
-    std::filesystem::remove_all(app);
+    removeTestPath(root);
+    removeTestPath(app);
 
     std::cout << "analysis_failure_state_selfcheck="
               << (gOk ? "ok" : "FAILED") << " checks=" << gChecks << "\n";

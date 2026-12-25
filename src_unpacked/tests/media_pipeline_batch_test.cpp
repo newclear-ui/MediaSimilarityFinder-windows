@@ -1,12 +1,13 @@
 #include "media_pipeline.h"
+#include "test_support.h"
 #include <atomic>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
 
 int main(){
-  auto p1=std::filesystem::temp_directory_path()/"msf_batch_a.pgm";
-  auto p2=std::filesystem::temp_directory_path()/"msf_batch_b.pgm";
+  auto p1=testWorkPath("msf_batch_a.pgm");
+  auto p2=testWorkPath("msf_batch_b.pgm");
   for(auto p:{p1,p2}){
     std::ofstream f(p,std::ios::binary);
     f<<"P5\n32 32\n255\n";
@@ -16,7 +17,7 @@ int main(){
   msf::MediaPipeline p;
   msf::TelemetryRecorder bench;
   msf::TelemetryConfig cfg;
-  cfg.root=std::filesystem::temp_directory_path().string();
+  cfg.root=testWorkRoot().string();
   cfg.build="0.9.4.15"; cfg.engine="1.5.0"; cfg.db="1.0.3";
   bench.start(cfg);
 
@@ -38,7 +39,7 @@ int main(){
   auto r2=p.imageBatch({},true,2,&act2);
   if(!r2.empty()||act2.load())return 9;
 
-  std::filesystem::remove(p1);std::filesystem::remove(p2);
+  removeTestPath(p1);removeTestPath(p2);
   std::cout<<"image_batch=d1a_observability_ok\n";
   return 0;
 }

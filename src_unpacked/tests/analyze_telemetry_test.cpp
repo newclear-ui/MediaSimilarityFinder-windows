@@ -1,4 +1,5 @@
 #include "analyze_telemetry.h"
+#include "test_support.h"
 #include "benchmark.h"
 #include "image_decoder.h"
 #include "image_verify.h"
@@ -147,9 +148,9 @@ int main() {
   // hit/miss and SSIM counters all get real values.
   {
     namespace fs = std::filesystem;
-    const auto dir = fs::temp_directory_path() / "msf_d9a_verify";
+    const auto dir = testWorkPath("msf_d9a_verify");
     std::error_code ec;
-    fs::remove_all(dir, ec);
+    removeTestPath(dir, ec);
     fs::create_directories(dir, ec);
     auto writeBmp = [&](const fs::path& p, int seed) {
       const int w = 32, h = 32, row = w * 3, img = row * h, fs2 = 54 + img;
@@ -241,7 +242,7 @@ int main() {
     expect(cold.decode.totalMs <= cold.verifyDecodeMs + 1e-6,
            "D3: combined decode cost does not exceed the verifyDecodeMs bucket");
 
-    fs::remove_all(dir, ec);
+    removeTestPath(dir, ec);
   }
   if (!firstFailure.empty()) { std::cout << "verify section: " << firstFailure << "\n"; return 3; }
 

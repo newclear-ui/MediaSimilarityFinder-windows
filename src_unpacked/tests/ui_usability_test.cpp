@@ -3,6 +3,7 @@
 // patterns of scan_workflow_test (fresh settings dir, modal-dialog timers,
 // widget lookup by automation objectName — no private-member access).
 #include "mainwindow.h"
+#include "test_support.h"
 #include <QAction>
 #include <QApplication>
 #include <QCheckBox>
@@ -122,8 +123,8 @@ int main(int argc, char** argv) {
     QApplication app(argc, argv);
     namespace fs = std::filesystem;
     std::error_code ec;
-    auto d = fs::temp_directory_path() / "msf_usability_test";
-    fs::remove_all(d, ec);
+    auto d = testWorkPath("msf_usability_test");
+    removeTestPath(d, ec);
     fs::create_directories(d / "media", ec);
     fs::create_directories(d / "settings", ec);
     pgm(d / "media" / "a.jpg", 220); pgm(d / "media" / "a2.jpg", 220);
@@ -268,7 +269,7 @@ int main(int argc, char** argv) {
     check(left->layout()->contentsMargins().left() > 0, "Modern pane padding reapplied");
     check(imgTree->styleSheet().contains("#4f46e5"), "Modern indigo selection reapplied");
 
-    fs::remove_all(d, ec);
+    removeTestPath(d, ec);
     std::cout << "usability_selfcheck=" << (gOk ? "ok" : "FAILED")
               << " checks=" << gChecks << "\n";
     return gOk ? 0 : 1;

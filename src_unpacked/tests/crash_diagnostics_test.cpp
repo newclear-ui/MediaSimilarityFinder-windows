@@ -16,6 +16,7 @@
 //      slot). Driven by MSF_TEST_THROW_PERSIST on top of the NONSTD seam;
 //      production never sets either.
 #include "mainwindow.h"
+#include "test_support.h"
 #include "scan_worker.h"
 #include "index_manager.h" // 0.9.4.153: cancel/exception baseline assertions
 #include "database.h"      // 0.9.4.153: cancel/exception baseline assertions
@@ -101,8 +102,8 @@ int main(int argc, char** argv) {
     QCoreApplication app(argc, argv);
     namespace fs = std::filesystem;
     std::error_code ec;
-    const auto d = fs::temp_directory_path() / "msf_crash_diag_test";
-    fs::remove_all(d, ec);
+    const auto d = testWorkPath("msf_crash_diag_test");
+    removeTestPath(d, ec);
     fs::create_directories(d, ec);
 
     // ---- 1. Qt message file sink. ----
@@ -437,7 +438,7 @@ int main(int argc, char** argv) {
         }
     }
 
-    fs::remove_all(d, ec);
+    removeTestPath(d, ec);
     std::cout << "crash_diagnostics_selfcheck=" << (gOk ? "ok" : "FAILED")
               << " checks=" << gChecks << "\n";
     return gOk ? 0 : 1;

@@ -1,10 +1,11 @@
 #include "database.h"
+#include "test_support.h"
 #include "incremental_scanner.h"
 #include <iostream>
 #include <filesystem>
 int main(){
-    auto p=(std::filesystem::temp_directory_path()/"msf_db_test.tsv").string();
-    std::filesystem::remove(p);
+    auto p=(testWorkPath("msf_db_test.tsv")).string();
+    removeTestPath(p);
     msf::Database db; if(!db.open(p)||!db.initialize()) return 1;
     msf::FileState a{"a.jpg",100,10,"x"}, b{"b.mp4",200,20,"y"};
     if(!db.upsert(a)||!db.upsert(b)) return 2;
@@ -83,6 +84,6 @@ int main(){
     }
     std::cout<<"database=ok\nincremental=ok\ntransaction=ok\nfrontier=ok\nforget=ok\nsavepoint=ok\n";
     db.close(); // Windows cannot remove an open database file; close first.
-    std::filesystem::remove(p);
+    removeTestPath(p);
     return 0;
 }

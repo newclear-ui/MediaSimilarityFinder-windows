@@ -5,6 +5,7 @@
 // atomic write/read, CPU-only environment, malformed/partial INI, and
 // initial-estimate delivery. No absolute performance values asserted.
 #include "profile.h"
+#include "test_support.h"
 #include "scheduler.h"
 #include <chrono>
 #include <filesystem>
@@ -38,7 +39,7 @@ msf::PerformanceProfile makeProfile() {
   return p;
 }
 std::string tmpIni(const char* name) {
-  auto d = std::filesystem::temp_directory_path() / "msf_profile_test";
+  auto d = testWorkPath("msf_profile_test");
   std::error_code ec;
   std::filesystem::create_directories(d, ec);
   return (d / name).string();
@@ -69,7 +70,7 @@ int main() {
   {
     const std::string path = tmpIni("roundtrip.ini");
     std::error_code ec;
-    std::filesystem::remove(path, ec);
+    removeTestPath(path, ec);
     ProfileStore s;
     msf::PerformanceProfile p = makeProfile();
     p.resizeThroughput = {0.0, MeasureState::Measured}; // 0.0 measured != missing
@@ -160,7 +161,7 @@ int main() {
   {
     const std::string path = tmpIni("exact.ini");
     std::error_code ec;
-    std::filesystem::remove(path, ec);
+    removeTestPath(path, ec);
     ProfileStore s;
     s.setProfile(makeProfile());
     check(s.save(path), "exact-save");
@@ -223,7 +224,7 @@ int main() {
   {
     const std::string path = tmpIni("atomic.ini");
     std::error_code ec;
-    std::filesystem::remove(path, ec);
+    removeTestPath(path, ec);
     ProfileStore s;
     s.setProfile(makeProfile());
     check(s.save(path), "atomic-save");
@@ -300,7 +301,7 @@ int main() {
   {
     const std::string path = tmpIni("lastupdate.ini");
     std::error_code ec;
-    std::filesystem::remove(path, ec);
+    removeTestPath(path, ec);
     ProfileStore s;
     msf::PerformanceProfile p = makeProfile();
     check(!p.lastUpdate.present, "lu-absent-default");

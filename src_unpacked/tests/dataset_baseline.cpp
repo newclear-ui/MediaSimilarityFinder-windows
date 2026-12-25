@@ -1,4 +1,5 @@
 #include "media_search_engine.h"
+#include "test_support.h"
 #include "benchmark.h"
 #include "dataset_fingerprint.h"
 #include "image_decoder.h"
@@ -245,7 +246,7 @@ int main(int argc, char** argv) {
     // would silently turn the measurement into a no-op.
     const std::string runApp = app + "_run" + std::to_string(r);
     std::error_code ec;
-    std::filesystem::remove_all(msf::path_from_utf8(runApp), ec);
+    removeTestPath(msf::path_from_utf8(runApp), ec);
     std::filesystem::create_directories(msf::path_from_utf8(runApp), ec);
 
     msf::MediaSearchEngine engine;
@@ -257,7 +258,7 @@ int main(int argc, char** argv) {
     const double wallMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
     const std::string js = engine.telemetryJson();
     lastJson = js;
-    std::filesystem::remove_all(msf::path_from_utf8(runApp), ec);
+    removeTestPath(msf::path_from_utf8(runApp), ec);
 
     bool ok = false;
     wall.push_back(wallMs);

@@ -14,6 +14,7 @@
 // Fixture: two identical BMPs (one duplicate pair, one group of two members)
 // plus one distinct BMP. No videos, so every vid* field must be exactly zero.
 #include "media_search_engine.h"
+#include "test_support.h"
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -53,11 +54,11 @@ void bmp(const std::filesystem::path& p, unsigned char seed) {
 
 int main() {
     namespace fs = std::filesystem;
-    const auto root = fs::temp_directory_path() / "msf_summary_breakdown";
-    const auto app  = fs::temp_directory_path() / "msf_summary_breakdown_app";
+    const auto root = testWorkPath("msf_summary_breakdown");
+    const auto app  = testWorkPath("msf_summary_breakdown_app");
     std::error_code ec;
-    fs::remove_all(root, ec);
-    fs::remove_all(app, ec);
+    removeTestPath(root, ec);
+    removeTestPath(app, ec);
     fs::create_directories(root, ec);
     fs::create_directories(app, ec);
 
@@ -141,8 +142,8 @@ int main() {
     }
 
     e.close();
-    fs::remove_all(root, ec);
-    fs::remove_all(app, ec);
+    removeTestPath(root, ec);
+    removeTestPath(app, ec);
 
     std::cout << "summary_breakdown_selfcheck="
               << (gOk ? "ok" : "FAILED") << " checks=" << gChecks << "\n";

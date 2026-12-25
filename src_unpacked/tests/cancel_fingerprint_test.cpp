@@ -15,6 +15,7 @@
 // Promptness is measured manually, not asserted: with cancel pre-set the
 // fingerprint must not read the files at all.
 #include "dataset_fingerprint.h"
+#include "test_support.h"
 #include "media_search_engine.h"
 #include <chrono>
 #include <filesystem>
@@ -59,11 +60,11 @@ void blob(const std::filesystem::path& p, unsigned char seed) {
 
 int main() {
     namespace fs = std::filesystem;
-    const auto root = fs::temp_directory_path() / "msf_cancel_fp";
-    const auto app  = fs::temp_directory_path() / "msf_cancel_fp_app";
+    const auto root = testWorkPath("msf_cancel_fp");
+    const auto app  = testWorkPath("msf_cancel_fp_app");
     std::error_code ec;
-    fs::remove_all(root, ec);
-    fs::remove_all(app, ec);
+    removeTestPath(root, ec);
+    removeTestPath(app, ec);
     fs::create_directories(root, ec);
     fs::create_directories(app, ec);
 
@@ -164,8 +165,8 @@ int main() {
     // Fresh app dir so this is a first scan: everything must analyze while
     // the fingerprint stays untouched.
     {
-        const auto app6 = fs::temp_directory_path() / "msf_cancel_fp_app6";
-        fs::remove_all(app6, ec);
+        const auto app6 = testWorkPath("msf_cancel_fp_app6");
+        removeTestPath(app6, ec);
         fs::create_directories(app6, ec);
         msf::MediaSearchEngine e;
         if (!e.openIndexForRoot(root.string(), app6.string())) {
@@ -181,11 +182,11 @@ int main() {
         check(js.find("\"state\":\"not_available\"") != std::string::npos,
               "telemetry-off leaves the fingerprint not_available");
         e.close();
-        fs::remove_all(app6, ec);
+        removeTestPath(app6, ec);
     }
 
-    fs::remove_all(root, ec);
-    fs::remove_all(app, ec);
+    removeTestPath(root, ec);
+    removeTestPath(app, ec);
 
     std::cout << "cancel_fingerprint_selfcheck="
               << (gOk ? "ok" : "FAILED") << " checks=" << gChecks << "\n";
