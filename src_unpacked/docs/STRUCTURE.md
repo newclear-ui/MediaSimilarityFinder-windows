@@ -12,7 +12,7 @@
   package_portable.ps1(포터블 패키징 → 저장소 루트 backup/MediaSimilarityFinder-v<버전>-Portable-Windows-x64.zip,
    D:\Temp\OpenCodeWork에 `src_unpacked/` 밖 스테이징, exe/DLL/ffmpeg 수집 후 smoke 통과 확인, safe_remove.ps1로 5개 회전),
   backup_src.ps1(GitHub 동일 소스+문서 zip 백업, 최대 5개 회전, 초과분 safe_remove.ps1 휴지통 이동), gen_version_index.ps1(docs/version-index.md 의 전체 버전 인덱스를 build-history 제목에서 재생성, `-Check` 로 드리프트 검사), gen_toc.ps1(h2 목차를 GitHub 앵커+줄번호로 생성, `-All -Check` 로 드리프트 검사), check_docs.ps1(문서 일관성 검사: ko/en 쌍·상대 링크·state/CMake/BUILD_STATUS/vcpkg 버전 일치·matrix 기준선·engine/DB/cache 상수 및 사용자 문서 cache 표기 일치·llms.txt 크기·state 줄 수·version-index 행 수/현재 버전·TOC 최신).
-- gui/ — Qt 위젯 앱. main.cpp(kVersion 포함), mainwindow.h/.cpp(한글 포함),
+- gui/ — Qt 위젯 앱. main.cpp(kVersion 포함), mainwindow.h/.cpp(한글 포함), theme.h(Modern QSS/팔레트/선택 스타일 헬퍼, 헤더 전용),
   video_decoder.h/.cpp.
 - src/ — 엔진(순수 C++ 공통 계층). GPU는 공통 abstraction 아래 선택적 backend로 연결하며 현재 NVIDIA CUDA가 기준 구현.
 - tests/ — CTest 테스트(msf_*_test 컨벤션). `tests/test_support.h`가 픽스처 ffmpeg 호출(`runTestCommand`, `captureSilent`, 120 s timeout, `-loglevel info` 승격)과 테스트 작업 루트/정리(`testWorkRoot`/`testWorkPath`: `D:\Temp\OpenCodeWork` 우선·시스템 temp fallback; `removeTestPath`: 테스트 소유 `msf_*` 경로만 허용, 밖은 abort)를 중앙화한다.
@@ -75,7 +75,7 @@
 - 해상도/길이 표시 — Backend FILE_META 응답(engine 기록 → video info →
   dimensionsFast → ffprobe)을 사용한다. GUI는 문자열 메타데이터만 표시한다.
 - 상태바: 진행률 + GPU 라벨(gpuLbl_).
-- 테마: QSettings `ui/theme`(`modern` 기본 / `classic`은 기존 UI). `MainWindow::applyTheme()`가 앱 QSS/팔레트·카드 여백·선택/상태/토글 스타일을 적용하고 Classic은 기존 네이티브 스타일·여백을 복원한다. 설정 > 일반의 UI 스타일 콤보에서 재시작 없이 전환하며, Modern 전용 체크/콤보 아이콘은 `resources/icons.qrc`(`check.png`, `chevron-down.png`)에 등록되어 있다.
+- 테마: QSettings `ui/theme`(`modern` 기본 / `classic`은 기존 UI). `gui/theme.h`가 Modern QSS(`modernThemeStyleSheet`), 팔레트(`modernThemePalette`), 선택 스타일(`applySelectionStyle`)을 제공하고, `MainWindow::applyTheme()`가 카드 여백·레이아웃/위젯 스타일을 적용한다. Classic은 기존 네이티브 스타일·여백을 복원한다. 설정 > 일반의 UI 스타일 콤보에서 재시작 없이 전환하며, Modern 전용 체크/콤보 아이콘은 `resources/icons.qrc`(`check.png`, `chevron-down.png`)에 등록되어 있다.
 
 ## 빌드/테스트
 

@@ -12,16 +12,16 @@
 - [현재 작업 우선순위 / Active Build Queue](#현재-작업-우선순위--active-build-queue) — L45
 - [완료된 주요 이정표](#완료된-주요-이정표) — L88
 - [현재 상태](#현재-상태) — L106
-- [개발 순서 상태](#개발-순서-상태) — L123
-- [Node B/C/D 상세 설계 상태](#node-bcd-상세-설계-상태) — L153
-- [Node A — Foundation / Terminology / Instrumentation](#node-a--foundation--terminology--instrumentation) — L166
-- [Recovery branch 기록](#recovery-branch-기록) — L198
-- [버전 진행 규칙](#버전-진행-규칙) — L297
-- [Roadmap / Progress / Build History](#roadmap--progress--build-history) — L309
-- [OpenCode 작업 원칙](#opencode-작업-원칙) — L325
-- [다음 상태 갱신](#다음-상태-갱신) — L341
-- [성능 실험 장기 기록 체계 (0.9.4.27 D1 이후)](#성능-실험-장기-기록-체계-09427-d1-이후) — L356
-- [상세 기록 (이관)](#상세-기록-이관) — L402
+- [개발 순서 상태](#개발-순서-상태) — L124
+- [Node B/C/D 상세 설계 상태](#node-bcd-상세-설계-상태) — L154
+- [Node A — Foundation / Terminology / Instrumentation](#node-a--foundation--terminology--instrumentation) — L167
+- [Recovery branch 기록](#recovery-branch-기록) — L199
+- [버전 진행 규칙](#버전-진행-규칙) — L298
+- [Roadmap / Progress / Build History](#roadmap--progress--build-history) — L310
+- [OpenCode 작업 원칙](#opencode-작업-원칙) — L326
+- [다음 상태 갱신](#다음-상태-갱신) — L342
+- [성능 실험 장기 기록 체계 (0.9.4.27 D1 이후)](#성능-실험-장기-기록-체계-09427-d1-이후) — L357
+- [상세 기록 (이관)](#상세-기록-이관) — L403
 
 <!-- END TOC -->
 
@@ -44,8 +44,8 @@ Roadmap은 개발 방향의 뼈대이고, Progress는 실제 위치, 문제, 회
 
 ## 현재 작업 우선순위 / Active Build Queue
 
-> 기준 버전 **0.9.4.191**. 현재 큐는 이 표가 기준이며, 버전별 변경 이력은 `docs/version-index.md` · `docs/build-history/`에 있다.
-> 0.9.4.169–.191은 V/TemporalAnchor·GPU 파이프라인·스캔 단계 계측·병렬 fingerprint/디스패치·sparse 후보 검증·적응형/타입별 영상 디코드 계열·Modern UI 테마(클래식 유지)·G2 4K exact sparse 패리티/fallback 증명·검증/규칙/문서 정합성 보강·스크립트/빌드 신뢰성 정리·테스트 하네스 captureSilent/경계 검증 보강·가드된 테스트 작업 루트/정리 정책이고 실험/성능 개선은 기본값 LegacyV3이다. Gate PASS 선언은 없다.
+> 기준 버전 **0.9.4.192**. 현재 큐는 이 표가 기준이며, 버전별 변경 이력은 `docs/version-index.md` · `docs/build-history/`에 있다.
+> 0.9.4.169–.192은 V/TemporalAnchor·GPU 파이프라인·스캔 단계 계측·병렬 fingerprint/디스패치·sparse 후보 검증·적응형/타입별 영상 디코드 계열·Modern UI 테마(클래식 유지)와 theme.h 헬퍼 분리·G2 4K exact sparse 패리티/fallback 증명·검증/규칙/문서 정합성 보강·스크립트/빌드 신뢰성 정리·테스트 하네스 captureSilent/경계 검증 보강·가드된 테스트 작업 루트/정리 정책이고 실험/성능 개선은 기본값 LegacyV3이다. Gate PASS 선언은 없다.
 
 | 우선순위 | 작업 | 상태 |
 | --- | --- | --- |
@@ -101,11 +101,12 @@ Roadmap은 개발 방향의 뼈대이고, Progress는 실제 위치, 문제, 회
 | F-1 | **CONDITIONAL / PRODUCTION ADOPTION NO** | NVIDIA NVDEC 조사 완료; production integration 금지 |
 | S0–S3 | **CLOSED** | Validation / Benchmark track의 초기 인프라 완료 |
 | S4 | **CLOSED** | GUI Detailed Logs 구현 + 기능 acceptance PASS(0.9.4.112) + 제품 acceptance ACCEPTED (상태판 근거) |
-| CI | **MANUAL DISPATCH / LAST RUN .174** | GitHub Actions 워크플로는 `workflow_dispatch` 전용. 마지막 실행(.174)은 145개씩 green(144 Passed + `reveal_window_test` Skipped); 0.9.4.191은 로컬 CPU 146/146·GPU 147/147 검증. 환경 의존 5개 테스트는 자체 판정 후 SKIP 77 보고 |
+| CI | **MANUAL DISPATCH / LAST RUN .174** | GitHub Actions 워크플로는 `workflow_dispatch` 전용. 마지막 실행(.174)은 145개씩 green(144 Passed + `reveal_window_test` Skipped); 0.9.4.192은 로컬 CPU 146/146·GPU 147/147 검증. 환경 의존 5개 테스트는 자체 판정 후 SKIP 77 보고 |
 
 ## 현재 상태
 
-- 기준 버전: **0.9.4.191**
+- 기준 버전: **0.9.4.192**
+- 0.9.4.192: UI 테마 헬퍼 분리 — `gui/mainwindow.cpp`의 Modern 스타일시트(`modernThemeStyleSheet`), 팔레트(`modernThemePalette`), 선택 스타일(`applySelectionStyle`)을 헤더 전용 `gui/theme.h`로 이동(`mainwindow.cpp` 5,869→5,747줄). `MainWindow::applyTheme()` 레이아웃/위젯 적용 로직·동작·계약 유지; `ui_settings_test` `pumpFor` 50ms 지연 경합 제거. CPU 146/146(wall 333.012 s), GPU 147/147(wall 444.527 s), 로컬 SKIP 없음; engine/DB/schema/cache/판정 불변; 속도 향상 주장 없음
 - 0.9.4.191: 테스트 임시 경로·정리 정책 정리 — `tests/test_support.h`에 `testWorkRoot`/`testWorkPath`(`D:\Temp\OpenCodeWork` 우선, CI·비-D 환경은 시스템 temp fallback)와 경로 가드가 있는 `removeTestPath`를 추가하고, 영향받은 테스트 파일 전체의 `temp_directory_path`·고정 `D:/Temp/OpenCodeWork`·`remove_all`·`remove`를 헬퍼로 이전; 테스트 소유 `msf_*` 경로 밖 삭제는 abort로 거부. CPU 146/146(wall 418.652 s), GPU 147/147(wall 540.965 s), 로컬 SKIP 없음; engine/DB/schema/cache/판정 불변; 속도 향상 주장 없음
 - 0.9.4.190: 테스트 하네스·경계 검증 정리 — 공용 `tests/test_support.h`의 `runTestCommand`가 픽스처 ffmpeg 호출을 `std::system` 대신 `msf::captureSilent`(120 s timeout, `-loglevel error`/`quiet`를 `info`로 승격)로 실행하도록 20개 테스트 파일 이전; `video_sparse_4k_test`에 빈 target·시작 전 취소·EOF 초과 target 거부와 출력 초기화 검사 8개 추가(149→157 checks). CPU 146/146(wall 484.979 s), GPU 147/147(wall 506.157 s), 로컬 SKIP 없음; engine/DB/schema/cache/판정 불변; 속도 향상 주장 없음
 - 0.9.4.189: 스크립트·빌드 신뢰성 정리 — `prepare_dataset.ps1`·`validation/e1`·`e2a`가 기존 파일/root를 직접 삭제하지 않고 `safe_remove.ps1`로 휴지통 이동; e2a 스테이지 `D:\Temp\OpenCodeWork`; `prepare_dataset -FingerprintOnly`가 sibling fingerprint 파일 보존; CPU/GPU 빌드 스크립트는 병렬 빌드 실패 시 `--parallel 1`로 1회 재시도(알려진 z-applocal MSB3075); `video_sampling_e2e_test.cpp`는 하드코딩 0.9.4.42 대신 `MSF_BUILD_VERSION` 사용. CPU 146/146(빌드+CTest wall 779.175 s), GPU 147/147(wall 770.851 s), 로컬 SKIP 없음; engine/DB/schema/cache/판정 불변; 속도 향상 주장 없음

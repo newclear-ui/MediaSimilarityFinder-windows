@@ -511,6 +511,10 @@ int main(int argc, char** argv) {
       t.start();
       while (!done()) {
         QApplication::processEvents();
+        // Check before sleeping: a fixed 50 ms sleep after the condition became
+        // true let a short scan finish before cancelScan (baseline not
+        // invalidated flake).
+        if (done()) break;
         QThread::msleep(50);
         if (t.elapsed() > ms) { std::cerr << "timeout: " << what << "\n"; return false; }
       }
