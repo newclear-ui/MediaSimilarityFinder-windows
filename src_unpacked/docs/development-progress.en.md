@@ -49,12 +49,12 @@ Completed per-version detail is split into [`docs/development-progress-detail.en
 
 | Priority | Work item | Status |
 | --- | --- | --- |
-| 1 | Real-Windows acceptance (LocalDumps+PDB, full user-dataset rescan, Test Mode toggle/scratch isolation, preview/selection, Tiles/ListMode, large-dataset traversal) | **PENDING** — procedure: `docs/architecture/product-acceptance-runbook.en.md` |
-| 2 | G2 follow-up: separate Gate/policy review for the exact sparse 4K H.264/HEVC/AV1 parity/fallback proof | **PROOF COMPLETE / GATE REVIEW PENDING** — default `ExactnessPolicy::RefuseAll`/sequential retained; 5-run cold statistics are the acceptance gate for performance changes |
-| 3 | Final Search / Index / Comparison acceptance re-confirmation | **PENDING** — earlier product acceptance ACCEPTED (18/18, 2026-10-18) |
-| 4 | S5 real-dataset product benchmark | **IN PROGRESS / GATE OPEN** (XMP-REAL-001 partial measurement) |
-| 5 | S6 measurement / data-mining gate | **DEFERRED** (thresholds and samples pending) |
+| 1 | Real-Windows acceptance (LocalDumps+PDB, full user-dataset rescan, Test Mode toggle/scratch isolation, preview/selection, Tiles/ListMode, large-dataset traversal) | **PARTIAL — automated PASS: PDB pairing, Test Mode toggle/scratch isolation, preview/selection, Tiles/ListMode; user-dataset images-only warm-index rescan PASS on copied index (182,885 scanned / 4,609 analyzed / 0 failed, 872.9 s, original index untouched); pending elevated LocalDumps, full rescan of 94,234 new videos (666 GB), manual visual checks** — details: `docs/build-history/0.9.4.193.en.md` §7, `docs/architecture/product-acceptance-runbook.en.md` |
+| 2 | Final Search / Index / Comparison acceptance re-confirmation | **PENDING** — earlier product acceptance ACCEPTED (18/18, 2026-10-18) |
+| 3 | S5 real-dataset product benchmark | **IN PROGRESS / GATE OPEN** (XMP-REAL-001 partial measurement) |
+| 4 | S6 measurement / data-mining gate | **DEFERRED** (thresholds and samples pending) |
 
+- **G2 Gate/policy review complete (post-0.9.4.193, no promotion)**: HEVC/AV1 gates, opt-in-only H.264 candidate validation, and default `ExactnessPolicy::RefuseAll`/sequential retained; 5-run cold stats recorded in `docs/build-history/G2-exact-sparse-gate-review.en.md`.
 - **TemporalAnchor unverified**: L01-type weak-evidence rule (4 consecutive 81.2), real broadcast ads, 60–90 min and >120 min bands, threshold calibration, fixed-representative boundary weakness, probe-position sensitivity.
 - **Measurement side track**: the three A/B/AB runs (.106) are recorded in the Work Log / DBV §7.3. Walk oscillated 306.5–399.7 s and remains the confounder, so performance generalization is provisional. Do not read `cudaAvailable=False` as missing GPU hardware.
 - **Crash**: on a new crash, preserve dump/PDB/logs per `docs/architecture/crash-response-runbook.{ko,en}.md`; no speculative fix without a reproducible case.
@@ -63,7 +63,7 @@ Completed per-version detail is split into [`docs/development-progress-detail.en
 
 | Work | Status |
 | --- | --- |
-| GUI Test Mode manual acceptance | IMPLEMENTED / PENDING |
+| GUI Test Mode manual acceptance | AUTOMATED PASS (.193: toggle/isolation/diff-adopt); MANUAL VISUAL PENDING |
 | Visible-range thumbnail traversal | DEFERRED (risk-contained) |
 | Thumbnail priority/prefetch for pages first seen during a scan | DEFERRED (2026-10-20) |
 | Video semantics / V5 video tab | PARTIAL (0.9.4.156: tab/interval/kept/cache/INI) — long-form local window, boost/partial-clip execution and V5 gates DEFERRED |
@@ -80,8 +80,8 @@ Completed per-version detail is split into [`docs/development-progress-detail.en
 | Goal | Target / acceptance | Notes |
 | --- | --- | --- |
 | **G1 Per-type adaptive decode policy** — **PASS: 0.9.4.185 implemented/validated (single cold runs; no speedup claim)** | Metadata-only classification after the walk (codec family × short-side band, optional `_10`); unknown bucket gets one representative eligible file (duration ≥8 s, short side ≥360 px), 3 alternating HW/SW runs over up to 4 s (median), exact 96/32 parity, HW ≥5% faster; SW bucket when HW never ran; isolated before workers; stored in `[videoDecodeBuckets]` with completed-scan `lastScanFiles/HwFiles/HwDecodeMs/SwDecodeMs`; reuse/no re-probe; re-learn on CPU/GPU/driver identity mismatch. Passed profile/video-hw tests, key/eligibility checks, tiny-only/reuse/driver-change checks, historical 219 and 1,000 parity, CPU/GPU CTest | No additional GPU needed; actual integrated/low-end GPU timing validation remains deferred (user 2026-12-21). Known cost: one-time ~8.4 s (219) / ~20.6 s (1,000) cold pre-scan/probe |
-| **G2 Exact sparse production-readiness proof** — **PROOF COMPLETE: 0.9.4.187 (separate Gate/policy review pending; default RefuseAll/sequential retained)** | Close exactness/fallback gaps for 4K H.264, HEVC, and AV1 using generated/permitted clips plus the existing 219/1,000 sets; require 100% sequential-equivalent fingerprints/timestamps and explicit fallback telemetry, then request a separate Gate/policy review. Do not auto-promote default policy | Executor: generated 4K H.264/HEVC/AV1 100% pixel/timestamp parity (HW-first/SW 12/12); fingerprint engine + real scan: H.264 sparse-candidate fingerprint identical, HEVC/AV1 conservative-gate explicit fallback (`HEVCFallback`/`SparseUnsupported`) + identical fingerprints, default off/adaptive sequential-identical; JSON sampling reason counts verified. `video_sparse_4k_test` 149 checks (SKIP 77 without encoders), existing 219/1,000 fingerprint fields diff 0. No extra GPU; no policy change before Gate review |
-| **G3 5-run cold statistics (optional gate)** | Run current build on fresh-index cold scans of the 219 and 1,000 sets, recording median/min/max/range for wall, decode, decoded frames, HW files, and parity | Not a standalone goal; user permitted 2026-12-21; use only as the acceptance gate for G2 or other performance changes |
+| **G2 Exact sparse production-readiness proof** — **PROOF COMPLETE: 0.9.4.187; GATE REVIEW COMPLETE (post-.193, no promotion; default RefuseAll/sequential retained)** | Close exactness/fallback gaps for 4K H.264, HEVC, and AV1 using generated/permitted clips plus the existing 219/1,000 sets; require 100% sequential-equivalent fingerprints/timestamps and explicit fallback telemetry, then request a separate Gate/policy review. Do not auto-promote default policy | Executor: generated 4K H.264/HEVC/AV1 100% pixel/timestamp parity (HW-first/SW 12/12); fingerprint engine + real scan: H.264 sparse-candidate fingerprint identical, HEVC/AV1 conservative-gate explicit fallback (`HEVCFallback`/`SparseUnsupported`) + identical fingerprints, default off/adaptive sequential-identical; JSON sampling reason counts verified. `video_sparse_4k_test` 157 checks (149 + 8 edge checks; SKIP 77 without encoders), existing 219/1,000 fingerprint fields diff 0. Gate review complete with no promotion (HEVC/AV1 gates and default retained, opt-in only; `docs/build-history/G2-exact-sparse-gate-review.*`) |
+| **G3 5-run cold statistics (optional gate)** | Run current build on fresh-index cold scans of the 219 and 1,000 sets, recording median/min/max/range for wall, decode, decoded frames, HW files, and parity | Not a standalone goal; user permitted 2026-12-21; use only as the acceptance gate for G2 or other performance changes. Historical 219 5-run cold re-measurement (default vs sparse-candidate) recorded in `docs/build-history/G2-exact-sparse-gate-review.*`; 1,000 remains single-run `.187` evidence |
 
 Deferred: actual integrated/low-end GPU validation (no additional GPU), ad/black-leader algorithm (later discussion), NVDEC production adoption (F-1 CONDITIONAL), GPU MAX share boost documentation gap.
 
@@ -97,7 +97,7 @@ This section keeps **node-level completion state** only. The full per-version ta
 | C | **CLOSED** | Calibration / INI Performance Profile C1–C4 completed |
 | D | **CLOSED** | Pipeline / Queue Optimization completed; measured addressable ceiling 0.044% |
 | I | **COMPLETE** | Analyze / Matching Performance completed |
-| E | **CLOSED / NOT ACCEPTED** | Production exactness was not proven for sparse decode at closure; `ExactnessPolicy::RefuseAll`, production Sequential retained (0.9.4.183 opt-in validation PASS; 0.9.4.187 G2 proof complete, separate Gate/policy review pending, default not promoted) |
+| E | **CLOSED / NOT ACCEPTED** | Production exactness was not proven for sparse decode at closure; `ExactnessPolicy::RefuseAll`, production Sequential retained (0.9.4.183 opt-in validation PASS; 0.9.4.187 G2 proof complete; post-.193 G2 Gate/policy review complete with no promotion, HEVC/AV1 gates and default retained) |
 | F-1 | **CONDITIONAL / PRODUCTION ADOPTION NO** | NVIDIA NVDEC investigation completed; production integration prohibited |
 | S0–S3 | **CLOSED** | Initial Validation / Benchmark track infrastructure completed |
 | S4 | **CLOSED** | GUI Detailed Logs + functional acceptance PASS (0.9.4.112) + product acceptance ACCEPTED (per status board) |

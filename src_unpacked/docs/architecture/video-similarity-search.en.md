@@ -399,7 +399,7 @@ Stop when a candidate is clear. If only a common intro matches or scores are clo
 
 ### 16.7 Node E / Decoder Boundary
 
-Node E did not adopt production sparse seek due to exactness failures and retains ExactnessPolicy::RefuseAll. Choosing reverse-time timestamps does not guarantee reverse playback or random-seek exactness. In 0.9.4.183 the `MSF_VIDEO_SAMPLING=sparse-candidate` opt-in validation path repaired the executor contracts and confirmed parity PASS on the 1,000 and historical 219 sets. In 0.9.4.187 the G2 proof closed the 4K gap for generated H.264/HEVC/AV1 clips (executor pixel/timestamp parity, H.264 candidate fingerprint identical, HEVC/AV1 explicit fallback), but the default RefuseAll/sequential path stays until a separate Gate/policy review.
+Node E did not adopt production sparse seek due to exactness failures and retains ExactnessPolicy::RefuseAll. Choosing reverse-time timestamps does not guarantee reverse playback or random-seek exactness. In 0.9.4.183 the `MSF_VIDEO_SAMPLING=sparse-candidate` opt-in validation path repaired the executor contracts and confirmed parity PASS on the 1,000 and historical 219 sets. In 0.9.4.187 the G2 proof closed the 4K gap for generated H.264/HEVC/AV1 clips (executor pixel/timestamp parity, H.264 candidate fingerprint identical, HEVC/AV1 explicit fallback), and the 0.9.4.193 G2 Gate/policy review completed with no promotion: HEVC/AV1 gates and default RefuseAll/sequential remain, candidate validation stays opt-in, and revisit conditions are in `docs/build-history/G2-exact-sparse-gate-review.*`.
 
 - The first prototype uses the current sequential decoder as its baseline.
 - Timestamp-neighborhood seeks, keyframe jumps, and window decode are tested only in separate prototype/measurement paths.

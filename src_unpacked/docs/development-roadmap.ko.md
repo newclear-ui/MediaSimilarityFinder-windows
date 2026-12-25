@@ -316,6 +316,8 @@ sparse seek는 **production 채택이 거부**되었고, 그 결과로 실제 �
 
 **0.9.4.187 G2 갱신:** 생성 4K H.264/HEVC/AV1 패리티/fallback 증명과 기존 219/1,000 필드 동일 결과가 재검토용 새 증거 조건을 충족한다. 다만 이 사실만으로 Node E 종결을 해제하거나 sparse production을 승격하지 않는다. 별도 Gate/정책 검토가 필요하며, 검토 전까지 기본값은 `ExactnessPolicy::RefuseAll`/sequential을 유지한다. 근거: `docs/build-history/0.9.4.187.*`.
 
+**0.9.4.193 G2 Gate/정책 검토(완료, 승격 없음):** 별도 검토는 HEVC/AV1 gate를 유지하고 H.264/전체 후보 검증을 opt-in 검증 전용(`MSF_VIDEO_SAMPLING=sparse-candidate`)으로 남기며 기본 `ExactnessPolicy::RefuseAll`/sequential 정책을 유지했다. 근거는 합성 4K 증거만 존재(원 E-3B 실제 파일 미복구), `GopConfidence::Known` 또는 검증된 production cost gate 부재, cache identity/exposure 결정 미완이다. 검토와 5회 cold 재측정은 `docs/build-history/G2-exact-sparse-gate-review.*`에 기록했고 재검토 조건도 그곳에 있다.
+
 **E-4**: sparse production path 가 존재하지 않으므로 **별도의 sparse integration 단계로
 수행하지 않고 Node E 종결에 흡수한다.**
 

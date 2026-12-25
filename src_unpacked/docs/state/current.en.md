@@ -3,7 +3,7 @@
 > The one-page summary a new session reads **first**. Keep it within 80 lines.
 > This document is a summary/index; the **originals of verdicts and figures are the linked documents**.
 
-- Updated: 2026-12-25
+- Updated: 2026-12-26
 - Version: **0.9.4.193**
 - engine **1.5.2** / cache format **11** (source: `BUILD_STATUS.md`)
 - DB **1.0.6** / benchmark schema **9** (source: `src/database.h`, `docs/llms.txt`)
@@ -22,15 +22,15 @@
 
 ## Continuation (next 3)
 
-1. Run and record the real-Windows acceptance items (LocalDumps+PDB, full user-dataset rescan, Test Mode toggle/scratch isolation, preview/selection, Tiles/ListMode, large-dataset traversal) — procedure: `docs/architecture/product-acceptance-runbook.en.md`
-2. **(G2 follow-up)** Request the separate Gate/policy review for the exact sparse 4K H.264/HEVC/AV1 parity/fallback proof — default stays `ExactnessPolicy::RefuseAll`/sequential; use 5-run cold statistics as the acceptance gate for performance changes
+1. Finish real-Windows acceptance — automated PASS: PDB pairing, Test Mode toggle/scratch isolation, preview/selection, Tiles/ListMode; user-dataset images-only rescan PASS on copied index (182,885 scanned / 4,609 analyzed / 0 failed, 872.9 s, original index untouched); pending: elevated LocalDumps setup, full rescan of 94,234 new videos (666 GB), manual visual checks (`docs/build-history/0.9.4.193.en.md` §7)
+2. **(G2 Gate review complete — no promotion)** HEVC/AV1 gates and default `ExactnessPolicy::RefuseAll`/sequential retained; H.264 candidate validation stays opt-in; 5-run cold stats recorded (`docs/build-history/G2-exact-sparse-gate-review.en.md`)
 3. Re-confirm the final Search/Index/Comparison acceptance
 
 ## Blockers
 
-- **Real Windows acceptance** not finished
+- **Real Windows acceptance** PARTIAL: automated probes and images-only user-dataset rescan PASS (copied index); pending elevated LocalDumps, full video rescan (94,234 new videos / 666 GB), manual visual checks
 - **Adaptive decode AUTO**: `.185` per-type buckets implemented/validated on RTX 3080 Ti; actual integrated/slow-GPU hardware validation **DEFERRED (2026-12-21 user, no additional GPU)** — code improvements can continue
-- **Sparse production** stays on `ExactnessPolicy::RefuseAll`/sequential by default; 0.9.4.187 G2 4K H.264/HEVC/AV1 parity/fallback proof is complete (100% executor parity, explicit HEVC/AV1 fallback, 219/1,000 field-identical) but default adoption remains pending a separate Gate/policy review
+- **Sparse production**: default stays `ExactnessPolicy::RefuseAll`/sequential; `.187` G2 4K proof is complete and the `.193` G2 Gate/policy review completed with **no promotion** (HEVC/AV1 gates retained, H.264 candidate validation opt-in only; revisit conditions in `docs/build-history/G2-exact-sparse-gate-review.en.md`)
 - **F-1 CONDITIONAL**: NVDEC production adoption **NO**
 - GPU MAX share boost: documented gap
 
@@ -39,7 +39,7 @@
 | Area | State |
 |---|---|
 | A / B / C / D / I | CLOSED / COMPLETE |
-| E | CLOSED / NOT ACCEPTED at closure (sparse exactness unproven, RefuseAll retained; .187 G2 proof complete, separate Gate/policy review pending) |
+| E | CLOSED / NOT ACCEPTED at closure (sparse exactness unproven, RefuseAll retained; .187 G2 proof complete; .193 Gate review complete with no promotion) |
 | F-1 | CONDITIONAL (NVDEC production NO) |
 | S0–S3 | CLOSED |
 | S4 | CLOSED (functional acceptance .112 + product acceptance) |

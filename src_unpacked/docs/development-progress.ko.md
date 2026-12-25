@@ -49,12 +49,12 @@ Roadmap은 개발 방향의 뼈대이고, Progress는 실제 위치, 문제, 회
 
 | 우선순위 | 작업 | 상태 |
 | --- | --- | --- |
-| 1 | 실제 Windows acceptance(LocalDumps+PDB, 전체 사용자 데이터셋 재스캔, Test Mode 토글/스크래치 격리, 미리보기/선택, Tiles/ListMode, 대형 데이터셋 순회) | **PENDING** — 절차: `docs/architecture/product-acceptance-runbook.ko.md` |
-| 2 | (G2 후속) exact sparse 4K H.264/HEVC/AV1 패리티/fallback 증명에 대한 별도 Gate/정책 검토 | **PROOF COMPLETE / GATE REVIEW PENDING** — 기본 `ExactnessPolicy::RefuseAll`/sequential 유지; 성능 변경 acceptance에는 5회 cold 통계 사용 |
-| 3 | 최종 Search / Index / Comparison acceptance 재확인 | **PENDING** — 기존 제품 acceptance ACCEPTED(18/18, 2026-10-18) |
-| 4 | S5 실제 dataset product benchmark | **IN PROGRESS / GATE OPEN** (XMP-REAL-001 부분 측정) |
-| 5 | S6 measurement / data-mining gate | **DEFERRED** (임계값·표본 대기) |
+| 1 | 실제 Windows acceptance(LocalDumps+PDB, 전체 사용자 데이터셋 재스캔, Test Mode 토글/스크래치 격리, 미리보기/선택, Tiles/ListMode, 대형 데이터셋 순회) | **PARTIAL — 자동 PASS: PDB 짝, Test Mode 토글/스크래치 격리, 미리보기/선택, Tiles/ListMode; 사용자 데이터셋 images-only warm-index 재스캔 PASS(복사 index, 182,885 스캔 / 4,609 분석 / 0 실패, 872.9 s, 원본 index 불변); 잔여: elevated LocalDumps, 새 동영상 94,234개(666 GB) 전체 재스캔, 수동 육안 확인** — 상세: `docs/build-history/0.9.4.193.ko.md` §7, `docs/architecture/product-acceptance-runbook.ko.md` |
+| 2 | 최종 Search / Index / Comparison acceptance 재확인 | **PENDING** — 기존 제품 acceptance ACCEPTED(18/18, 2026-10-18) |
+| 3 | S5 실제 dataset product benchmark | **IN PROGRESS / GATE OPEN** (XMP-REAL-001 부분 측정) |
+| 4 | S6 measurement / data-mining gate | **DEFERRED** (임계값·표본 대기) |
 
+- **G2 Gate/정책 검토 완료(post-0.9.4.193, 승격 없음)**: HEVC/AV1 gate, opt-in 전용 H.264 후보 검증, 기본 `ExactnessPolicy::RefuseAll`/sequential 유지; 5회 cold 통계는 `docs/build-history/G2-exact-sparse-gate-review.ko.md`에 기록.
 - **TemporalAnchor 미검증**: L01형 약한 증거 규칙(4장 연속 81.2), 실제 방송 광고, 60–90분/120분 초과, 임계값 교정, 고정 대표 경계 취약성, 프로브 위치 민감성.
 - **측정 사이드 트랙**: A/B/AB 3회(.106)는 Work Log/DBV §7.3 기록. walk 306.5–399.7 s 변동이 교란이라 성능 일반화는 잠정적. `cudaAvailable=False`를 GPU 미가용으로 단정하지 않는다.
 - **crash**: 새 crash는 `docs/architecture/crash-response-runbook.{ko,en}.md` 절차로 dump/PDB/로그 보존. 재현 없는 추측성 수정 금지.
@@ -63,7 +63,7 @@ Roadmap은 개발 방향의 뼈대이고, Progress는 실제 위치, 문제, 회
 
 | 작업 | 상태 |
 | --- | --- |
-| GUI Test Mode 수동 acceptance | IMPLEMENTED / PENDING |
+| GUI Test Mode 수동 acceptance | AUTOMATED PASS (.193: toggle/isolation/diff-adopt); MANUAL VISUAL PENDING |
 | 썸네일 visible-range traversal | DEFERRED (risk-contained) |
 | 스캔 중 새 페이지 썸네일 우선순위/프리페치 | DEFERRED (2026-10-20) |
 | Video semantics / V5 동영상 탭 | PARTIAL(0.9.4.156: 탭/간격/kept/캐시/INI) — 장편 국소 창·보강/부분 클립 실행·V5 Gate는 DEFERRED |
@@ -80,8 +80,8 @@ Roadmap은 개발 방향의 뼈대이고, Progress는 실제 위치, 문제, 회
 | 목표 | 목표 / 수용 기준 | 비고 |
 | --- | --- | --- |
 | **G1 타입별 적응형 디코드 정책** — **PASS: 0.9.4.185 구현·검증 완료(단일 cold 실행; 속도 향상 주장 없음)** | walk 완료 후 메타데이터만으로 분류(codec family × short-side band, >8bit `_10`), 정책 없는 버킷은 적격 대표 파일(길이 ≥8초, short side ≥360px) 하나로 최대 4초·3회 교대 HW/SW 중앙값, 96/32 정확 패리티, HW ≥5% 빠름; HW가 한 번도 안 쓰이면 SW 버킷. 워커 시작 전 격리 실행, `[videoDecodeBuckets]` 저장, 완료 스캔 `lastScanFiles/HwFiles/HwDecodeMs/SwDecodeMs` 기록, 재사용(재probe 없음), CPU/GPU/드라이버 identity 불일치 시 재학습. profile/video-hw 테스트, 키/적격성, tiny-only/재사용/드라이버 변경 검증, 과거 219·1,000 패리티, CPU/GPU CTest 통과 | 추가 GPU 불필요; 실제 내장/저성능 GPU 타이밍 검증은 보류(2026-12-21 사용자). 알려진 비용: cold 1회성 사전분류/probe 약 8.4초(219)/20.6초(1,000) |
-| **G2 Exact sparse production-readiness 증명** — **PROOF COMPLETE: 0.9.4.187 (별도 Gate/정책 검토 대기; 기본 RefuseAll/sequential 유지)** | 생성/허용 클립과 기존 219/1,000 세트로 4K H.264·HEVC·AV1의 정확도/fallback 공백을 닫고, sequential 동등 지문·timestamp 100% 및 명시적 fallback telemetry 확인 후 별도 Gate/정책 검토 요청. 기본 정책 자동 승격 금지 | 실행기: 생성 4K H.264/HEVC/AV1 100% 픽셀·timestamp 패리티(HW-first/SW 12/12); 지문 엔진·실제 scan: H.264 sparse-candidate 지문 동일, HEVC/AV1 보수적 게이트 명시적 fallback(`HEVCFallback`/`SparseUnsupported`)·지문 동일, 기본 off/adaptive sequential 동일; JSON sampling 사유 카운트 확인. `video_sparse_4k_test` 149 checks(인코더 없으면 SKIP 77), 기존 219/1,000 지문 필드 차이 0. 추가 GPU 불필요; Gate 검토 전 정책 변경 없음 |
-| **G3 5회 cold 통계(선택 기준)** | 현재 빌드로 219·1,000 세트를 fresh-index cold 5회씩 실행해 wall, decode, decoded frames, HW files, 패리티의 median/min/max/range 기록 | 독립 목표 아님; 2026-12-21 사용자 허용; G2 등 성능 변경의 수용 기준으로만 사용 |
+| **G2 Exact sparse production-readiness 증명** — **PROOF COMPLETE: 0.9.4.187; GATE 검토 완료(post-.193, 승격 없음; 기본 RefuseAll/sequential 유지)** | 생성/허용 클립과 기존 219/1,000 세트로 4K H.264·HEVC·AV1의 정확도/fallback 공백을 닫고, sequential 동등 지문·timestamp 100% 및 명시적 fallback telemetry 확인 후 별도 Gate/정책 검토 요청. 기본 정책 자동 승격 금지 | 실행기: 생성 4K H.264/HEVC/AV1 100% 픽셀·timestamp 패리티(HW-first/SW 12/12); 지문 엔진·실제 scan: H.264 sparse-candidate 지문 동일, HEVC/AV1 보수적 게이트 명시적 fallback(`HEVCFallback`/`SparseUnsupported`)·지문 동일, 기본 off/adaptive sequential 동일; JSON sampling 사유 카운트 확인. `video_sparse_4k_test` 157 checks(149 + 경계 8; 인코더 없으면 SKIP 77), 기존 219/1,000 지문 필드 차이 0. Gate 검토는 승격 없이 완료(HEVC/AV1 gate·기본 정책 유지, opt-in 전용; `docs/build-history/G2-exact-sparse-gate-review.*`) |
+| **G3 5회 cold 통계(선택 기준)** | 현재 빌드로 219·1,000 세트를 fresh-index cold 5회씩 실행해 wall, decode, decoded frames, HW files, 패리티의 median/min/max/range 기록 | 독립 목표 아님; 2026-12-21 사용자 허용; G2 등 성능 변경의 수용 기준으로만 사용. 과거 219 5회 cold 재측정(default vs sparse-candidate)은 `docs/build-history/G2-exact-sparse-gate-review.*`에 기록; 1,000은 `.187` 단일 실행 근거 유지 |
 
 보류: 실제 내장/저성능 GPU 검증(추가 GPU 없음), 광고/블랙 리더 알고리즘(추후 논의), NVDEC production adoption(F-1 CONDITIONAL), GPU MAX share boost 문서 gap.
 
@@ -97,7 +97,7 @@ Roadmap은 개발 방향의 뼈대이고, Progress는 실제 위치, 문제, 회
 | C | **CLOSED** | Calibration / INI Performance Profile C1~C4 완료 |
 | D | **CLOSED** | Pipeline / Queue Optimization 완료; 측정된 addressable ceiling 0.044% |
 | I | **COMPLETE** | Analyze / Matching Performance 완료 |
-| E | **CLOSED / NOT ACCEPTED** | 종결 당시 Sparse exactness를 production에서 입증하지 못해 `ExactnessPolicy::RefuseAll`, production Sequential 유지(0.9.4.183 opt-in 검증 PASS; 0.9.4.187 G2 증명 완료, 별도 Gate/정책 검토 대기, 기본 미승격) |
+| E | **CLOSED / NOT ACCEPTED** | 종결 당시 Sparse exactness를 production에서 입증하지 못해 `ExactnessPolicy::RefuseAll`, production Sequential 유지(0.9.4.183 opt-in 검증 PASS; 0.9.4.187 G2 증명 완료; post-.193 G2 Gate/정책 검토 완료·승격 없음, HEVC/AV1 gate·기본 정책 유지) |
 | F-1 | **CONDITIONAL / PRODUCTION ADOPTION NO** | NVIDIA NVDEC 조사 완료; production integration 금지 |
 | S0–S3 | **CLOSED** | Validation / Benchmark track의 초기 인프라 완료 |
 | S4 | **CLOSED** | GUI Detailed Logs 구현 + 기능 acceptance PASS(0.9.4.112) + 제품 acceptance ACCEPTED (상태판 근거) |

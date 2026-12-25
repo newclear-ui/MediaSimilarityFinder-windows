@@ -314,6 +314,8 @@ is the correct decision criteria and the validation structure, both of which sta
 
 **0.9.4.187 G2 update:** the generated 4K H.264/HEVC/AV1 parity/fallback proof plus the existing 219/1,000 field-identical results satisfy the new-evidence condition for a revisit. This does **not** lift Node E's closure or promote sparse production by itself; a separate Gate/policy review is required, and the default remains `ExactnessPolicy::RefuseAll`/sequential until that review. Evidence: `docs/build-history/0.9.4.187.*`.
 
+**0.9.4.193 G2 Gate/policy review (complete, no promotion):** the separate review retained the HEVC/AV1 gates, kept H.264/all candidate validation as opt-in validation-only (`MSF_VIDEO_SAMPLING=sparse-candidate`), and retained the default `ExactnessPolicy::RefuseAll`/sequential policy. Reasons include the synthetic-only 4K evidence (original E-3B real file not recovered), no `GopConfidence::Known` or validated production cost gate, and the unresolved cache identity/exposure decision. The review and 5-run cold re-measurement are recorded in `docs/build-history/G2-exact-sparse-gate-review.*`; revisit conditions are listed there.
+
 **E-4**: because the sparse production path does not exist, it is **not carried out as a
 separate sparse integration stage and is absorbed into Node E closure.**
 

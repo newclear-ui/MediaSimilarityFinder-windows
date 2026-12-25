@@ -3,7 +3,7 @@
 > 새 세션이 **가장 먼저** 읽는 1페이지 요약이다. 80줄 이내를 유지한다.
 > 이 문서는 요약/인덱스이며, 판정과 수치의 **원본은 아래 링크된 문서**다.
 
-- 갱신: 2026-12-25
+- 갱신: 2026-12-26
 - 버전: **0.9.4.193**
 - engine **1.5.2** / cache format **11** (출처: `BUILD_STATUS.md`)
 - DB **1.0.6** / benchmark schema **9** (출처: `src/database.h`, `docs/llms.txt`)
@@ -22,15 +22,15 @@
 
 ## 이어갈 작업 (다음 3개)
 
-1. 실제 Windows acceptance 항목 실행·기록 (LocalDumps+PDB, 전체 사용자 데이터셋 재스캔, Test Mode 토글/스크래치 격리, 미리보기/선택, Tiles/ListMode, 대형 데이터셋 순회) — 절차: `docs/architecture/product-acceptance-runbook.ko.md`
-2. **(G2 후속)** exact sparse 4K H.264/HEVC/AV1 패리티·fallback 증명에 대한 별도 Gate/정책 검토 요청 — 기본 `ExactnessPolicy::RefuseAll`/sequential 유지, 성능 변경 acceptance에는 5회 cold 통계 사용
+1. 실제 Windows acceptance 마무리 — 자동 PASS: PDB 짝, Test Mode 토글/스크래치 격리, 미리보기/선택, Tiles/ListMode; 사용자 데이터셋 images-only 재스캔 PASS(복사 index, 182,885 스캔 / 4,609 분석 / 0 실패, 872.9 s, 원본 index 불변); 잔여: elevated LocalDumps 설정, 새 동영상 94,234개(666 GB) 전체 재스캔, 수동 육안 확인(`docs/build-history/0.9.4.193.ko.md` §7)
+2. **(G2 Gate 검토 완료 — 승격 없음)** HEVC/AV1 gate와 기본 `ExactnessPolicy::RefuseAll`/sequential 유지, H.264 후보 검증은 opt-in 유지; 5회 cold 통계 기록(`docs/build-history/G2-exact-sparse-gate-review.ko.md`)
 3. 최종 Search/Index/Comparison acceptance 재확인
 
 ## 블로커
 
-- **실제 Windows acceptance** 미완
+- **실제 Windows acceptance** PARTIAL: 자동 프로브와 사용자 데이터셋 images-only 재스캔 PASS(복사 index); elevated LocalDumps, 전체 동영상 재스캔(새 동영상 94,234개 / 666 GB), 수동 육안 확인 잔여
 - **적응형 디코드 AUTO**: `.185` 타입별 버킷을 RTX 3080 Ti에서 구현·검증; 추가 GPU가 없어 실제 내장/저성능 GPU 실기 검증 **DEFERRED (2026-12-21 사용자)** — 코드 개선은 계속 가능
-- **Sparse production**: 기본은 `ExactnessPolicy::RefuseAll`/sequential 유지; 0.9.4.187 G2 4K H.264/HEVC/AV1 패리티·fallback 증명 완료(실행기 100% 패리티, HEVC/AV1 명시적 fallback, 219/1,000 필드 동일)했으나 별도 Gate/정책 검토 전까지 기본 채택 보류
+- **Sparse production**: 기본은 `ExactnessPolicy::RefuseAll`/sequential 유지; `.187` G2 4K 증명 완료, `.193` G2 Gate/정책 검토는 **승격 없이** 완료(HEVC/AV1 gate 유지, H.264 후보 검증 opt-in 유지; 재검토 조건은 `docs/build-history/G2-exact-sparse-gate-review.ko.md`)
 - **F-1 CONDITIONAL**: NVDEC production adoption **NO**
 - GPU MAX share boost: 문서화된 gap
 
@@ -39,7 +39,7 @@
 | 영역 | 상태 |
 |---|---|
 | A / B / C / D / I | CLOSED / COMPLETE |
-| E | CLOSED / NOT ACCEPTED(종결 당시 sparse exactness 미입증, RefuseAll 유지; .187 G2 증명 완료, 별도 Gate/정책 검토 대기) |
+| E | CLOSED / NOT ACCEPTED(종결 당시 sparse exactness 미입증, RefuseAll 유지; .187 G2 증명 완료; .193 Gate 검토 완료, 승격 없음) |
 | F-1 | CONDITIONAL (NVDEC production NO) |
 | S0–S3 | CLOSED |
 | S4 | CLOSED (기능 acceptance .112 + 제품 acceptance) |

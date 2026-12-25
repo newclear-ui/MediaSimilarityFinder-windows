@@ -399,7 +399,7 @@ introInterval, mainContentInterval, creditsInterval, postCreditsInterval을 구�
 
 ### 16.7 Node E / decoder 경계
 
-Node E는 exactness 문제로 production sparse seek를 채택하지 않았고 기본 `ExactnessPolicy::RefuseAll`/sequential을 유지한다. 역방향 timestamp 선택은 역재생 디코드나 random seek 정확성 보장이 아니다. 0.9.4.183에서는 `MSF_VIDEO_SAMPLING=sparse-candidate` opt-in 검증 경로에서 실행기 계약을 보완해 1,000/과거 219 샘플 패리티 PASS를 확인했고, 0.9.4.187 G2에서는 생성 4K H.264/HEVC/AV1 클립의 실행기 픽셀·timestamp 100% 패리티와 H.264 후보 지문 동일, HEVC/AV1 명시적 fallback을 증명했다. 다만 기본 정책은 별도 Gate/정책 검토 전까지 `ExactnessPolicy::RefuseAll`/sequential을 유지한다.
+Node E는 exactness 문제로 production sparse seek를 채택하지 않았고 기본 `ExactnessPolicy::RefuseAll`/sequential을 유지한다. 역방향 timestamp 선택은 역재생 디코드나 random seek 정확성 보장이 아니다. 0.9.4.183에서는 `MSF_VIDEO_SAMPLING=sparse-candidate` opt-in 검증 경로에서 실행기 계약을 보완해 1,000/과거 219 샘플 패리티 PASS를 확인했고, 0.9.4.187 G2에서는 생성 4K H.264/HEVC/AV1 클립의 실행기 픽셀·timestamp 100% 패리티와 H.264 후보 지문 동일, HEVC/AV1 명시적 fallback을 증명했다. 0.9.4.193 G2 Gate/정책 검토는 승격 없이 완료되어 HEVC/AV1 gate와 기본 RefuseAll/sequential을 유지하고 후보 검증은 opt-in으로 남았으며, 재검토 조건은 `docs/build-history/G2-exact-sparse-gate-review.*`에 있다.
 
 - 첫 prototype은 현행 sequential decoder를 기준으로 한다.
 - timestamp 주변 seek, keyframe jump, window decode는 별도 prototype/계측 경로에서만 시험한다.
