@@ -1,5 +1,5 @@
 ﻿cmake_minimum_required(VERSION 3.20)
-project(MediaSimilarityFinder VERSION 0.9.4.186 LANGUAGES CXX)
+project(MediaSimilarityFinder VERSION 0.9.4.187 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
@@ -369,6 +369,10 @@ if(MSF_BUILD_TESTS)
     add_executable(msf_video_sampling_planner_test tests/video_sampling_planner_test.cpp)
     target_link_libraries(msf_video_sampling_planner_test PRIVATE msf_core)
     add_test(NAME video_sampling_planner_test COMMAND msf_video_sampling_planner_test)
+    add_executable(msf_video_sparse_4k_test tests/video_sparse_4k_test.cpp)
+    target_link_libraries(msf_video_sparse_4k_test PRIVATE msf_core)
+    add_test(NAME video_sparse_4k_test COMMAND msf_video_sparse_4k_test)
+    set_tests_properties(video_sparse_4k_test PROPERTIES SKIP_RETURN_CODE 77)
     # F-1 random-access safety contract selfcheck. Deliberately probe-only: nothing
     # in msf_core includes it and no production decode decision reads it, because
     # NVDEC production adoption is NOT approved. The contract is made executable and

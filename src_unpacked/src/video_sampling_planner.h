@@ -34,7 +34,7 @@ enum class SamplingReason {
     ExactnessUnverified,       // the exactness contract cannot be established
     GOPUnknown,                // GOP confidence too low to estimate seek cost
     HEVCFallback,              // E-3A: no seek strategy reached exactness
-    SparseUnsupported,         // codec cannot be decoded at all in this build
+    SparseUnsupported,         // codec/strategy cannot use exact sparse
     PlannerDisabled,           // planner off; production default
     SequentialSafe,            // nothing indicated sparse was viable
 };
@@ -67,6 +67,11 @@ const char* gopConfidenceName(GopConfidence c);
 // RefuseAll is therefore the default. It is the absence of evidence, not a
 // permanent rejection: flipping it to AllowVerified is a one-line change once a
 // codec has a recorded production-parity proof.
+//
+// 0.9.4.187 (G2): generated 4K H.264/HEVC/AV1 clips reached 100% sequential
+// frame/timestamp parity in the executor, and the existing 219/1,000 sets kept
+// full parity, but this proof is evidence for the separate Gate/policy review;
+// the default stays RefuseAll/sequential and is not promoted here.
 enum class ExactnessPolicy { RefuseAll, AllowVerified };
 
 // Set by the process owner only. Defaults to RefuseAll.
@@ -110,6 +115,17 @@ bool canExactSparseSeek(const SamplingPlanInputs& in);
 // 0.9.4.183: codec-only gate for the controlled sparse-candidate validation
 // mode. It does not assert production exactness; that remains behind the
 // ExactnessPolicy gate (default RefuseAll).
+//
+// 0.9.4.187 (G2): structured gate result so candidate-mode fallback telemetry
+// is explicit instead of a generic reason. The policy/gate values are still
+// conservative (HEVC and AV1 blocked) until the separate Gate review; the G2
+// generated-clip executor parity proof is recorded in build-history.
+struct SparseCandidateGate {
+    bool allowed = false;
+    SamplingDecision decision = SamplingDecision::SequentialPreferred;
+    SamplingReason reason = SamplingReason::ExactnessUnverified;
+};
+SparseCandidateGate sparseCandidateGate(const std::string& codec);
 bool sparseCandidateCodecAllowed(const std::string& codec);
 
 }  // namespace msf

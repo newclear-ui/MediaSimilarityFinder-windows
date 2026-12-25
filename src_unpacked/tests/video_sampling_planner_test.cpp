@@ -93,6 +93,29 @@ int main() {
         chk(msf::planSampling(in).reason == msf::SamplingReason::SparseUnsupported, "  reason is SparseUnsupported");
     }
 
+    // ---- 0.9.4.187 (G2): explicit sparse-candidate gate classification. ----
+    // Blocked codecs must report a precise fallback decision/reason so
+    // telemetry never relies on a generic "unverified" bucket.
+    {
+        const auto h = msf::sparseCandidateGate("h264");
+        chk(h.allowed && h.decision == msf::SamplingDecision::SparseSeekCandidate &&
+                h.reason == msf::SamplingReason::ExactnessUnverified,
+            "candidate gate: h264 allowed with ExactnessUnverified");
+        const auto he = msf::sparseCandidateGate("hevc");
+        chk(!he.allowed && he.decision == msf::SamplingDecision::SequentialPreferred &&
+                he.reason == msf::SamplingReason::HEVCFallback,
+            "candidate gate: hevc blocked with explicit HEVCFallback");
+        const auto av = msf::sparseCandidateGate("libdav1d");
+        chk(!av.allowed && av.decision == msf::SamplingDecision::SparseSeekUnavailable &&
+                av.reason == msf::SamplingReason::SparseUnsupported,
+            "candidate gate: av1 unavailable with explicit SparseUnsupported");
+        chk(!msf::sparseCandidateGate("").allowed, "candidate gate: empty codec blocked");
+        chk(msf::sparseCandidateCodecAllowed("h264") &&
+                !msf::sparseCandidateCodecAllowed("hevc") &&
+                !msf::sparseCandidateCodecAllowed("av1"),
+            "candidate allow wrapper matches the explicit gate");
+    }
+
     // ---- confidence gate ----
     {
         auto in = base();

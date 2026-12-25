@@ -55,15 +55,16 @@ namespace {
 
 // E-3A: no seek strategy among av_seek_frame(BACKWARD), avformat_seek_file at
 // three windows, AVSEEK_FLAG_ANY and avformat_flush reached exactness on the
-// hevc 1080p sample. Rather than encode that file, the codec is blocked from
-// sparse. Reviving it needs a new brief and experiment, not a hidden exception.
+// hevc 1080p sample. G2 (.187) records generated-4K executor parity, but the
+// planner/candidate gate stays conservative until a separate Gate review.
 bool codecExactnessBlocked(const std::string& codec) {
     return codec == "hevc" || codec == "av1" ||
            codec == "h265" || codec == "libdav1d" || codec == "av01";
 }
 
-// E-3A: av1 is listed by -decoders but its native implementation returns
-// "Function not implemented" on this build, so no strategy can run at all.
+// AV1 now decodes through libdav1d, but exact sparse has no adopted proof and
+// remains gated. The historical SparseUnsupported reason label is retained for
+// benchmark JSON compatibility until the Gate review.
 bool codecUnsupported(const std::string& codec) {
     return codec == "av1" || codec == "libdav1d" || codec == "av01";
 }
@@ -82,12 +83,29 @@ ExactnessPolicy& policyRef() {
 void setExactnessPolicy(ExactnessPolicy p) { policyRef() = p; }
 ExactnessPolicy exactnessPolicy() { return policyRef(); }
 
+SparseCandidateGate sparseCandidateGate(const std::string& codec) {
+    SparseCandidateGate g;
+    if (codec.empty()) return g;
+    if (codecUnsupported(codec)) {
+        g.decision = SamplingDecision::SparseSeekUnavailable;
+        g.reason = SamplingReason::SparseUnsupported;
+        return g;
+    }
+    // HEVC is blocked by measurement, not by preference; G2 generated-clip
+    // executor parity is evidence for the Gate review, not a policy change.
+    if (codecExactnessBlocked(codec)) {
+        g.decision = SamplingDecision::SequentialPreferred;
+        g.reason = SamplingReason::HEVCFallback;
+        return g;
+    }
+    g.allowed = true;
+    g.decision = SamplingDecision::SparseSeekCandidate;
+    g.reason = SamplingReason::ExactnessUnverified;
+    return g;
+}
+
 bool sparseCandidateCodecAllowed(const std::string& codec) {
-    if (codec.empty()) return false;
-    if (codecUnsupported(codec)) return false;
-    // HEVC is blocked by measurement, not by preference.
-    if (codecExactnessBlocked(codec)) return false;
-    return true;
+    return sparseCandidateGate(codec).allowed;
 }
 
 bool canExactSparseSeek(const SamplingPlanInputs& in) {

@@ -1,6 +1,6 @@
 # MediaSimilarityFinder
 
-## 현재 개발 버전: **0.9.4.186** (엔진 1.5.2, DB 1.0.6, 캐시 11, benchmark schema 9, CPU 145/145·GPU 146/146 CTest, 공식 기준선 0.9.2.32, TemporalAnchorV3는 실험 opt-in·기본값 LegacyV3, 기본 Modern UI·설정에서 Classic 선택 유지). 전체 이력: `docs/build-history/`·`docs/version-index.md`, 현재 상태: `docs/state/current.ko.md`.
+## 현재 개발 버전: **0.9.4.187** (엔진 1.5.2, DB 1.0.6, 캐시 11, benchmark schema 9, CPU 146/146·GPU 147/147 CTest, 공식 기준선 0.9.2.32, TemporalAnchorV3는 실험 opt-in·기본값 LegacyV3, 기본 Modern UI·설정에서 Classic 선택 유지, G2 exact sparse 4K H.264/HEVC/AV1 패리티/fallback 증명 기록·기본값은 Gate 검토 전까지 RefuseAll/sequential 유지). 전체 이력: `docs/build-history/`·`docs/version-index.md`, 현재 상태: `docs/state/current.ko.md`.
 
 > 세션 시작: [`docs/llms.txt`](docs/llms.txt) → [`docs/state/current.ko.md`](docs/state/current.ko.md) · 에이전트 규칙: [`../AGENTS.md`](../AGENTS.md), [`AGENTS.md`](AGENTS.md)
 
@@ -21,6 +21,7 @@ Windows 11 x64 미디어 중복/유사 검색 엔진. CPU + GPU 공동 실행 �
 - 포터블 Windows 배포: 실행 파일 옆에 Qt 플랫폼 플러그인, FFmpeg 도구, 대응 VC++ 런타임 동봉.
 - 탐색기에서 보기: 이미 열린 폴더 창을 우선 재사용하고 없으면 새로 열기. 그룹 기준 파일은 최고 유사도 우선, 동률은 해상도→용량 순.
 - 현대적 Modern UI(기본)와 기존 Classic UI를 설정 > 일반에서 즉시 전환·유지(기존 위젯/동작/레이아웃 계약 보존).
+- Exact sparse 4K H.264·HEVC·AV1 패리티/fallback 검증(`video_sparse_4k_test`): 생성 4K 클립의 실행기 픽셀·timestamp 100% 일치, H.264 후보 모드 지문 동일, HEVC/AV1 명시적 fallback telemetry, 기존 219·1,000 세트 지문 필드 완전 동일. 기본 정책은 `ExactnessPolicy::RefuseAll`/sequential 유지(Gate 검토 전).
 
 ### CPU + GPU 공동 실행 원칙
 

@@ -900,11 +900,16 @@ bool VideoFingerprintEngine::build(const std::string&p,VideoFingerprint&o,GpuBac
       // back to the sequential sweep when it returns false. GOP confidence is
       // not used to pick files here (validation measures the candidate across
       // all eligible files); telemetry marks the decision as unverified.
-      const bool attempt = sparseCandidateCodecAllowed(codec) && !anchorArmed;
+      // 0.9.4.187 (G2): blocked codecs carry their explicit gate decision and
+      // reason (HEVC -> SequentialPreferred/HEVCFallback, AV1 ->
+      // SparseSeekUnavailable/SparseUnsupported) instead of a generic reason.
+      const SparseCandidateGate gate = sparseCandidateGate(codec);
+      const bool attempt = gate.allowed && !anchorArmed;
       if(stats){
-        stats->planDecision=(int)(attempt ? SamplingDecision::SparseSeekCandidate
-                                          : SamplingDecision::SequentialPreferred);
-        stats->planReason=(int)SamplingReason::ExactnessUnverified;
+        stats->planDecision=(int)(attempt ? gate.decision
+                                          : (gate.allowed ? SamplingDecision::SequentialPreferred
+                                                          : gate.decision));
+        stats->planReason=(int)(gate.allowed ? SamplingReason::ExactnessUnverified : gate.reason);
       }
       if(attempt){
         SparseSeekStats ss;
