@@ -35,7 +35,10 @@ if (-not $version) { throw "Could not read the version from CMakeLists.txt." }
 $zipName = "MediaSimilarityFinder-v$version-src.zip"
 $zipPath = Join-Path $backupDir $zipName
 # Exclude zips so a previous backup can never be nested inside the new one.
-& git -C $gitRoot archive --format=zip --output="$zipPath" -v $head -- src_unpacked ':(exclude)src_unpacked/*.zip'
+# Disable core.autocrlf for the archive: on a Windows checkout with autocrlf
+# enabled, plain `git archive` writes CRLF text files, which no longer match
+# the raw blobs GitHub serves. -c keeps every entry byte-identical to HEAD.
+& git -C $gitRoot -c core.autocrlf=false archive --format=zip --output="$zipPath" -v $head -- src_unpacked ':(exclude)src_unpacked/*.zip'
 if ($LASTEXITCODE -ne 0) { throw "git archive failed: $LASTEXITCODE" }
 Write-Host "Created $zipName from $head"
 

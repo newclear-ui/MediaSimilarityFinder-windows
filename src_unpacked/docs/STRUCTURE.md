@@ -82,7 +82,7 @@
 - scripts/build_windows_gpu.ps1 -VcpkgRoot C:\src\vcpkg — GPU 빌드 진입점(0.9.4.x 목표; 현재 backend는 NVIDIA CUDA).
 - scripts/build_windows_cpu.ps1 -VcpkgRoot C:\src\vcpkg — CPU 빌드/CTest.
 - scripts/prepare_dataset.ps1 -Root ..\test_sample_img_vid [-Scale small|full] — D8 표준 dataset 결정론적 생성기(binary 미커밋). 산출물 설명/기대 fingerprint: docs/test_sample_img_vid.md.
-- scripts/backup_src.ps1 [-Keep 5] — GitHub과 동일한 소스+문서 zip 백업. `git archive`로만 생성하므로 워킹트리 편집이 섞일 수 없고, HEAD != origin/main 이거나 미커밋 tracked 변경이 있으면 refuse. 산출물은 저장소 루트 `backup/MediaSimilarityFinder-v<버전>-src.zip`. 기본 5개 보존이며 초과 시 가장 오래된 것을 `safe_remove.ps1`로 휴지통으로 보낸다(AGENTS.md 4번).
+- scripts/backup_src.ps1 [-Keep 5] — GitHub과 동일한 소스+문서 zip 백업. `git archive`로만 생성하므로 워킹트리 편집이 섞일 수 없고, HEAD != origin/main 이거나 미커밋 tracked 변경이 있으면 refuse. Windows `core.autocrlf` 변환을 피하려고 `-c core.autocrlf=false`로 아카이브하므로 zip 엔트리가 GitHub raw blob과 바이트 일치한다. 산출물은 저장소 루트 `backup/MediaSimilarityFinder-v<버전>-src.zip`. 기본 5개 보존이며 초과 시 가장 오래된 것을 `safe_remove.ps1`로 휴지통으로 보낸다(AGENTS.md 4번).
 - msf_dataset_report <root> — dataset fingerprint 출력 + <root>.fingerprint.json 기록(root 옆, root 안쪽 금지).
 - msf_dataset_baseline <root> <app-dir> [runs] — 동일 dataset 반복 스캔, walker queue / GPU 내부 타이밍 / stage 분해 리포트. CTest 아님(의사결정 입력). D9c: verify 내부 비용 분해(decode/key/crop/flip/frame_ssim/other, exclusive 합계 = verifyMs) 도 함께 출력.
 - 현재 CMakeLists.txt에는 146개 CTest 등록이 정의되어 있으며(+CUDA 조건부 1건), 현재 구성된 CPU/GPU Release 트리의 전체 CTest는 각각 146/146, 147/147이다 (0.9.4.188 빌드 기준 — `video_sparse_4k_test`는 PATH의 모든 FFmpeg 후보에서 `-encoders`를 확인해 libx264/libx265/AV1 소프트웨어 인코더가 있는 후보를 선택; 없으면 SKIP 77). `MSF_BUILD_GUI=OFF` + `MSF_BUILD_TESTS=ON` 헤드리스 구성도 지원되며 GUI 테스트를 제외한 코어 테스트만 등록한다(참조 장비 기준 98개, 0.9.4.120+).
