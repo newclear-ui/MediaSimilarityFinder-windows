@@ -10,18 +10,18 @@
 - [문서 목적](#문서-목적) — L29
 - [세션 시작 필수 진입점](#세션-시작-필수-진입점) — L35
 - [현재 작업 우선순위 / Active Build Queue](#현재-작업-우선순위--active-build-queue) — L45
-- [완료된 주요 이정표](#완료된-주요-이정표) — L88
-- [현재 상태](#현재-상태) — L106
-- [개발 순서 상태](#개발-순서-상태) — L125
-- [Node B/C/D 상세 설계 상태](#node-bcd-상세-설계-상태) — L155
-- [Node A — Foundation / Terminology / Instrumentation](#node-a--foundation--terminology--instrumentation) — L168
-- [Recovery branch 기록](#recovery-branch-기록) — L200
-- [버전 진행 규칙](#버전-진행-규칙) — L299
-- [Roadmap / Progress / Build History](#roadmap--progress--build-history) — L311
-- [OpenCode 작업 원칙](#opencode-작업-원칙) — L327
-- [다음 상태 갱신](#다음-상태-갱신) — L343
-- [성능 실험 장기 기록 체계 (0.9.4.27 D1 이후)](#성능-실험-장기-기록-체계-09427-d1-이후) — L358
-- [상세 기록 (이관)](#상세-기록-이관) — L404
+- [완료된 주요 이정표](#완료된-주요-이정표) — L89
+- [현재 상태](#현재-상태) — L107
+- [개발 순서 상태](#개발-순서-상태) — L127
+- [Node B/C/D 상세 설계 상태](#node-bcd-상세-설계-상태) — L157
+- [Node A — Foundation / Terminology / Instrumentation](#node-a--foundation--terminology--instrumentation) — L170
+- [Recovery branch 기록](#recovery-branch-기록) — L202
+- [버전 진행 규칙](#버전-진행-규칙) — L301
+- [Roadmap / Progress / Build History](#roadmap--progress--build-history) — L313
+- [OpenCode 작업 원칙](#opencode-작업-원칙) — L329
+- [다음 상태 갱신](#다음-상태-갱신) — L345
+- [성능 실험 장기 기록 체계 (0.9.4.27 D1 이후)](#성능-실험-장기-기록-체계-09427-d1-이후) — L360
+- [상세 기록 (이관)](#상세-기록-이관) — L406
 
 <!-- END TOC -->
 
@@ -44,17 +44,18 @@ Roadmap은 개발 방향의 뼈대이고, Progress는 실제 위치, 문제, 회
 
 ## 현재 작업 우선순위 / Active Build Queue
 
-> 기준 버전 **0.9.4.193**. 현재 큐는 이 표가 기준이며, 버전별 변경 이력은 `docs/version-index.md` · `docs/build-history/`에 있다.
-> 0.9.4.169–.193은 V/TemporalAnchor·GPU 파이프라인·스캔 단계 계측·병렬 fingerprint/디스패치·sparse 후보 검증·적응형/타입별 영상 디코드 계열·Modern UI 테마(클래식 유지)와 theme.h 헬퍼 분리·G2 4K exact sparse 패리티/fallback 증명·검증/규칙/문서 정합성 보강·스크립트/빌드 신뢰성 정리·테스트 하네스 captureSilent/경계 검증 보강·가드된 테스트 작업 루트/정리 정책·MSVC /W4 무경고 정리이고 실험/성능 개선은 기본값 LegacyV3이다. Gate PASS 선언은 없다.
+> 기준 버전 **0.9.4.194**. 현재 큐는 이 표가 기준이며, 버전별 변경 이력은 `docs/version-index.md` · `docs/build-history/`에 있다.
+> 0.9.4.169–.194은 V/TemporalAnchor·GPU 파이프라인·스캔 단계 계측·병렬 fingerprint/디스패치·sparse 후보 검증·적응형/타입별 영상 디코드 계열·Modern UI 테마(클래식 유지)와 theme.h 헬퍼 분리·G2 4K exact sparse 패리티/fallback 증명·검증/규칙/문서 정합성 보강·스크립트/빌드 신뢰성 정리·테스트 하네스 captureSilent/경계 검증 보강·가드된 테스트 작업 루트/정리 정책·MSVC /W4 무경고 정리·`.194` VFR 꼬리 완전성 복구이고 실험/성능 개선은 기본값 LegacyV3이다. Gate PASS 선언은 없다.
 
 | 우선순위 | 작업 | 상태 |
 | --- | --- | --- |
-| 1 | 실제 Windows acceptance(LocalDumps+PDB, 전체 사용자 데이터셋 재스캔, Test Mode 토글/스크래치 격리, 미리보기/선택, Tiles/ListMode, 대형 데이터셋 순회) | **PARTIAL — 자동 PASS: PDB 짝, LocalDumps(두 이미지 모두 DumpFolder D:\Temp\OpenCodeWork\dumps, DumpCount 3, DumpType 1), Test Mode 토글/스크래치 격리, 미리보기/선택, Tiles/ListMode; 사용자 데이터셋 images-only warm-index 재스캔 PASS(복사 index, 182,885 스캔 / 4,609 분석 / 0 실패, 872.9 s, 원본 index 불변); **전체 사용자 데이터셋 baseline 재스캔 PASS** — 재사용 baseline `D:\Temp\OpenCodeWork\msf_user_index_full_193\app`(exit 0, 98,963,379 ms = 27시간 29분; 스캔 280,120 / 분석 98,225 / 실패 284; 매치 15,294; baseline 체크섬 기록); **`.ts`→`.mp4` 이름변경 334개(충돌 1건 `video_ts.mp4`) + videos 범위 증분 재스캔 PASS**(exit 0, 1,838,858.922 ms = 30분 39초; 스캔 97,577 / 추가 336 / 실패 6; 추가 신규 동영상 8개 색인; baseline 갱신: 280,462행, 동영상 지문 97,286, 실패 291); 잔여: 수동 육안 확인** — 상세: `docs/build-history/0.9.4.193.ko.md` §7, `docs/architecture/product-acceptance-runbook.ko.md` §6 |
+| 1 | 실제 Windows acceptance(LocalDumps+PDB, 전체 사용자 데이터셋 재스캔, Test Mode 토글/스크래치 격리, 미리보기/선택, Tiles/ListMode, 대형 데이터셋 순회) | **PARTIAL — 자동 PASS: PDB 짝, LocalDumps(두 이미지 모두 DumpFolder D:\Temp\OpenCodeWork\dumps, DumpCount 3, DumpType 1), Test Mode 토글/스크래치 격리, 미리보기/선택, Tiles/ListMode; 사용자 데이터셋 images-only warm-index 재스캔 PASS(복사 index, 182,885 스캔 / 4,609 분석 / 0 실패, 872.9 s, 원본 index 불변); **전체 사용자 데이터셋 baseline 재스캔 PASS** — 재사용 baseline `D:\Temp\OpenCodeWork\msf_user_index_full_193\app`(exit 0, 98,963,379 ms = 27시간 29분; 스캔 280,120 / 분석 98,225 / 실패 284; 매치 15,294; baseline 체크섬 기록); **`.ts`→`.mp4` 이름변경 334개(충돌 1건 `video_ts.mp4`) + videos 범위 증분 재스캔 PASS**(exit 0, 1,838,858.922 ms = 30분 39초; 스캔 97,577 / 추가 336 / 실패 6; 추가 신규 동영상 8개 색인; baseline 갱신: 280,462행, 동영상 지문 97,286, 실패 291); **`.194` 실패 동영상 재시도 189/291 복구**(102개 손상/절단/판독 불가 잔여; baseline 갱신: 280,462행, 동영상 지문 97,475, 실패 102, 매치 15,294); 잔여: 수동 육안 확인** — 상세: `docs/build-history/0.9.4.193.ko.md` §7, `docs/build-history/0.9.4.194.ko.md` §4, `docs/architecture/product-acceptance-runbook.ko.md` §6 |
 | 2 | 최종 Search / Index / Comparison acceptance 재확인 | **PENDING** — 기존 제품 acceptance ACCEPTED(18/18, 2026-10-18) |
 | 3 | S5 실제 dataset product benchmark | **IN PROGRESS / GATE OPEN** (XMP-REAL-001 부분 측정) |
 | 4 | S6 measurement / data-mining gate | **DEFERRED** (임계값·표본 대기) |
 
 - **G2 Gate/정책 검토 완료(post-0.9.4.193, 승격 없음)**: HEVC/AV1 gate, opt-in 전용 H.264 후보 검증, 기본 `ExactnessPolicy::RefuseAll`/sequential 유지; 5회 cold 통계는 `docs/build-history/G2-exact-sparse-gate-review.ko.md`에 기록.
+- **0.9.4.194 VFR 꼬리 완전성 수정**: `VideoDecoder::framesAt()`의 꼬리 허용치가 마지막 디코드 프레임 표시 끝(PTS + 프레임 길이) + slack을 사용; 마지막 프레임이 긴 정상 VFR/GIF 계열 복구(실패 291개 중 189개 복구, 102개는 손상/절단/판독 불가 잔여); `video_complete_test`에 long-tail GIF 회귀 추가; CPU 146/146, GPU 147/147.
 - **TemporalAnchor 미검증**: L01형 약한 증거 규칙(4장 연속 81.2), 실제 방송 광고, 60–90분/120분 초과, 임계값 교정, 고정 대표 경계 취약성, 프로브 위치 민감성.
 - **측정 사이드 트랙**: A/B/AB 3회(.106)는 Work Log/DBV §7.3 기록. walk 306.5–399.7 s 변동이 교란이라 성능 일반화는 잠정적. `cudaAvailable=False`를 GPU 미가용으로 단정하지 않는다.
 - **crash**: 새 crash는 `docs/architecture/crash-response-runbook.{ko,en}.md` 절차로 dump/PDB/로그 보존. 재현 없는 추측성 수정 금지.
@@ -101,11 +102,12 @@ Roadmap은 개발 방향의 뼈대이고, Progress는 실제 위치, 문제, 회
 | F-1 | **CONDITIONAL / PRODUCTION ADOPTION NO** | NVIDIA NVDEC 조사 완료; production integration 금지 |
 | S0–S3 | **CLOSED** | Validation / Benchmark track의 초기 인프라 완료 |
 | S4 | **CLOSED** | GUI Detailed Logs 구현 + 기능 acceptance PASS(0.9.4.112) + 제품 acceptance ACCEPTED (상태판 근거) |
-| CI | **MANUAL DISPATCH / LAST RUN .174** | GitHub Actions 워크플로는 `workflow_dispatch` 전용. 마지막 실행(.174)은 145개씩 green(144 Passed + `reveal_window_test` Skipped); 0.9.4.193은 로컬 CPU 146/146·GPU 147/147 검증. 환경 의존 5개 테스트는 자체 판정 후 SKIP 77 보고 |
+| CI | **MANUAL DISPATCH / LAST RUN .174** | GitHub Actions 워크플로는 `workflow_dispatch` 전용. 마지막 실행(.174)은 145개씩 green(144 Passed + `reveal_window_test` Skipped); 0.9.4.194은 로컬 CPU 146/146·GPU 147/147 검증. 환경 의존 5개 테스트는 자체 판정 후 SKIP 77 보고 |
 
 ## 현재 상태
 
-- 기준 버전: **0.9.4.193**
+- 기준 버전: **0.9.4.194**
+- 0.9.4.194: VFR 꼬리 완전성 수정 — `VideoDecoder::framesAt()`가 최대 프레임 표시 끝(PTS + `AVFrame::duration` × stream time base)을 추적하고 마지막 프레임 표시 끝 + slack 안의 trailing endpoint target을 허용; 마지막 프레임이 긴 정상 VFR/GIF 계열 동영상 성공, 절단 파일은 계속 실패; `video_complete_test`에 `longtail.gif` 회귀 추가. 실패 동영상 291개 재시도로 189개 복구(102개 손상/절단/판독 불가 잔여); baseline 갱신(280,462행 / 동영상 지문 97,475 / 실패 102 / 매치 15,294). CPU 146/146, GPU 147/147, 로컬 SKIP 없음; engine/DB/schema/cache/판정/성능 불변; 속도 향상 주장 없음
 - 0.9.4.193: MSVC `/W4` 경고 기준 도입 — 프로젝트 C++ 경고를 `/W4`로 올리고(`_CRT_SECURE_NO_WARNINGS`·C++20 u8path deprecation만 억제) src/GUI/tests의 프로젝트 경고를 전부 수정, Release에서 assert가 무력화되던 `monitor_test`·`proc_capture_test`를 `#undef NDEBUG`로 활성화(`monitor_test`는 usable hash 사용). CPU `/W4` 빌드 프로젝트 경고 0. CPU 146/146, GPU 147/147, 로컬 SKIP 없음; engine/DB/schema/cache/판정 불변; 속도 향상 주장 없음
 - 0.9.4.192: UI 테마 헬퍼 분리 — `gui/mainwindow.cpp`의 Modern 스타일시트(`modernThemeStyleSheet`), 팔레트(`modernThemePalette`), 선택 스타일(`applySelectionStyle`)을 헤더 전용 `gui/theme.h`로 이동(`mainwindow.cpp` 5,869→5,747줄). `MainWindow::applyTheme()` 레이아웃/위젯 적용 로직·동작·계약 유지; `ui_settings_test` `pumpFor` 50ms 지연 경합 제거. CPU 146/146(wall 333.012 s), GPU 147/147(wall 444.527 s), 로컬 SKIP 없음; engine/DB/schema/cache/판정 불변; 속도 향상 주장 없음
 - 0.9.4.191: 테스트 임시 경로·정리 정책 정리 — `tests/test_support.h`에 `testWorkRoot`/`testWorkPath`(`D:\Temp\OpenCodeWork` 우선, CI·비-D 환경은 시스템 temp fallback)와 경로 가드가 있는 `removeTestPath`를 추가하고, 영향받은 테스트 파일 전체의 `temp_directory_path`·고정 `D:/Temp/OpenCodeWork`·`remove_all`·`remove`를 헬퍼로 이전; 테스트 소유 `msf_*` 경로 밖 삭제는 abort로 거부. CPU 146/146(wall 418.652 s), GPU 147/147(wall 540.965 s), 로컬 SKIP 없음; engine/DB/schema/cache/판정 불변; 속도 향상 주장 없음

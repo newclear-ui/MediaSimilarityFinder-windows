@@ -5,6 +5,8 @@
 // - truncated (EOF-incomplete) file fails and leaves no disk row;
 //   decoder-level framesAt() also fails with empty output
 // - VideoSimilarityStats submitted/completed accounting (P2 split)
+// - 0.9.4.194: a valid VFR clip whose last frame display duration reaches the
+//   container endpoint succeeds (tail check uses frame end, not PTS only)
 #include "video_fingerprint.h"
 #include "test_support.h"
 #include "gpu_backend.h"
@@ -170,7 +172,38 @@ int main() {
         std::cout << "  [ok] truncated file fails with no cache trace\n";
     }
 
-    // 5. P2 stats split: offered (submitted/legacy pairs) vs GPU-executed.
+    // 5. 0.9.4.194: VFR/long-last-frame tail regression. The GIF fixture has
+    // duration 1.4 s with its last frame at 0.9 s and display duration 0.5 s.
+    // The old PTS-only tail check rejected the duration-endpoint target even
+    // though the frame's display interval reaches it; the frame-end rule must
+    // accept the sweep and produce a fingerprint (truncated clip above still
+    // fails).
+    const std::string tailGif = (d / "longtail.gif").string();
+    {
+        const std::string gc = std::string("ffmpeg -hide_banner -loglevel error -y"
+            " -f lavfi -i \"testsrc2=size=160x90:rate=10:duration=1\""
+            " -f gif -final_delay 50 \"") + tailGif + "\"";
+        if (runTestCommand(gc.c_str()) != 0 || !fs::exists(tailGif, ec)) {
+            std::cerr << "long-tail fixture generation failed (environment)\n"; return 2;
+        }
+        msf::VideoDecoder dec;
+        if (!dec.open(tailGif)) { std::cerr << "long-tail open failed\n"; return 10; }
+        msf::VideoInfo info;
+        if (!dec.info(info) || !(info.duration > 0.0)) { std::cerr << "long-tail info failed\n"; return 10; }
+        std::vector<double> ts{0.0, 0.5, info.duration};
+        std::vector<msf::VideoFrame> out;
+        if (!dec.framesAt(ts, 32, 32, out) || out.empty()) {
+            std::cerr << "long-tail framesAt rejected a valid VFR endpoint\n"; return 10;
+        }
+        dec.close();
+        msf::VideoFingerprint vf;
+        if (!e.build(tailGif, vf) || vf.hashes.empty()) {
+            std::cerr << "long-tail build failed\n"; return 10;
+        }
+        std::cout << "  [ok] long final frame display duration (VFR tail) succeeds\n";
+    }
+
+    // 6. P2 stats split: offered (submitted/legacy pairs) vs GPU-executed.
     {
         msf::GpuBackend gpu;
         const bool available = gpu.available();

@@ -361,10 +361,21 @@ bool VideoDecoder::framesAt(const std::vector<double>& seconds,int w,int h,std::
     // ones matching a sample target. GPU-decode replacement and frame-
     // download savings cannot be measured from kept frames alone.
     bool cancelled=false;
-    // 0.9.4.158 (P1): last actually-decoded frame time, for the tail rule
-    // below. Updated for every received frame, including intermediates that
-    // match no target (they still prove content existed at that time).
-    double lastDecodedT=0; bool anyDecoded=false;
+    // 0.9.4.158 (P1): last decoded frame time for the tail rule below.
+    // 0.9.4.194: track the maximum frame display end (PTS + frame duration),
+    // not only PTS. VFR/GIF-derived clips can carry a long final frame whose
+    // display duration reaches the container duration; comparing duration
+    // against the last PTS + fps slack alone rejected valid files as truncated.
+    double lastFrameEndT=0; bool anyDecoded=false;
+    const double frameTb=av_q2d(st->time_base);
+    auto noteFrameEnd=[&](double t){
+        double end=t;
+        if(fr->duration>0){
+            const double d=fr->duration*frameTb;
+            if(std::isfinite(d)&&d>0.0) end=t+d;
+        }
+        if(end>lastFrameEndT) lastFrameEndT=end;
+    };
     if(decodedOut) *decodedOut=0;
     SwsCache swsCache;
     auto emitFrame=[&](AVFrame* decoded,AVFrame*& resolved,double t)->bool{
@@ -413,7 +424,7 @@ bool VideoDecoder::framesAt(const std::vector<double>& seconds,int w,int h,std::
         double t=0; const bool nopts=fr->best_effort_timestamp==AV_NOPTS_VALUE;
         if(nopts){ t=targets[next]; if(noptsOut) ++(*noptsOut); }
         else t=fr->best_effort_timestamp*av_q2d(st->time_base)-startOff;
-                lastDecodedT=t; anyDecoded=true;
+                noteFrameEnd(t); anyDecoded=true;
                 AVFrame* resolved=nullptr;
                 while(next<targets.size() && t+0.05>=targets[next]){
                     // 0.9.4.158 (P0): an emit failure is a sweep failure.
@@ -449,7 +460,7 @@ bool VideoDecoder::framesAt(const std::vector<double>& seconds,int w,int h,std::
         double t=0; const bool nopts=fr->best_effort_timestamp==AV_NOPTS_VALUE;
         if(nopts){ t=targets[next]; if(noptsOut) ++(*noptsOut); }
         else t=fr->best_effort_timestamp*av_q2d(st->time_base)-startOff;
-                lastDecodedT=t; anyDecoded=true;
+                noteFrameEnd(t); anyDecoded=true;
                 AVFrame* resolved=nullptr;
                 while(next<targets.size() && t+0.05>=targets[next]){
                     if(!emitFrame(fr,resolved,t)) { av_packet_free(&pkt); av_frame_free(&fr); av_frame_free(&xfr); out.clear(); return false; }
@@ -472,14 +483,15 @@ bool VideoDecoder::framesAt(const std::vector<double>& seconds,int w,int h,std::
     if(cancelled || (cancel && cancel->load(std::memory_order_relaxed))){ out.clear(); return false; }
     if(!anyDecoded || out.empty()){ out.clear(); return false; }
     if(next<targets.size()){
-        // Tail tolerance: trailing targets within endpoint-quantization
-        // slack of the last actually-decoded frame are excused (frame-grid /
-        // muxer rounding at the duration endpoint). Anything else missing
-        // means real content loss (truncation, decode errors) -> failure.
+        // Tail tolerance: trailing targets within endpoint-quantization slack
+        // of the last frame's display end are excused (frame-grid / muxer
+        // rounding / a long final VFR frame at the duration endpoint).
+        // Anything else missing means real content loss (truncation, decode
+        // errors) -> failure.
         double slack=0.5;
         if(info_.fps>0.5) slack=std::clamp(1.5/info_.fps,0.15,1.5);
         for(std::size_t k=next;k<targets.size();++k){
-            if(!(targets[k]<=lastDecodedT+slack)){ out.clear(); return false; }
+            if(!(targets[k]<=lastFrameEndT+slack)){ out.clear(); return false; }
         }
     }
     for(std::size_t i=0;i<out.size();++i){
