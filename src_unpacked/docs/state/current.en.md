@@ -22,7 +22,7 @@
 
 ## Continuation (next 3)
 
-1. Finish real-Windows acceptance — automated+data PASS: PDB pairing, LocalDumps, Test Mode toggle/scratch isolation, preview/selection, Tiles/ListMode; images-only rescan PASS; **full user-dataset baseline rescan PASS** (exit 0, 98,963,379 ms = 27h29m; scanned 280,120 / analyzed 98,225 / failed 284; 94,234 new videos; reusable baseline `D:\Temp\OpenCodeWork\msf_user_index_full_193\app\Index\825f6e53bf5cd543397e7b6c45258edd` + `baseline_manifest.sha256`); pending manual visual checks (`docs/build-history/0.9.4.193.en.md` §7)
+1. Finish real-Windows acceptance — automated+data PASS: PDB pairing, LocalDumps, Test Mode toggle/scratch isolation, preview/selection, Tiles/ListMode; images-only rescan PASS; **full user-dataset baseline rescan PASS** (exit 0, 98,963,379 ms = 27h29m; scanned 280,120 / analyzed 98,225 / failed 284; 94,234 new videos; reusable baseline `D:\Temp\OpenCodeWork\msf_user_index_full_193\app\Index\825f6e53bf5cd543397e7b6c45258edd` + `baseline_manifest.sha256`); **`.ts`→`.mp4` rename (334; 1 collision `video_ts.mp4`) + video-scope incremental rescan PASS** (exit 0, 1,838,858.922 ms = 30m39s; scanned 97,577 / analyzed 336 / failed 6; 8 extra new videos also indexed; baseline refreshed/checksummed); pending manual visual checks (`docs/build-history/0.9.4.193.en.md` §7)
 2. **(G2 Gate review complete — no promotion)** HEVC/AV1 gates and default `ExactnessPolicy::RefuseAll`/sequential retained; H.264 candidate validation stays opt-in; 5-run cold stats recorded (`docs/build-history/G2-exact-sparse-gate-review.en.md`)
 3. Re-confirm the final Search/Index/Comparison acceptance
 

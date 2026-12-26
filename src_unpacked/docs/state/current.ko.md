@@ -22,7 +22,7 @@
 
 ## 이어갈 작업 (다음 3개)
 
-1. 실제 Windows acceptance 마무리 — 자동+데이터 PASS: PDB 짝, LocalDumps, Test Mode 토글/스크래치 격리, 미리보기/선택, Tiles/ListMode; images-only 재스캔 PASS; **전체 사용자 데이터셋 baseline 재스캔 PASS**(exit 0, 98,963,379 ms = 27시간 29분; 스캔 280,120 / 분석 98,225 / 실패 284; 신규 동영상 94,234개; 재사용 baseline `D:\Temp\OpenCodeWork\msf_user_index_full_193\app\Index\825f6e53bf5cd543397e7b6c45258edd` + `baseline_manifest.sha256`); 잔여: 수동 육안 확인(`docs/build-history/0.9.4.193.ko.md` §7)
+1. 실제 Windows acceptance 마무리 — 자동+데이터 PASS: PDB 짝, LocalDumps, Test Mode 토글/스크래치 격리, 미리보기/선택, Tiles/ListMode; images-only 재스캔 PASS; **전체 사용자 데이터셋 baseline 재스캔 PASS**(exit 0, 98,963,379 ms = 27시간 29분; 스캔 280,120 / 분석 98,225 / 실패 284; 신규 동영상 94,234개; 재사용 baseline `D:\Temp\OpenCodeWork\msf_user_index_full_193\app\Index\825f6e53bf5cd543397e7b6c45258edd` + `baseline_manifest.sha256`); **`.ts`→`.mp4` 이름변경(334개; 1건 충돌 `video_ts.mp4`) + video 범위 증분 재스캔 PASS**(exit 0, 1,838,858.922 ms = 30분 39초; 스캔 97,577 / 분석 336 / 실패 6; 추가 신규 동영상 8개도 색인; baseline 갱신·체크섬); 잔여: 수동 육안 확인(`docs/build-history/0.9.4.193.ko.md` §7)
 2. **(G2 Gate 검토 완료 — 승격 없음)** HEVC/AV1 gate와 기본 `ExactnessPolicy::RefuseAll`/sequential 유지, H.264 후보 검증은 opt-in 유지; 5회 cold 통계 기록(`docs/build-history/G2-exact-sparse-gate-review.ko.md`)
 3. 최종 Search/Index/Comparison acceptance 재확인
 
