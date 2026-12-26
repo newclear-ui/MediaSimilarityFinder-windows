@@ -3,7 +3,7 @@
 > The one-page summary a new session reads **first**. Keep it within 80 lines.
 > This document is a summary/index; the **originals of verdicts and figures are the linked documents**.
 
-- Updated: 2026-12-26
+- Updated: 2026-12-27
 - Version: **0.9.4.193**
 - engine **1.5.2** / cache format **11** (source: `BUILD_STATUS.md`)
 - DB **1.0.6** / benchmark schema **9** (source: `src/database.h`, `docs/llms.txt`)
@@ -22,13 +22,13 @@
 
 ## Continuation (next 3)
 
-1. Finish real-Windows acceptance — automated PASS: PDB pairing, LocalDumps, Test Mode toggle/scratch isolation, preview/selection, Tiles/ListMode; user-dataset images-only rescan PASS on copied index (182,885 scanned / 4,609 analyzed / 0 failed, 872.9 s, original index untouched); full user-dataset rescan **IN PROGRESS** in reusable baseline `D:\Temp\OpenCodeWork\msf_user_index_full_193\app` (PID 69684, 94,234 new videos / 666 GB, `.done` marker); pending manual visual checks (`docs/build-history/0.9.4.193.en.md` §7)
+1. Finish real-Windows acceptance — automated+data PASS: PDB pairing, LocalDumps, Test Mode toggle/scratch isolation, preview/selection, Tiles/ListMode; images-only rescan PASS; **full user-dataset baseline rescan PASS** (exit 0, 98,963,379 ms = 27h29m; scanned 280,120 / analyzed 98,225 / failed 284; 94,234 new videos; reusable baseline `D:\Temp\OpenCodeWork\msf_user_index_full_193\app\Index\825f6e53bf5cd543397e7b6c45258edd` + `baseline_manifest.sha256`); pending manual visual checks (`docs/build-history/0.9.4.193.en.md` §7)
 2. **(G2 Gate review complete — no promotion)** HEVC/AV1 gates and default `ExactnessPolicy::RefuseAll`/sequential retained; H.264 candidate validation stays opt-in; 5-run cold stats recorded (`docs/build-history/G2-exact-sparse-gate-review.en.md`)
 3. Re-confirm the final Search/Index/Comparison acceptance
 
 ## Blockers
 
-- **Real Windows acceptance** PARTIAL: automated probes, LocalDumps setup, and images-only user-dataset rescan PASS (copied index); full rescan of 94,234 new videos **IN PROGRESS** (reusable baseline `D:\Temp\OpenCodeWork\msf_user_index_full_193\app`, PID 69684, multi-hour); pending manual visual checks
+- **Real Windows acceptance** PARTIAL: automated probes, LocalDumps setup, images-only rescan, and full 94,234-video rescan PASS (baseline `D:\Temp\OpenCodeWork\msf_user_index_full_193\app`, exit 0, 27h29m, 280,120 scanned/98,225 analyzed/284 failed); pending manual visual checks
 - **Adaptive decode AUTO**: `.185` per-type buckets implemented/validated on RTX 3080 Ti; actual integrated/slow-GPU hardware validation **DEFERRED (2026-12-21 user, no additional GPU)** — code improvements can continue
 - **Sparse production**: default stays `ExactnessPolicy::RefuseAll`/sequential; `.187` G2 4K proof is complete and the `.193` G2 Gate/policy review completed with **no promotion** (HEVC/AV1 gates retained, H.264 candidate validation opt-in only; revisit conditions in `docs/build-history/G2-exact-sparse-gate-review.en.md`)
 - **F-1 CONDITIONAL**: NVDEC production adoption **NO**
