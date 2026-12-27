@@ -369,3 +369,11 @@ recorded in section 7 with their reasons.
 - Whether `SKIPPED` for AUTO / GPU-max on a CPU build is the right UX -- product decision
 - S3 timestamp labelling mismatch (section 8) -- S3 follow-up work
 - Real TTY / Ctrl+C verification -- needs an actual Windows console environment
+
+## 14. 2026-12-28 normal-completion cohort on real-media samples (0.9.4.198)
+
+- `.198` GPU binary, RTX 3080 Ti, mediaScope all, modes AUTO -> CPU -> GPU-max; two real-media sample folders copied from user data (`bench_s5_real_sample` 6 files: 3 videos + 3 images, fingerprint `09dda483...`; `bench_s5_real_sample24` 24 files: 12 videos + 12 images, fingerprint `3f853b91...`; sources `G:\Downloads\ss_twit` and deterministic `msf_cli_sample_1000`).
+- Both suites exited 0 with **normal completion**: 6-file run 3.868 s wall / 26 journal records / 6 cases, 18 mode results all SUCCESS; 24-file run 62.677 s wall / 98 records / 24 cases, 72 mode results all SUCCESS; summary `runFinished=true`, anomalies 0, failed/cancelled/skipped 0, exit reason completed.
+- ModeElapsed median/min/max/range excluding the first warming case (ms): 6-file 5 measurement cases AUTO 129.018/99.960/144.927/44.967, CPU 117.415/102.218/146.802/44.584, GPU-MAX 117.124/99.026/131.149/32.123; 24-file 23 measurement cases AUTO 378.337/100.142/2540.570/2440.428, CPU 624.086/99.952/4875.100/4775.148, GPU-MAX 408.080/99.829/2665.640/2565.811. Video cases dominate (image median ~102 ms, video median ~1.1 s); single runs, tiny sample cases, no speedup claim, thresholds undefined.
+- S6 read-only diagnostics (mining/aggregation/comparison/comparison_metrics) on both journals: exit 0, determinism IDENTICAL; single Known build cohort 0.9.4.198/`bd05320`; accepted run Complete; S6 gate still needs >=2 Known builds and thresholds.
+- Status impact: S5 normal-completion cohort evidence added on real-media samples; full-dataset XMP-REAL-001 remains partial (7 cases); full 280k-tree 5-case plan and threshold decision remain pending, so S5 stays **NOT CLOSED**. Details: `docs/build-history/0.9.4.198.en.md` §8 and `D:\Temp\OpenCodeWork\bench_s5_real_sample{,24}` logs.

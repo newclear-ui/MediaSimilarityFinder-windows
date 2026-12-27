@@ -357,3 +357,11 @@ S5 구현 및 자동/비대화형 E2E 검증 완료
 - CPU 빌드에서 AUTO / GPU-max 가 `SKIPPED` 로 기록되는 표현이 UX 적정한지 — 제품 결정 필요
 - S3 timestamp 표기 불일치 (8장) — S3 후속 작업
 - 실제 TTY / Ctrl+C 검증 — 실제 Windows console 환경에서 수행 필요
+
+## 14. 2026-12-28 실제 미디어 샘플 정상 완료 코호트 (0.9.4.198)
+
+- `.198` GPU 바이너리, RTX 3080 Ti, mediaScope all, 모드 AUTO -> CPU -> GPU-max; 사용자 데이터에서 복사한 실제 미디어 샘플 2종(`bench_s5_real_sample` 6파일: 동영상 3 + 이미지 3, 지문 `09dda483...`; `bench_s5_real_sample24` 24파일: 동영상 12 + 이미지 12, 지문 `3f853b91...`; 출처 `G:\Downloads\ss_twit` 및 결정적 `msf_cli_sample_1000`).
+- 두 suite 모두 exit 0으로 **정상 완료**: 6파일 실행 3.868 s wall / journal 26 records / 6 cases, mode 결과 18개 전부 SUCCESS; 24파일 실행 62.677 s wall / 98 records / 24 cases, mode 결과 72개 전부 SUCCESS; summary `runFinished=true`, anomalies 0, failed/cancelled/skipped 0, 종료 사유 completed.
+- 첫 warming case 제외 ModeElapsed median/min/max/range(ms): 6파일 5 measurement cases AUTO 129.018/99.960/144.927/44.967, CPU 117.415/102.218/146.802/44.584, GPU-MAX 117.124/99.026/131.149/32.123; 24파일 23 measurement cases AUTO 378.337/100.142/2540.570/2440.428, CPU 624.086/99.952/4875.100/4775.148, GPU-MAX 408.080/99.829/2665.640/2565.811. 동영상 케이스가 지배(이미지 median ~102 ms, 동영상 median ~1.1 s); 단일 실행, 작은 샘플, 속도 향상 주장 없음, 임계값 미정.
+- 두 journal에 대한 S6 읽기 전용 진단(mining/aggregation/comparison/comparison_metrics): exit 0, determinism IDENTICAL; 단일 Known 빌드 코호트 0.9.4.198/`bd05320`; accepted run Complete; S6 gate는 여전히 Known 빌드 >=2개와 임계값 필요.
+- 상태 영향: 실제 미디어 샘플 S5 정상 완료 코호트 증거 추가; 전체 데이터셋 XMP-REAL-001은 부분 측정(7 cases) 유지; 전체 280k-tree 5-case 계획과 임계값 결정은 남아 S5는 **NOT CLOSED** 유지. 상세: `docs/build-history/0.9.4.198.ko.md` §8 및 `D:\Temp\OpenCodeWork\bench_s5_real_sample{,24}` 로그.
