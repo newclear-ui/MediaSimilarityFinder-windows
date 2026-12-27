@@ -7,6 +7,8 @@
 // - VideoSimilarityStats submitted/completed accounting (P2 split)
 // - 0.9.4.194: a valid VFR clip whose last frame display duration reaches the
 //   container endpoint succeeds (tail check uses frame end, not PTS only)
+// - 0.9.4.195: Matroska/WebM per-track DURATION beats a longer audio container
+//   duration (complete video track no longer rejected as a missing tail)
 #include "video_fingerprint.h"
 #include "test_support.h"
 #include "gpu_backend.h"
@@ -201,6 +203,38 @@ int main() {
             std::cerr << "long-tail build failed\n"; return 10;
         }
         std::cout << "  [ok] long final frame display duration (VFR tail) succeeds\n";
+    }
+
+    // 5b. 0.9.4.195: Matroska track DURATION regression. Format duration is
+    // 8 s (longer audio track) while the video track is complete at 6 s.
+    // The old container-duration fallback asked for an 8 s video endpoint
+    // and rejected the complete video; the track tag must win.
+    const std::string durMkv = (d / "videotrack_duration.mkv").string();
+    {
+        const std::string mc = std::string("ffmpeg -hide_banner -loglevel error -y"
+            " -f lavfi -i testsrc2=size=160x90:rate=10:duration=6"
+            " -f lavfi -i sine=frequency=440:duration=8"
+            " -c:v mpeg4 -pix_fmt yuv420p -c:a pcm_s16le -f matroska \"") + durMkv + "\"";
+        if (runTestCommand(mc.c_str()) != 0 || !fs::exists(durMkv, ec)) {
+            std::cerr << "track-duration fixture generation failed (environment)\n"; return 2;
+        }
+        msf::VideoDecoder dec;
+        if (!dec.open(durMkv)) { std::cerr << "track-duration open failed\n"; return 11; }
+        msf::VideoInfo info;
+        if (!dec.info(info) || info.duration < 5.5 || info.duration > 6.5) {
+            std::cerr << "track duration metadata not preferred\n"; return 11;
+        }
+        std::vector<double> ts{0.0, 5.0, info.duration};
+        std::vector<msf::VideoFrame> out;
+        if (!dec.framesAt(ts, 32, 32, out) || out.empty()) {
+            std::cerr << "track-duration framesAt rejected complete video\n"; return 11;
+        }
+        dec.close();
+        msf::VideoFingerprint vf;
+        if (!e.build(durMkv, vf) || vf.hashes.empty()) {
+            std::cerr << "track-duration build failed\n"; return 11;
+        }
+        std::cout << "  [ok] Matroska track DURATION preferred over longer audio\n";
     }
 
     // 6. P2 stats split: offered (submitted/legacy pairs) vs GPU-executed.

@@ -57,6 +57,14 @@ static const char* hwKindName(HwKind k){
         default: return "d3d11va";
     }
 }
+static bool parseHmsDuration(const char* s,double& out){
+    if(!s || !*s) return false;
+    int h=0,m=0; double sec=0.0;
+    if(std::sscanf(s,"%d:%d:%lf",&h,&m,&sec)!=3) return false;
+    if(h<0 || m<0 || m>=60 || !std::isfinite(sec) || sec<0.0) return false;
+    out=h*3600.0+m*60.0+sec;
+    return true;
+}
 static enum AVPixelFormat hwKindPixFmt(HwKind k){
     switch(k){
         case HwKind::D3D12VA: return AV_PIX_FMT_D3D12;
@@ -233,6 +241,43 @@ bool VideoDecoder::open(const std::string&p){
       const double off=st->start_time*av_q2d(st->time_base);
       if(std::isfinite(off)) info_.startOffsetSec=off;
     }
+    // 0.9.4.195: Matroska/WebM commonly omits AVStream.duration while its
+    // per-track DURATION tag (HH:MM:SS.nnn) carries the video track end.
+    // Falling back to container duration here counted a longer audio track as
+    // missing video and rejected complete clips; prefer the track tag.
+    if(st->duration<=0 && st->metadata){
+      AVDictionaryEntry* de=av_dict_get(st->metadata,"DURATION",nullptr,0);
+      double tagEnd=0.0;
+      if(de && parseHmsDuration(de->value,tagEnd)){
+        const double tagDur=tagEnd-info_.startOffsetSec;
+        if(std::isfinite(tagDur) && tagDur>0.05) info_.duration=tagDur;
+      }
+    }
+    // 0.9.4.195: some MP4 writers emit a negative edit-list/pre-roll origin:
+    // video packets start before AVStream.start_time (often reported as 0)
+    // while stream duration spans the full packet range. A player clamps the
+    // lead-in and plays the complete clip; without anchoring at the first
+    // packet PTS the tail looks missing by the lead-in length. Restrict this
+    // to streams whose container and video durations agree (normal audio-tail
+    // differences only); wildly inconsistent metadata is not normalized.
+    if(fmt->duration>0 && std::fabs(fmt->duration/(double)AV_TIME_BASE-info_.duration)<=10.0){
+      AVPacket* probe=av_packet_alloc();
+      if(probe){
+        for(int n=0;n<64 && av_read_frame(fmt,probe)>=0;++n){
+          if(probe->stream_index==si){
+            if(probe->pts!=AV_NOPTS_VALUE){
+              const double firstPts=probe->pts*av_q2d(st->time_base);
+              if(std::isfinite(firstPts) && firstPts<info_.startOffsetSec-0.05)
+                info_.startOffsetSec=firstPts;
+            }
+            av_packet_unref(probe);
+            break;
+          }
+          av_packet_unref(probe);
+        }
+        av_packet_free(&probe);
+      }
+    }
     return true;
 #else
     std::ifstream f(path_from_utf8(p),std::ios::binary);if(!f)return false;
@@ -260,7 +305,13 @@ bool VideoDecoder::frameAtColor(double seconds,int w,int h,ColorFrame&o){
     AVCodecContext* cc=reinterpret_cast<AVCodecContext*>(codec_);
     AVStream* st=fmt->streams[stream_];
     const double startOffC=info_.startOffsetSec;
-    int64_t ts=av_rescale_q((int64_t)((seconds+startOffC)*1000000.0),AV_TIME_BASE_Q,st->time_base);
+    // 0.9.4.195: seek 1 s earlier (floored at 0). Seeking exactly to an
+    // MPEG-TS stream's first timestamp can land on the keyframe but skip the
+    // in-band SPS/PPS that precede it, leaving the H.264 decoder with zero
+    // frames even though the file plays normally.
+    double seekSecC=seconds+startOffC;
+    if(seekSecC>0.0) seekSecC=std::max(0.0,seekSecC-1.0);
+    int64_t ts=av_rescale_q((int64_t)(seekSecC*1000000.0),AV_TIME_BASE_Q,st->time_base);
     if(av_seek_frame(fmt,stream_,ts,AVSEEK_FLAG_BACKWARD)<0) return false;
     avcodec_flush_buffers(cc);
     AVPacket* pkt=av_packet_alloc(); AVFrame* fr=av_frame_alloc();
@@ -327,7 +378,12 @@ bool VideoDecoder::framesAt(const std::vector<double>& seconds,int w,int h,std::
     // recorded offset so containers with nonzero start_time sample the
     // same content as zero-start ones.
     const double startOff=info_.startOffsetSec;
-    int64_t ts=av_rescale_q((int64_t)((targets.front()+startOff)*1000000.0),AV_TIME_BASE_Q,st->time_base);
+    // 0.9.4.195: look back 1 s (never before 0) so MPEG-TS seeks include the
+    // in-band SPS/PPS before the first keyframe; exact-timestamp seeks decode
+    // zero frames for those streams.
+    double seekSec=targets.front()+startOff;
+    if(seekSec>0.0) seekSec=std::max(0.0,seekSec-1.0);
+    int64_t ts=av_rescale_q((int64_t)(seekSec*1000000.0),AV_TIME_BASE_Q,st->time_base);
     if(av_seek_frame(fmt,stream_,ts,AVSEEK_FLAG_BACKWARD)<0) return false;
     avcodec_flush_buffers(cc);
     AVPacket* pkt=av_packet_alloc(); AVFrame* fr=av_frame_alloc();
