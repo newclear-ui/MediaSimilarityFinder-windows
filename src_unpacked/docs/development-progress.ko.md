@@ -10,18 +10,18 @@
 - [문서 목적](#문서-목적) — L29
 - [세션 시작 필수 진입점](#세션-시작-필수-진입점) — L35
 - [현재 작업 우선순위 / Active Build Queue](#현재-작업-우선순위--active-build-queue) — L45
-- [완료된 주요 이정표](#완료된-주요-이정표) — L92
-- [현재 상태](#현재-상태) — L110
-- [개발 순서 상태](#개발-순서-상태) — L132
-- [Node B/C/D 상세 설계 상태](#node-bcd-상세-설계-상태) — L162
-- [Node A — Foundation / Terminology / Instrumentation](#node-a--foundation--terminology--instrumentation) — L175
-- [Recovery branch 기록](#recovery-branch-기록) — L207
-- [버전 진행 규칙](#버전-진행-규칙) — L306
-- [Roadmap / Progress / Build History](#roadmap--progress--build-history) — L318
-- [OpenCode 작업 원칙](#opencode-작업-원칙) — L334
-- [다음 상태 갱신](#다음-상태-갱신) — L350
-- [성능 실험 장기 기록 체계 (0.9.4.27 D1 이후)](#성능-실험-장기-기록-체계-09427-d1-이후) — L365
-- [상세 기록 (이관)](#상세-기록-이관) — L411
+- [완료된 주요 이정표](#완료된-주요-이정표) — L93
+- [현재 상태](#현재-상태) — L111
+- [개발 순서 상태](#개발-순서-상태) — L134
+- [Node B/C/D 상세 설계 상태](#node-bcd-상세-설계-상태) — L164
+- [Node A — Foundation / Terminology / Instrumentation](#node-a--foundation--terminology--instrumentation) — L177
+- [Recovery branch 기록](#recovery-branch-기록) — L209
+- [버전 진행 규칙](#버전-진행-규칙) — L308
+- [Roadmap / Progress / Build History](#roadmap--progress--build-history) — L320
+- [OpenCode 작업 원칙](#opencode-작업-원칙) — L336
+- [다음 상태 갱신](#다음-상태-갱신) — L352
+- [성능 실험 장기 기록 체계 (0.9.4.27 D1 이후)](#성능-실험-장기-기록-체계-09427-d1-이후) — L367
+- [상세 기록 (이관)](#상세-기록-이관) — L413
 
 <!-- END TOC -->
 
@@ -44,17 +44,18 @@ Roadmap은 개발 방향의 뼈대이고, Progress는 실제 위치, 문제, 회
 
 ## 현재 작업 우선순위 / Active Build Queue
 
-> 기준 버전 **0.9.4.197**. 현재 큐는 이 표가 기준이며, 버전별 변경 이력은 `docs/version-index.md` · `docs/build-history/`에 있다.
-> 0.9.4.169–.197은 V/TemporalAnchor·GPU 파이프라인·스캔 단계 계측·병렬 fingerprint/디스패치·sparse 후보 검증·적응형/타입별 영상 디코드 계열·Modern UI 테마(클래식 유지)와 theme.h 헬퍼 분리·G2 4K exact sparse 패리티/fallback 증명·검증/규칙/문서 정합성 보강·스크립트/빌드 신뢰성 정리·테스트 하네스 captureSilent/경계 검증 보강·가드된 테스트 작업 루트/정리 정책·MSVC /W4 무경고 정리·`.194` VFR 꼬리 완전성 복구·`.195` 타임라인/컨테이너 복구·`.196` 디코드 원점/강제 부분 복구·`.197` 상세 로그 강제 복구 파일 목록 표시이고 실험/성능 개선은 기본값 LegacyV3이다. Gate PASS 선언은 없다.
+> 기준 버전 **0.9.4.198**. 현재 큐는 이 표가 기준이며, 버전별 변경 이력은 `docs/version-index.md` · `docs/build-history/`에 있다.
+> 0.9.4.169–.197은 V/TemporalAnchor·GPU 파이프라인·스캔 단계 계측·병렬 fingerprint/디스패치·sparse 후보 검증·적응형/타입별 영상 디코드 계열·Modern UI 테마(클래식 유지)와 theme.h 헬퍼 분리·G2 4K exact sparse 패리티/fallback 증명·검증/규칙/문서 정합성 보강·스크립트/빌드 신뢰성 정리·테스트 하네스 captureSilent/경계 검증 보강·가드된 테스트 작업 루트/정리 정책·MSVC /W4 무경고 정리·`.194` VFR 꼬리 완전성 복구·`.195` 타임라인/컨테이너 복구·`.196` 디코드 원점/강제 부분 복구·`.197` 상세 로그 강제 복구 파일 목록 표시·`.198` 그룹 그리드 보기 전환 겹침 수정이고 실험/성능 개선은 기본값 LegacyV3이다. Gate PASS 선언은 없다.
 
 | 우선순위 | 작업 | 상태 |
 | --- | --- | --- |
-| 1 | 실제 Windows acceptance(LocalDumps+PDB, 전체 사용자 데이터셋 재스캔, Test Mode 토글/스크래치 격리, 미리보기/선택, Tiles/ListMode, 대형 데이터셋 순회) | **PARTIAL — 자동 PASS: PDB 짝, LocalDumps(두 이미지 모두 DumpFolder D:\Temp\OpenCodeWork\dumps, DumpCount 3, DumpType 1), Test Mode 토글/스크래치 격리, 미리보기/선택, Tiles/ListMode; 사용자 데이터셋 images-only warm-index 재스캔 PASS(복사 index, 182,885 스캔 / 4,609 분석 / 0 실패, 872.9 s, 원본 index 불변); **전체 사용자 데이터셋 baseline 재스캔 PASS** — 재사용 baseline `D:\Temp\OpenCodeWork\msf_user_index_full_193\app`(exit 0, 98,963,379 ms = 27시간 29분; 스캔 280,120 / 분석 98,225 / 실패 284; 매치 15,294; baseline 체크섬 기록); **`.ts`→`.mp4` 이름변경 334개(충돌 1건 `video_ts.mp4`) + videos 범위 증분 재스캔 PASS**(exit 0, 1,838,858.922 ms = 30분 39초; 스캔 97,577 / 추가 336 / 실패 6; 추가 신규 동영상 8개 색인; baseline 갱신: 280,462행, 동영상 지문 97,286, 실패 291); **`.194` 실패 동영상 재시도 189/291 복구**(102개 손상/절단/판독 불가 잔여; baseline 갱신: 280,462행, 동영상 지문 97,475, 실패 102, 매치 15,294); **`.195` 실패 동영상 재시도 79/102 복구**(23개 잔여: duration 불일치 4 + 절단/부분 17 + 초기화 없는 조각 2; baseline 갱신: 280,462행, 동영상 지문 97,554, 실패 23, 매치 15,294); **`.196` 강제 복구 21/23 복구**(원점 재시도 3 + 강제 부분 18; 2개 잔여는 이후 휴지통 이동; cleanup videos 재스캔 exit 0, 1,303,777.885 ms, removed=2, analyzed=0, failed=0; 최종 baseline 280,460행, 동영상 지문 97,575, 실패 0, 매치 15,294); **2026-12-27 `.197` acceptance 재점검: GUI 7/7 PASS, PDB/LocalDumps PASS, 실제 GUI 기준선 복사본 로드 280,460행/9,169그룹/중복 파일 20,677/저장 매칭 15,294건; 수동 육안 확인 잔여** — 상세: `docs/build-history/0.9.4.193.ko.md` §7, `docs/build-history/0.9.4.194.ko.md` §4, `docs/build-history/0.9.4.195.ko.md` §4, `docs/build-history/0.9.4.196.ko.md` §4, `docs/architecture/product-acceptance-runbook.ko.md` §6 |
+| 1 | 실제 Windows acceptance(LocalDumps+PDB, 전체 사용자 데이터셋 재스캔, Test Mode 토글/스크래치 격리, 미리보기/선택, Tiles/ListMode, 대형 데이터셋 순회) | **PARTIAL — 자동 PASS: PDB 짝, LocalDumps(두 이미지 모두 DumpFolder D:\Temp\OpenCodeWork\dumps, DumpCount 3, DumpType 1), Test Mode 토글/스크래치 격리, 미리보기/선택, Tiles/ListMode; 사용자 데이터셋 images-only warm-index 재스캔 PASS(복사 index, 182,885 스캔 / 4,609 분석 / 0 실패, 872.9 s, 원본 index 불변); **전체 사용자 데이터셋 baseline 재스캔 PASS** — 재사용 baseline `D:\Temp\OpenCodeWork\msf_user_index_full_193\app`(exit 0, 98,963,379 ms = 27시간 29분; 스캔 280,120 / 분석 98,225 / 실패 284; 매치 15,294; baseline 체크섬 기록); **`.ts`→`.mp4` 이름변경 334개(충돌 1건 `video_ts.mp4`) + videos 범위 증분 재스캔 PASS**(exit 0, 1,838,858.922 ms = 30분 39초; 스캔 97,577 / 추가 336 / 실패 6; 추가 신규 동영상 8개 색인; baseline 갱신: 280,462행, 동영상 지문 97,286, 실패 291); **`.194` 실패 동영상 재시도 189/291 복구**(102개 손상/절단/판독 불가 잔여; baseline 갱신: 280,462행, 동영상 지문 97,475, 실패 102, 매치 15,294); **`.195` 실패 동영상 재시도 79/102 복구**(23개 잔여: duration 불일치 4 + 절단/부분 17 + 초기화 없는 조각 2; baseline 갱신: 280,462행, 동영상 지문 97,554, 실패 23, 매치 15,294); **`.196` 강제 복구 21/23 복구**(원점 재시도 3 + 강제 부분 18; 2개 잔여는 이후 휴지통 이동; cleanup videos 재스캔 exit 0, 1,303,777.885 ms, removed=2, analyzed=0, failed=0; 최종 baseline 280,460행, 동영상 지문 97,575, 실패 0, 매치 15,294); **2026-12-27 `.197` acceptance 재점검: GUI 7/7 PASS, PDB/LocalDumps PASS, 실제 GUI 기준선 복사본 로드 280,460행/9,169그룹/중복 파일 20,677/저장 매칭 15,294건; 수동 육안 확인 잔여; **2026-12-27 `.198` 그룹 그리드 겹침 수정(리스트 → 큰/아주 큰 아이콘; `IconGridDelegate`; `view_mode_probe` 326 checks) PASS** — 상세: `docs/build-history/0.9.4.193.ko.md` §7, `docs/build-history/0.9.4.194.ko.md` §4, `docs/build-history/0.9.4.195.ko.md` §4, `docs/build-history/0.9.4.196.ko.md` §4, `docs/build-history/0.9.4.198.ko.md` §4, `docs/architecture/product-acceptance-runbook.ko.md` §6 |
 | 2 | 최종 Search / Index / Comparison acceptance 재확인 | **PENDING** — 기존 제품 acceptance ACCEPTED(18/18, 2026-10-18) |
 | 3 | S5 실제 dataset product benchmark | **IN PROGRESS / GATE OPEN** (XMP-REAL-001 부분 측정) |
 | 4 | S6 measurement / data-mining gate | **DEFERRED** (임계값·표본 대기) |
 
 - **G2 Gate/정책 검토 완료(post-0.9.4.193, 승격 없음)**: HEVC/AV1 gate, opt-in 전용 H.264 후보 검증, 기본 `ExactnessPolicy::RefuseAll`/sequential 유지; 5회 cold 통계는 `docs/build-history/G2-exact-sparse-gate-review.ko.md`에 기록.
+- **0.9.4.198 그룹 그리드 겹침 수정**: 사용자 보고 — 리스트 → 큰 아이콘 / 아주 큰 아이콘 전환 후 항목 겹침. 원인: 기본 `QStyledItemDelegate`가 decoration을 행 아이콘의 현재 `actualSize()`로 제한하는데 `uniformItemSizes(true)` + `SinglePass`가 마지막 행을 샘플링해, 오래된 32px 리스트 썸네일이 모든 셀을 텍스트 높이로 축소. `IconGridDelegate`(뷰 요청 아이콘 크기 사용)를 `defaultDelegate_`로 추가; `view_mode_probe`에 `256->list->128->list->256`, 아이콘 맞춤 셀 크기·도착 안정 검사 추가(201 → 326 checks). CPU 146/146, GPU 147/147; engine/DB/schema/cache/판정 불변; 속도 향상 주장 없음.
 - **0.9.4.197 상세 로그 강제 목록**: `VideoDecoder::forcedIncomplete()` → `VideoBuildStats.forcedIncomplete`; 인덱스 meta `video_forced_partial_paths` 영속; additive telemetry `videos.forcedPartialFiles`; GUI 상세 로그 다이얼로그 현지화된 전체 경로 목록; 기준선에 `.196` 강제 파일 18개 시드. 테스트: stats 플래그, additive 스키마, 변경 없는 재스캔 마커 유지, 다이얼로그 렌더링. CPU 146/146, GPU 147/147; 최종 baseline 280,460행 / 동영상 지문 97,575 / 실패 0 / 매치 15,294.
 - **0.9.4.196 강제 복구**: `VideoDecoder::framesAt()`가 디코드 raw 구간이 선언 duration과 일치하면 첫 디코드 프레임을 원점으로 1회 재시도(기본 strict에서 완전한 offset 클립 3개 복구); 명시적 `MSF_VIDEO_FORCE_INCOMPLETE=1`이 꼬리 누락 샘플을 허용해 실제 디코드된 부분 지문 저장(18개 강제; 기본 strict 유지); `video_complete_test`에 절단 클립 강제 회귀 추가. 남은 23개 중 21개 복구(초기화 없는 조각 2개는 이후 휴지통 이동 후 cleanup 재스캔으로 제거: 280,460행 / 동영상 지문 97,575 / 실패 0 / 매치 15,294). CPU 146/146, GPU 147/147.
 - **0.9.4.195 타임라인/컨테이너 기준 수정**: `VideoDecoder::open()`이 Matroska 트랙별 `DURATION` 태그를 더 긴 오디오 컨테이너 duration보다 우선하고, 컨테이너/비디오 duration이 일치하는 negative edit-list/pre-roll MP4는 첫 비디오 패킷 PTS를 기점으로 삼는다; `framesAt()`/`frameAtColor()`는 첫 탐색을 1초 앞당겨 MPEG-TS in-band SPS/PPS를 포함한다; `video_complete_test`에 `videotrack_duration.mkv` 회귀 추가. 실패 102개 중 79개 복구(negative pre-roll MP4 71 + MPEG-TS 5 + WebM 3; 23개 잔여: duration 불일치 4 + 절단/부분 17 + 초기화 없는 조각 2); baseline 280,462행 / 동영상 지문 97,554 / 실패 23 / 매치 15,294. CPU 146/146, GPU 147/147.
@@ -105,11 +106,12 @@ Roadmap은 개발 방향의 뼈대이고, Progress는 실제 위치, 문제, 회
 | F-1 | **CONDITIONAL / PRODUCTION ADOPTION NO** | NVIDIA NVDEC 조사 완료; production integration 금지 |
 | S0–S3 | **CLOSED** | Validation / Benchmark track의 초기 인프라 완료 |
 | S4 | **CLOSED** | GUI Detailed Logs 구현 + 기능 acceptance PASS(0.9.4.112) + 제품 acceptance ACCEPTED (상태판 근거) |
-| CI | **MANUAL DISPATCH / LAST RUN .174** | GitHub Actions 워크플로는 `workflow_dispatch` 전용. 마지막 실행(.174)은 145개씩 green(144 Passed + `reveal_window_test` Skipped); 0.9.4.197은 로컬 CPU 146/146·GPU 147/147 검증. 환경 의존 5개 테스트는 자체 판정 후 SKIP 77 보고 |
+| CI | **MANUAL DISPATCH / LAST RUN .174** | GitHub Actions 워크플로는 `workflow_dispatch` 전용. 마지막 실행(.174)은 145개씩 green(144 Passed + `reveal_window_test` Skipped); 0.9.4.198은 로컬 CPU 146/146·GPU 147/147 검증. 환경 의존 5개 테스트는 자체 판정 후 SKIP 77 보고 |
 
 ## 현재 상태
 
-- 기준 버전: **0.9.4.197**
+- 기준 버전: **0.9.4.198**
+- 0.9.4.198: 그룹 그리드 보기 전환 겹침 수정 — `IconGridDelegate`가 셀을 뷰 요청 아이콘 크기로 유지해 리스트 → 큰/아주 큰 아이콘에서 256px 썸네일 아래 셀이 축소되지 않음; `view_mode_probe` 326 checks PASS(`256->list->128->list->256`, 셀 아이콘 맞춤, 도착 안정); CPU 146/146, GPU 147/147, 4 binaries 0.9.4.198; engine/DB/schema/cache/판정 불변; 속도 향상 주장 없음
 - 0.9.4.197: 상세 로그 강제 복구 파일 목록 + 명시적 `MSF_VIDEO_FORCE_INCOMPLETE=1` 부분 지문 opt-in; 남은 23개 중 21개 복구(원점 재시도 3 + 강제 부분 18; 초기화 없는 조각 2개는 휴지통 이동 후 cleanup 재스캔으로 제거: removed=2, failed=0; 최종 baseline 280,460행 / 동영상 지문 97,575 / 실패 0 / 매치 15,294). CPU 146/146, GPU 147/147, 로컬 SKIP 없음; engine/DB/schema/cache/판정/성능 불변; 속도 향상 주장 없음
 - 0.9.4.195: 타임라인/컨테이너 기준 수정 — `VideoDecoder::open()`이 Matroska 트랙별 `DURATION`을 더 긴 오디오 duration보다 우선하고 컨테이너/비디오 duration이 일치하는 negative edit-list/pre-roll MP4를 첫 비디오 패킷 PTS에 고정; `framesAt()`/`frameAtColor()` 첫 탐색 1초 lookback으로 MPEG-TS SPS/PPS 확보; `video_complete_test`에 `videotrack_duration.mkv` 회귀 추가. 실패 102개 재시도로 79개 복구(23개 잔여: duration 불일치 4 + 절단/부분 17 + 초기화 없는 조각 2); baseline 갱신(280,462행 / 동영상 지문 97,554 / 실패 23 / 매치 15,294). CPU 146/146, GPU 147/147, 로컬 SKIP 없음; engine/DB/schema/cache/판정/성능 불변; 속도 향상 주장 없음
 - 0.9.4.194: VFR 꼬리 완전성 수정 — `VideoDecoder::framesAt()`가 최대 프레임 표시 끝(PTS + `AVFrame::duration` × stream time base)을 추적하고 마지막 프레임 표시 끝 + slack 안의 trailing endpoint target을 허용; 마지막 프레임이 긴 정상 VFR/GIF 계열 동영상 성공, 절단 파일은 계속 실패; `video_complete_test`에 `longtail.gif` 회귀 추가. 실패 동영상 291개 재시도로 189개 복구(102개 손상/절단/판독 불가 잔여); baseline 갱신(280,462행 / 동영상 지문 97,475 / 실패 102 / 매치 15,294). CPU 146/146, GPU 147/147, 로컬 SKIP 없음; engine/DB/schema/cache/판정/성능 불변; 속도 향상 주장 없음

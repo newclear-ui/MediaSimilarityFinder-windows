@@ -576,7 +576,7 @@ private:
   QListWidget *imgGrid_=nullptr, *vidGrid_=nullptr;
   QComboBox* viewBox_=nullptr; // view-mode dropdown (same style as the preset combo)
   QStyledItemDelegate* tileDelegate_=nullptr; // Explorer-style Tiles renderer for the group grid
-  QStyledItemDelegate* defaultDelegate_=nullptr; // plain delegate restored for icon/list modes
+  QStyledItemDelegate* defaultDelegate_=nullptr; // IconGridDelegate fixed-cell renderer for group + file icon/list grids (0.9.4.198)
   // (setItemDelegate(nullptr) does NOT restore painting; probed null visuals)
   QComboBox* kindBox_=nullptr; // photo/video/all scope dropdown (0.9.4.99)
   QListWidget* ignoreList_=nullptr; QPushButton *unignoreBtn_=nullptr, *clearIgnoreBtn_=nullptr;

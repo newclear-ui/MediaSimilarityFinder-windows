@@ -1264,6 +1264,45 @@ public:
   }
 };
 
+// Fixed-cell delegate for every QListWidget whose cells are driven by an
+// icon size (group grids + right-pane file grid) and whose items receive
+// asynchronous thumbnails.
+//
+// Why this exists (recurring List -> Large/XL overlap root cause):
+//  - The views use uniformItemSizes(true) + SinglePass. QListView's uniform
+//    path (Qt 6.11.3 QListViewPrivate::itemSize) samples the LAST row's
+//    delegate sizeHint for every cell.
+//  - QStyledItemDelegate::initStyleOption clamps decorationSize to the item's
+//    CURRENT icon actualSize(). Rows hold a mix of sizes while thumbnails are
+//    requested asynchronously (32px QFileIconProvider placeholders, cached
+//    32px list thumbnails, 128/256px delivered art). A single small icon on
+//    the sampled row then shrinks EVERY cell to text height; later-arriving
+//    large art paints outside its cell and overlaps neighbours.
+//  - Fixing one timing path at a time (.66/.109/.110) kept re-opening the bug
+//    because cell geometry still depended on mutable item icon state.
+// This delegate makes geometry depend ONLY on the view's requested icon size
+// (option.decorationSize from QListView::initViewItemOption): it restores the
+// decoration slot even when the row currently has a smaller, placeholder or
+// null icon. Delivered-size thumbnails paint inside the same cell without any
+// geometry change; smaller pending art paints centered.
+class IconGridDelegate : public QStyledItemDelegate {
+public:
+  explicit IconGridDelegate(QObject* parent=nullptr) : QStyledItemDelegate(parent) {}
+  QSize sizeHint(const QStyleOptionViewItem& option, const QModelIndex& index) const override {
+    const QVariant value = index.data(Qt::SizeHintRole);
+    if (value.isValid()) return qvariant_cast<QSize>(value);
+    QStyleOptionViewItem opt = option;
+    initStyleOption(&opt, index);
+    if (option.decorationSize.isValid()) {
+      opt.features |= QStyleOptionViewItem::HasDecoration;
+      opt.decorationSize = option.decorationSize; // view iconSize from initViewItemOption
+    }
+    const QWidget* w = opt.widget;
+    QStyle* st = w ? w->style() : QApplication::style();
+    return st->sizeFromContents(QStyle::CT_ItemViewItem, &opt, QSize(), w);
+  }
+};
+
 void MainWindow::buildMiddle(QWidget* w) {
   auto* lay = new QVBoxLayout(w); lay->setContentsMargins(0, 0, 0, 0);
   groupTitle_ = new QLabel(w); groupTitle_->setStyleSheet("font-weight:bold;");
@@ -1325,6 +1364,9 @@ void MainWindow::buildMiddle(QWidget* w) {
   // explicit layout call here (append, rebuild, thumb flush) must observe the
   // final geometry, so the layout is synchronous. Item creation dominates
   // refill cost; the layout pass over uniform-size cells is cheap.
+  // Fixed-cell invariant (0.9.4.198): uniformItemSizes(true) is safe only
+  // because IconGridDelegate sizes every cell from the view's iconSize and
+  // never from per-item/asynchronous thumbnail state. Keep this delegate.
   imgGrid_->setUniformItemSizes(true); imgGrid_->setLayoutMode(QListView::SinglePass);
   imgLay->addWidget(imgTree_); imgLay->addWidget(imgGrid_);
   midTabs_->addTab(imgTab, QString());
@@ -1334,6 +1376,7 @@ void MainWindow::buildMiddle(QWidget* w) {
   vidGrid_ = new QListWidget(vidTab);
   vidGrid_->setViewMode(QListView::IconMode); vidGrid_->setResizeMode(QListView::Adjust);
   vidGrid_->setMovement(QListView::Static); vidGrid_->setSpacing(8);
+  // Same fixed-cell invariant as imgGrid_ (IconGridDelegate below).
   vidGrid_->setUniformItemSizes(true); vidGrid_->setLayoutMode(QListView::SinglePass);
   vidLay->addWidget(vidTree_); vidLay->addWidget(vidGrid_);
   midTabs_->addTab(vidTab, QString());
@@ -1342,8 +1385,7 @@ void MainWindow::buildMiddle(QWidget* w) {
   connectResView(imgTree_, imgGrid_);
   connectResView(vidTree_, vidGrid_);
   tileDelegate_ = new TileDelegate(this); // shared Tiles renderer for both grids
-  defaultDelegate_ = new QStyledItemDelegate(this); // explicit default: restoring
-  // via setItemDelegate(nullptr) leaves items with null visuals (probed).
+  defaultDelegate_ = new IconGridDelegate(this); // fixed-cell delegate; restoring via nullptr leaves null visuals (probed)
   // ---- ignore tab
   auto* igTab = new QWidget(midTabs_);
   auto* iglay = new QVBoxLayout(igTab);
@@ -1409,6 +1451,11 @@ void MainWindow::buildRight(QWidget* w) {
   // photo, and one layout pass for all rows (long/short names align).
   grid_->setMovement(QListView::Static); grid_->setSpacing(2); grid_->setUniformItemSizes(true);
   grid_->setIconSize(QSize(128, 128));
+  // 0.9.4.198: same fixed-cell contract as the group grids. fileGrid used
+  // uniformItemSizes(true) with the stock delegate, so a placeholder/32px
+  // thumbnail on the last member shrank every file cell while 128/256px art
+  // arrived asynchronously (latent twin of the List -> XL overlap bug).
+  grid_->setItemDelegate(defaultDelegate_);
   applySelectionStyle(grid_, modernUi_);
   connect(grid_, &QListWidget::currentItemChanged, this, [this](QListWidgetItem*, QListWidgetItem*) { fileGridSelected(); });
   connect(grid_, &QListWidget::itemDoubleClicked, this, &MainWindow::fileActivated);

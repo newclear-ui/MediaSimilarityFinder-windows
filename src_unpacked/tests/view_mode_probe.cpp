@@ -19,6 +19,7 @@
 #include <QPushButton>
 #include <QScrollBar>
 #include <QSettings>
+#include <QSlider>
 #include <QStyledItemDelegate>
 #include <QThread>
 #include <QTimer>
@@ -301,6 +302,7 @@ int main(int argc, char** argv) {
 
   const std::vector<std::pair<std::string, std::vector<int>>> scenarios = {
       {"256->list->256", {0, 4, 0}},
+      {"256->list->128->list->256", {0, 4, 1, 4, 0}},
       {"256->128->256", {0, 1, 0}},
       {"256->64->256", {0, 2, 0}},
       {"256->tiles->256", {0, 6, 0}},
@@ -376,8 +378,10 @@ int main(int argc, char** argv) {
                             << " pxMax=" << pxMax << std::endl;
                   check(pendingLeft == 0, "every thumbnail request answered");
                   check(painted, "arrivals painted through the product path");
-                  if (idx == 0)
-                      check(maxAfter > maxPrime, ("layout passes ran after catch-up at idx=" + std::to_string(idx)).c_str());
+                  // 0.9.4.198: cells follow the requested icon size, not the
+                  // currently-held thumbnail, so arrivals must not resize the
+                  // grid (prime small art == large delivery geometry).
+                  check(maxAfter == maxPrime, ("grid geometry stable across arrivals at idx=" + std::to_string(idx)).c_str());
               } else {
                   if (!settle(grid, name.c_str())) settled = false;
               }
@@ -401,6 +405,15 @@ int main(int argc, char** argv) {
                   same = (forced.rects[k] == last.rects[k]);
               check(same, ("geometry converged at idx=" + std::to_string(idx)).c_str());
           }
+          // 0.9.4.198: cells must fit the requested icon size. The stock
+          // QStyledItemDelegate clamps to each row's current icon actualSize
+          // and uniformItemSizes samples the LAST row, so a stale 32px icon
+          // shrank every cell to text height while 256px art painted over
+          // neighbouring items (user report: List -> Large / Extra Large).
+          if (grid->isVisible() && mode != 1) {
+              check(last.iconSize.height() <= 0 || last.minH >= last.iconSize.height(),
+                    ("cells fit requested icon at idx=" + std::to_string(idx)).c_str());
+          }
           if (mode == 2) {
               check(last.count == base.count, ("count kept at idx=" + std::to_string(idx)).c_str());
               check(last.overlapPairs == 0, ("no overlap at idx=" + std::to_string(idx)).c_str());
@@ -415,6 +428,9 @@ int main(int argc, char** argv) {
           printSnap("final settled", last);
           check(last.count == base.count, "rapid: count kept after settling");
           check(last.overlapPairs == 0, "rapid: no overlap after settling");
+          if (grid->isVisible())
+              check(last.iconSize.height() <= 0 || last.minH >= last.iconSize.height(),
+                    "rapid: cells fit requested icon after settling");
           grid->doItemsLayout();
           QApplication::processEvents();
           const Snap forced = snapshot(grid);
@@ -426,6 +442,68 @@ int main(int argc, char** argv) {
       check(settled, (name + ": layout settles at every step").c_str());
       if (!gOk) rc |= 4;
   }
+  }
+
+  // 0.9.4.198: mixed-size / null icons must not shrink uniform cells. This is
+  // the real failure state: visible rows already hold 128/256px art while the
+  // sampled last row still holds a 32px list thumbnail or a null placeholder.
+  {
+    viewBox->setCurrentIndex(4);
+    QApplication::processEvents();
+    viewBox->setCurrentIndex(0);
+    if (!settle(grid, "mixed-icon setup")) { /* recorded below via checks */ }
+    if (grid->count() > 0) {
+      QListWidgetItem* lastItem = grid->item(grid->count() - 1);
+      const QIcon saved = lastItem->icon();
+      QPixmap smallIcon(32, 32); smallIcon.fill(Qt::blue);
+      lastItem->setIcon(QIcon(smallIcon));
+      grid->doItemsLayout();
+      QApplication::processEvents();
+      const Snap mixed = snapshot(grid);
+      printSnap("mixed-size icons", mixed);
+      check(mixed.minH >= mixed.iconSize.height(), "mixed icon sizes keep requested cell height");
+      check(mixed.overlapPairs == 0, "mixed icon sizes no overlap");
+      lastItem->setIcon(QIcon());
+      grid->doItemsLayout();
+      QApplication::processEvents();
+      const Snap nullIcon = snapshot(grid);
+      printSnap("null icon", nullIcon);
+      check(nullIcon.minH >= nullIcon.iconSize.height(), "null icon keeps requested cell height");
+      check(nullIcon.overlapPairs == 0, "null icon no overlap");
+      lastItem->setIcon(saved);
+      grid->doItemsLayout();
+      QApplication::processEvents();
+    } else {
+      check(false, "mixed-icon setup kept groups");
+    }
+  }
+
+  // 0.9.4.198: right-pane file grid shares uniformItemSizes(true) and the
+  // async thumbnail pipeline. Zooming changes its iconSize while member icons
+  // are placeholders/cached; cells must follow the requested size, not the
+  // currently held placeholder.
+  {
+    auto* fileGrid = w.findChild<QListWidget*>("fileGrid");
+    auto* zoomSlider = w.findChild<QSlider*>("zoomSlider");
+    check(fileGrid != nullptr && zoomSlider != nullptr, "right file grid/zoom hooks present");
+    if (fileGrid && zoomSlider) {
+      grid->setCurrentRow(0);
+      QApplication::processEvents();
+      check(fileGrid->count() > 0, "right file grid populated for selected group");
+      for (int z : {256, 128, 48}) {
+        zoomSlider->setValue(z);
+        QApplication::processEvents();
+        if (!settle(fileGrid, "file grid zoom")) { /* settle check below */ }
+        const Snap fs = snapshot(fileGrid);
+        printSnap(("fileGrid zoom " + std::to_string(z)).c_str(), fs);
+        check(fs.count > 0, "file grid keeps items after zoom");
+        check(fs.iconSize.height() <= 0 || fs.minH >= fs.iconSize.height(),
+              ("file grid cells fit requested icon at zoom=" + std::to_string(z)).c_str());
+        check(fs.overlapPairs == 0, ("file grid no overlap at zoom=" + std::to_string(z)).c_str());
+      }
+      zoomSlider->setValue(128);
+      QApplication::processEvents();
+    }
   }
 
   removeTestPath(d, ec);
