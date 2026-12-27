@@ -65,6 +65,13 @@ static bool parseHmsDuration(const char* s,double& out){
     out=h*3600.0+m*60.0+sec;
     return true;
 }
+// 0.9.4.196: explicit opt-in for recovering playable-but-incomplete video
+// rows (truthful partial fingerprint). Default strict completeness is
+// unchanged when the variable is unset or "0".
+static bool forceIncompleteEnabled(){
+    const char* v=std::getenv("MSF_VIDEO_FORCE_INCOMPLETE");
+    return v && *v && v[0]!='0';
+}
 static enum AVPixelFormat hwKindPixFmt(HwKind k){
     switch(k){
         case HwKind::D3D12VA: return AV_PIX_FMT_D3D12;
@@ -422,15 +429,22 @@ bool VideoDecoder::framesAt(const std::vector<double>& seconds,int w,int h,std::
     // not only PTS. VFR/GIF-derived clips can carry a long final frame whose
     // display duration reaches the container duration; comparing duration
     // against the last PTS + fps slack alone rejected valid files as truncated.
-    double lastFrameEndT=0; bool anyDecoded=false;
+    // 0.9.4.196: track the raw stream-time range of decoded frames. Some MP4s
+    // carry junk/negative packets before the decodable first frame; anchoring
+    // the 0-based timeline at the first *decoded* frame lets a complete clip
+    // whose decoded span equals its declared duration succeed on a retry.
+    double lastFrameEndT=-1e300,firstRawT=0,lastRawEnd=-1e300; bool anyDecoded=false;
     const double frameTb=av_q2d(st->time_base);
-    auto noteFrameEnd=[&](double t){
-        double end=t;
+    auto noteFrame=[&](double raw,double t){
+        if(!anyDecoded) firstRawT=raw;
+        anyDecoded=true;
+        double d=0.0;
         if(fr->duration>0){
-            const double d=fr->duration*frameTb;
-            if(std::isfinite(d)&&d>0.0) end=t+d;
+            const double fd=fr->duration*frameTb;
+            if(std::isfinite(fd)&&fd>0.0) d=fd;
         }
-        if(end>lastFrameEndT) lastFrameEndT=end;
+        if(t+d>lastFrameEndT) lastFrameEndT=t+d;
+        if(raw+d>lastRawEnd) lastRawEnd=raw+d;
     };
     if(decodedOut) *decodedOut=0;
     SwsCache swsCache;
@@ -477,10 +491,10 @@ bool VideoDecoder::framesAt(const std::vector<double>& seconds,int w,int h,std::
                 // 0.9.4.166 (P1): a NOPTS frame carries no measured time; the
         // requested target is substituted and counted. Such samples hold
         // assumed, not observed, timing.
-        double t=0; const bool nopts=fr->best_effort_timestamp==AV_NOPTS_VALUE;
-        if(nopts){ t=targets[next]; if(noptsOut) ++(*noptsOut); }
-        else t=fr->best_effort_timestamp*av_q2d(st->time_base)-startOff;
-                noteFrameEnd(t); anyDecoded=true;
+        double t=0,raw=0; const bool nopts=fr->best_effort_timestamp==AV_NOPTS_VALUE;
+        if(nopts){ t=targets[next]; raw=t+startOff; if(noptsOut) ++(*noptsOut); }
+        else { raw=fr->best_effort_timestamp*av_q2d(st->time_base); t=raw-startOff; }
+                noteFrame(raw,t);
                 AVFrame* resolved=nullptr;
                 while(next<targets.size() && t+0.05>=targets[next]){
                     // 0.9.4.158 (P0): an emit failure is a sweep failure.
@@ -513,10 +527,10 @@ bool VideoDecoder::framesAt(const std::vector<double>& seconds,int w,int h,std::
                 // 0.9.4.166 (P1): a NOPTS frame carries no measured time; the
         // requested target is substituted and counted. Such samples hold
         // assumed, not observed, timing.
-        double t=0; const bool nopts=fr->best_effort_timestamp==AV_NOPTS_VALUE;
-        if(nopts){ t=targets[next]; if(noptsOut) ++(*noptsOut); }
-        else t=fr->best_effort_timestamp*av_q2d(st->time_base)-startOff;
-                noteFrameEnd(t); anyDecoded=true;
+        double t=0,raw=0; const bool nopts=fr->best_effort_timestamp==AV_NOPTS_VALUE;
+        if(nopts){ t=targets[next]; raw=t+startOff; if(noptsOut) ++(*noptsOut); }
+        else { raw=fr->best_effort_timestamp*av_q2d(st->time_base); t=raw-startOff; }
+                noteFrame(raw,t);
                 AVFrame* resolved=nullptr;
                 while(next<targets.size() && t+0.05>=targets[next]){
                     if(!emitFrame(fr,resolved,t)) { av_packet_free(&pkt); av_frame_free(&fr); av_frame_free(&xfr); out.clear(); return false; }
@@ -537,18 +551,32 @@ bool VideoDecoder::framesAt(const std::vector<double>& seconds,int w,int h,std::
     // decoder errors) leaves missing targets FAR beyond the slack, so it
     // still fails with nothing stored.
     if(cancelled || (cancel && cancel->load(std::memory_order_relaxed))){ out.clear(); return false; }
+    double slack=0.5;
+    if(info_.fps>0.5) slack=std::clamp(1.5/info_.fps,0.15,1.5);
+    // 0.9.4.196: if the first decoded frame precedes the assumed origin and
+    // the decoded stream span matches the declared video duration, retry once
+    // anchored at that first frame. This separates negative/junk lead-in
+    // packets from real truncation (decoded span must still cover duration).
+    if(anyDecoded && info_.duration>0.0 && firstRawT<startOff-0.05){
+        const double span=lastRawEnd-firstRawT;
+        if(std::fabs(span-info_.duration)<=slack){
+            info_.startOffsetSec=firstRawT;
+            return framesAt(seconds,w,h,out,cancel,decodedOut,errorOut,noptsOut);
+        }
+    }
     if(!anyDecoded || out.empty()){ out.clear(); return false; }
     if(next<targets.size()){
         // Tail tolerance: trailing targets within endpoint-quantization slack
         // of the last frame's display end are excused (frame-grid / muxer
         // rounding / a long final VFR frame at the duration endpoint).
         // Anything else missing means real content loss (truncation, decode
-        // errors) -> failure.
-        double slack=0.5;
-        if(info_.fps>0.5) slack=std::clamp(1.5/info_.fps,0.15,1.5);
+        // errors) -> failure unless MSF_VIDEO_FORCE_INCOMPLETE explicitly
+        // opts into storing a partial fingerprint for recovery diagnostics.
+        bool tailOk=true;
         for(std::size_t k=next;k<targets.size();++k){
-            if(!(targets[k]<=lastFrameEndT+slack)){ out.clear(); return false; }
+            if(!(targets[k]<=lastFrameEndT+slack)){ tailOk=false; break; }
         }
+        if(!tailOk && !forceIncompleteEnabled()){ out.clear(); return false; }
     }
     for(std::size_t i=0;i<out.size();++i){
         if(!(out[i].timestamp+0.05>=targets[i])){ out.clear(); return false; }

@@ -10,18 +10,18 @@
 - [Purpose](#purpose) — L29
 - [Mandatory Session-Start Entry Point](#mandatory-session-start-entry-point) — L35
 - [Active Build Queue / Current Work Priority](#active-build-queue--current-work-priority) — L45
-- [Completed Major Milestones](#completed-major-milestones) — L90
-- [Current Status](#current-status) — L108
-- [Development flow status](#development-flow-status) — L129
-- [Node B/C/D detailed-design state](#node-bcd-detailed-design-state) — L159
-- [Node A — Foundation / Terminology / Instrumentation](#node-a--foundation--terminology--instrumentation) — L175
-- [Recovery branch recording](#recovery-branch-recording) — L207
-- [Version progression policy](#version-progression-policy) — L308
-- [Roadmap / Progress / Build History](#roadmap--progress--build-history) — L320
-- [OpenCode working rule](#opencode-working-rule) — L336
-- [Updating the next state](#updating-the-next-state) — L352
-- [Long-term record system for performance experiments (after 0.9.4.27 D1)](#long-term-record-system-for-performance-experiments-after-09427-d1) — L367
-- [Detailed Record (moved)](#detailed-record-moved) — L419
+- [Completed Major Milestones](#completed-major-milestones) — L91
+- [Current Status](#current-status) — L109
+- [Development flow status](#development-flow-status) — L131
+- [Node B/C/D detailed-design state](#node-bcd-detailed-design-state) — L161
+- [Node A — Foundation / Terminology / Instrumentation](#node-a--foundation--terminology--instrumentation) — L177
+- [Recovery branch recording](#recovery-branch-recording) — L209
+- [Version progression policy](#version-progression-policy) — L310
+- [Roadmap / Progress / Build History](#roadmap--progress--build-history) — L322
+- [OpenCode working rule](#opencode-working-rule) — L338
+- [Updating the next state](#updating-the-next-state) — L354
+- [Long-term record system for performance experiments (after 0.9.4.27 D1)](#long-term-record-system-for-performance-experiments-after-09427-d1) — L369
+- [Detailed Record (moved)](#detailed-record-moved) — L421
 
 <!-- END TOC -->
 
@@ -44,17 +44,18 @@ Completed per-version detail is split into [`docs/development-progress-detail.en
 
 ## Active Build Queue / Current Work Priority
 
-> Baseline version **0.9.4.195**. This table is the current queue; per-version change history lives in `docs/version-index.md` and `docs/build-history/`.
-> 0.9.4.169–.194 cover the V/TemporalAnchor, GPU pipeline, scan-stage instrumentation, parallel fingerprint/dispatch, sparse-candidate validation, adaptive/per-type video-decode line, the Modern UI theme (Classic UI preserved) and its theme.h helper extraction, the G2 4K exact sparse parity/fallback proof, verification/rule/documentation hardening, script/build-reliability cleanup, test-harness captureSilent/edge-check hardening, guarded test work-root/cleanup policy, MSVC /W4 zero-warning cleanup, and `.194` VFR tail completeness recovery, and `.195` timeline/container recovery; experimental/performance changes keep LegacyV3 default. No gate PASS was declared.
+> Baseline version **0.9.4.196**. This table is the current queue; per-version change history lives in `docs/version-index.md` and `docs/build-history/`.
+> 0.9.4.169–.194 cover the V/TemporalAnchor, GPU pipeline, scan-stage instrumentation, parallel fingerprint/dispatch, sparse-candidate validation, adaptive/per-type video-decode line, the Modern UI theme (Classic UI preserved) and its theme.h helper extraction, the G2 4K exact sparse parity/fallback proof, verification/rule/documentation hardening, script/build-reliability cleanup, test-harness captureSilent/edge-check hardening, guarded test work-root/cleanup policy, MSVC /W4 zero-warning cleanup, and `.194` VFR tail completeness recovery, `.195` timeline/container recovery, and `.196` decoded-origin/forced partial recovery; experimental/performance changes keep LegacyV3 default. No gate PASS was declared.
 
 | Priority | Work item | Status |
 | --- | --- | --- |
-| 1 | Real-Windows acceptance (LocalDumps+PDB, full user-dataset rescan, Test Mode toggle/scratch isolation, preview/selection, Tiles/ListMode, large-dataset traversal) | **PARTIAL — automated PASS: PDB pairing, LocalDumps (both images: DumpFolder D:\Temp\OpenCodeWork\dumps, DumpCount 3, DumpType 1), Test Mode toggle/scratch isolation, preview/selection, Tiles/ListMode; user-dataset images-only warm-index rescan PASS on copied index (182,885 scanned / 4,609 analyzed / 0 failed, 872.9 s, original index untouched); **full user-dataset baseline rescan PASS** on reusable baseline `D:\Temp\OpenCodeWork\msf_user_index_full_193\app` (exit 0, 98,963,379 ms = 27h29m; scanned 280,120 / analyzed 98,225 / failed 284; 15,294 matches; baseline checksummed); **`.ts`→`.mp4` rename 334 (1 collision `video_ts.mp4`) + videos-scope incremental rescan PASS** (exit 0, 1,838,858.922 ms = 30m39s; scanned 97,577 / added 336 / failed 6; 8 extra new videos indexed; baseline refreshed: 280,462 rows, 97,286 video fingerprints, 291 failed); **`.194` failed-video retry recovered 189/291** (102 remain corrupt/truncated/unreadable; baseline refreshed: 280,462 rows, 97,475 video fingerprints, 102 failed, 15,294 matches); **`.195` failed-video retry recovered 79/102** (23 remain: 4 duration-inconsistent + 17 truncated/partial + 2 init-less; baseline refreshed: 280,462 rows, 97,554 video fingerprints, 23 failed, 15,294 matches); pending manual visual checks** — details: `docs/build-history/0.9.4.193.en.md` §7, `docs/build-history/0.9.4.194.en.md` §4, `docs/architecture/product-acceptance-runbook.en.md` §6 |
+| 1 | Real-Windows acceptance (LocalDumps+PDB, full user-dataset rescan, Test Mode toggle/scratch isolation, preview/selection, Tiles/ListMode, large-dataset traversal) | **PARTIAL — automated PASS: PDB pairing, LocalDumps (both images: DumpFolder D:\Temp\OpenCodeWork\dumps, DumpCount 3, DumpType 1), Test Mode toggle/scratch isolation, preview/selection, Tiles/ListMode; user-dataset images-only warm-index rescan PASS on copied index (182,885 scanned / 4,609 analyzed / 0 failed, 872.9 s, original index untouched); **full user-dataset baseline rescan PASS** on reusable baseline `D:\Temp\OpenCodeWork\msf_user_index_full_193\app` (exit 0, 98,963,379 ms = 27h29m; scanned 280,120 / analyzed 98,225 / failed 284; 15,294 matches; baseline checksummed); **`.ts`→`.mp4` rename 334 (1 collision `video_ts.mp4`) + videos-scope incremental rescan PASS** (exit 0, 1,838,858.922 ms = 30m39s; scanned 97,577 / added 336 / failed 6; 8 extra new videos indexed; baseline refreshed: 280,462 rows, 97,286 video fingerprints, 291 failed); **`.194` failed-video retry recovered 189/291** (102 remain corrupt/truncated/unreadable; baseline refreshed: 280,462 rows, 97,475 video fingerprints, 102 failed, 15,294 matches); **`.195` failed-video retry recovered 79/102** (23 remained: 4 duration-inconsistent + 17 truncated/partial + 2 init-less; baseline refreshed: 280,462 rows, 97,554 video fingerprints, 23 failed, 15,294 matches); **`.196` force recovery recovered 21/23** (3 complete origin-retry + 18 forced partial; 2 init-less fragments remain; baseline refreshed: 280,462 rows, 97,575 video fingerprints, 2 failed, 15,294 matches); pending manual visual checks** — details: `docs/build-history/0.9.4.193.en.md` §7, `docs/build-history/0.9.4.194.en.md` §4, `docs/architecture/product-acceptance-runbook.en.md` §6 |
 | 2 | Final Search / Index / Comparison acceptance re-confirmation | **PENDING** — earlier product acceptance ACCEPTED (18/18, 2026-10-18) |
 | 3 | S5 real-dataset product benchmark | **IN PROGRESS / GATE OPEN** (XMP-REAL-001 partial measurement) |
 | 4 | S6 measurement / data-mining gate | **DEFERRED** (thresholds and samples pending) |
 
 - **G2 Gate/policy review complete (post-0.9.4.193, no promotion)**: HEVC/AV1 gates, opt-in-only H.264 candidate validation, and default `ExactnessPolicy::RefuseAll`/sequential retained; 5-run cold stats recorded in `docs/build-history/G2-exact-sparse-gate-review.en.md`.
+- **0.9.4.196 forced recovery**: `VideoDecoder::framesAt()` retries once anchored at the first decoded frame when the decoded raw span matches declared duration (3 complete offset clips under strict default); explicit `MSF_VIDEO_FORCE_INCOMPLETE=1` accepts trailing-incomplete samples to store truthful partial fingerprints (18 files forced; default strict unchanged); `video_complete_test` adds truncated-clip force regression. Retry recovered 21 of 23 remaining (2 init-less fragments remain); baseline 280,462 rows / 97,575 video fingerprints / 2 failed / 15,294 matches. CPU 146/146, GPU 147/147.
 - **0.9.4.195 timeline/container basis fixes**: `VideoDecoder::open()` prefers Matroska per-track `DURATION` over a longer audio container duration and anchors negative edit-list/pre-roll MP4s at the first video packet PTS when container/video durations agree; `framesAt()`/`frameAtColor()` look back 1 s on the initial seek so MPEG-TS includes in-band SPS/PPS; `video_complete_test` adds `videotrack_duration.mkv` regression. Retry recovered 79 of 102 (71 negative pre-roll MP4 + 5 MPEG-TS + 3 WebM; 23 remain: 4 duration-inconsistent + 17 truncated/partial + 2 init-less); baseline 280,462 rows / 97,554 video fingerprints / 23 failed / 15,294 matches. CPU 146/146, GPU 147/147.
 - **0.9.4.194 VFR tail completeness fix**: `VideoDecoder::framesAt()` tail allowance now uses last decoded frame display end (PTS + frame duration) plus slack; valid VFR/GIF-like clips with long final frames recover (189 of 291 failed videos; 102 remain corrupted/truncated/unreadable); `video_complete_test` adds long-tail GIF regression; CPU 146/146, GPU 147/147.
 - **TemporalAnchor unverified**: L01-type weak-evidence rule (4 consecutive 81.2), real broadcast ads, 60–90 min and >120 min bands, threshold calibration, fixed-representative boundary weakness, probe-position sensitivity.
@@ -103,11 +104,12 @@ This section keeps **node-level completion state** only. The full per-version ta
 | F-1 | **CONDITIONAL / PRODUCTION ADOPTION NO** | NVIDIA NVDEC investigation completed; production integration prohibited |
 | S0–S3 | **CLOSED** | Initial Validation / Benchmark track infrastructure completed |
 | S4 | **CLOSED** | GUI Detailed Logs + functional acceptance PASS (0.9.4.112) + product acceptance ACCEPTED (per status board) |
-| CI | **MANUAL DISPATCH / LAST RUN .174** | GitHub Actions workflows are `workflow_dispatch` only. Last executed run (0.9.4.174) was green at 145 tests each (144 Passed + `reveal_window_test` Skipped); 0.9.4.195 is verified locally at CPU 146/146 and GPU 147/147. Five environment-gated tests decide for themselves and report SKIP 77 |
+| CI | **MANUAL DISPATCH / LAST RUN .174** | GitHub Actions workflows are `workflow_dispatch` only. Last executed run (0.9.4.174) was green at 145 tests each (144 Passed + `reveal_window_test` Skipped); 0.9.4.196 is verified locally at CPU 146/146 and GPU 147/147. Five environment-gated tests decide for themselves and report SKIP 77 |
 
 ## Current Status
 
-- Baseline version: **0.9.4.195**
+- Baseline version: **0.9.4.196**
+- 0.9.4.196: decoded-first-frame origin retry + explicit `MSF_VIDEO_FORCE_INCOMPLETE=1` partial fingerprint opt-in; retry recovered 21/23 remaining (3 complete origin-retry + 18 forced partial; 2 init-less fragments remain); baseline refreshed (280,462 rows / 97,575 video fingerprints / 2 failed / 15,294 matches). CPU 146/146, GPU 147/147, no local SKIPs; engine/DB/schema/cache/verdicts/performance unchanged; no speedup claim
 - 0.9.4.195: timeline/container basis fixes — `VideoDecoder::open()` prefers Matroska per-track `DURATION` over longer audio duration and anchors negative edit-list/pre-roll MP4s at the first video packet PTS when container/video durations agree; `framesAt()`/`frameAtColor()` look back 1 s on the initial seek for MPEG-TS SPS/PPS; `video_complete_test` adds `videotrack_duration.mkv` regression. Retrying 102 failed videos recovered 79 (23 remain: 4 duration-inconsistent + 17 truncated/partial + 2 init-less); baseline refreshed (280,462 rows / 97,554 video fingerprints / 23 failed / 15,294 matches). CPU 146/146, GPU 147/147, no local SKIPs; engine/DB/schema/cache/verdicts/performance unchanged; no speedup claim
 - 0.9.4.194: VFR tail completeness fix — `VideoDecoder::framesAt()` tracks max frame display end (PTS + `AVFrame::duration` × stream time base) and accepts trailing endpoint targets within display end + slack; valid VFR/GIF-like videos with long final frames now succeed, truncated files still fail; `video_complete_test` adds `longtail.gif` regression. Retrying 291 failed videos recovered 189 (102 remain corrupt/truncated/unreadable); baseline refreshed (280,462 rows / 97,475 video fingerprints / 102 failed / 15,294 matches). CPU 146/146, GPU 147/147, no local SKIPs; engine/DB/schema/cache/verdicts/performance unchanged; no speedup claim
 - 0.9.4.193: MSVC `/W4` warning policy — project C++ warnings raised to `/W4` (only `_CRT_SECURE_NO_WARNINGS` and C++20 u8path deprecation suppressed), all project warnings fixed across src/GUI/tests, and Release assert-disabled tests (`monitor_test`, `proc_capture_test`) enabled with usable hashes in `monitor_test`; CPU `/W4` build reports 0 project warnings. CPU 146/146, GPU 147/147, no local SKIPs; engine/DB/schema/cache/verdicts unchanged; no speedup claim

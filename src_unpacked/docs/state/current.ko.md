@@ -4,15 +4,15 @@
 > 이 문서는 요약/인덱스이며, 판정과 수치의 **원본은 아래 링크된 문서**다.
 
 - 갱신: 2026-12-27
-- 버전: **0.9.4.195**
+- 버전: **0.9.4.196**
 - engine **1.5.2** / cache format **11** (출처: `BUILD_STATUS.md`)
 - DB **1.0.6** / benchmark schema **9** (출처: `src/database.h`, `docs/llms.txt`)
 - CPU CTest **146/146**, GPU CTest **147/147**
-- CI(GitHub Actions): CPU/CUDA 워크플로는 `workflow_dispatch` 전용, 마지막 실행은 0.9.4.174(각 145개, green). 현재 0.9.4.195는 로컬 CPU/GPU CTest로 검증(근거: `BUILD_STATUS.md`, `docs/build-history/0.9.4.174.ko.md` §7)
+- CI(GitHub Actions): CPU/CUDA 워크플로는 `workflow_dispatch` 전용, 마지막 실행은 0.9.4.174(각 145개, green). 현재 0.9.4.196는 로컬 CPU/GPU CTest로 검증(근거: `BUILD_STATUS.md`, `docs/build-history/0.9.4.174.ko.md` §7)
 
 ## 지금 하는 일
 
-- **0.9.4.195**: 재생 가능한 실패 동영상의 타임라인/컨테이너 기준 수정 — `VideoDecoder::open()`이 Matroska 트랙별 `DURATION` 태그를 더 긴 오디오 컨테이너 duration보다 우선하고, 컨테이너/비디오 duration이 일치하는 negative edit-list/pre-roll MP4는 첫 비디오 패킷 PTS를 기점으로 삼는다; `framesAt()`/`frameAtColor()`는 첫 탐색을 1초 앞당겨 MPEG-TS의 in-band SPS/PPS를 포함한다. `video_complete_test`에 `videotrack_duration.mkv` 회귀 추가; `.195` 재시도로 실패 102개 중 **79개 복구**(negative pre-roll MP4 71 + MPEG-TS 5 + WebM 3; 23개 잔여: duration 불일치 4 + 절단/부분 17 + 초기화 없는 조각 2), baseline 갱신(280,462행 / 동영상 지문 97,554 / 실패 23 / 매치 15,294). CPU 146/146·GPU 147/147, 4 binaries 0.9.4.195; engine/DB/schema/cache/판정 불변
+- **0.9.4.196**: 남은 재생 가능 실패 동영상 강제 복구 — `VideoDecoder::framesAt()`가 디코드된 raw 구간이 선언 duration과 일치하면 첫 디코드 프레임을 원점으로 1회 재시도하고(기본 strict 경로에서도 완전한 offset 클립 3개 복구), 명시적 `MSF_VIDEO_FORCE_INCOMPLETE=1` opt-in이 꼬리 누락 샘플을 허용해 실제 디코드된 부분 지문을 저장한다(기본 strict 유지). `video_complete_test`에 절단 클립 강제 회귀 추가; `.196` 재시도로 남은 실패 23개 중 **21개 복구**(원점 재시도 3 + 강제 부분 18; **2개 잔여**: `ftyp/moov` 없는 초기화 없는 fragmented MP4 조각), baseline 갱신(280,462행 / 동영상 지문 97,575 / 실패 2 / 매치 15,294). CPU 146/146·GPU 147/147, 4 binaries 0.9.4.196; engine/DB/schema/cache/판정 불변
 - **0.9.4.188**: 검증·규칙 정합성 정리 — `video_sparse_4k_test`가 PATH의 모든 FFmpeg 후보에서 `-encoders`를 확인해 libx264/libx265/AV1 인코더가 있는 FFmpeg를 선택(정규 빌드의 vcpkg 축약 FFmpeg는 건너뛰고 G2 149 checks 실제 실행). CPU/CUDA CI에 인코더 지원 FFmpeg 준비 단계, CUDA 워크플로를 `build_windows_gpu.ps1`/`build-windows-gpu`·버전 기반 아티팩트로 현행화. `package_portable.ps1`을 `build-windows-gpu` 기본·`D:\Temp\OpenCodeWork` 스테이징(`src_unpacked` 밖)·직접 삭제 제거·`safe_remove.ps1` 5개 회전으로 재작성, `backup_src.ps1` 회전도 `safe_remove.ps1` 사용. `check_docs.ps1`에 vcpkg 버전·문서 cache 버전 검사 추가, `AGENTS.md` 백업 5개 통일, 문서 드리프트 별도 `docs:` 커밋(`ea2df4f`) 정리. engine/DB/schema/cache/판정 불변. CPU 146/146(wall 336.158 s)·GPU 147/147(wall 353.145 s), G2 테스트 정규 PATH 149 checks PASS, 4 binaries 0.9.4.188
 - 프로세스 분리 **P1-P4 완료**, G4/G6 검증 완료(.111)
 - **0.9.4.185**: 타입별 적응형 영상 디코드(codec/해상도 버킷 + 실제 사용 기록) — walk 후 메타데이터 사전 분류로 대기 동영상을 타입별로 나누고, 정책 없는 각 버킷은 적격 대표 파일(길이 ≥8초, short side ≥360px) 하나를 워커 시작 전에 최대 4초·3회 교대 HW/SW 중앙값으로 격리 측정(96/32 정확 패리티, HW ≥5% 빠름; HW가 한 번도 안 쓰이면 명시적 SW). additive `[videoDecodeBuckets]`에 저장·재사용(재probe 없음), CPU/GPU/드라이버 identity 불일치 시 재학습; 완료 스캔은 타입별 파일 수/HW 파일 수/HW·SW 디코드 ms 기록; tiny/short 파일은 정책을 결정하지 않음; 명시적 `MSF_VIDEO_HW`/GPU off 동작 유지. 과거 219 cold 패리티 완전 동일(전 필드·매치 132쌍·TP 132/FP 0·점수 차이 0; 6버킷: H.264 52파일 HW, MPEG-4 167파일 SW); cold wall 369.073 s vs `.184` 342.099 s(+7.885%, 1회성 사전분류/probe 약 8.4초 포함, 단일 실행·속도 향상 주장 없음). 1,000 cold `.182` 대비 패리티 동일(999 지문·필드 차이 0, 후보 135/그룹 0/동일 f0332 실패; 3 H.264 버킷 모두 HW), wall 981.356 s(`.182` 대비 +5.329%, 1회성 사전분류/probe 약 20.6초 포함, 단일 실행·속도 향상 주장 없음). engine/DB/schema/cache/판정 불변
@@ -22,13 +22,13 @@
 
 ## 이어갈 작업 (다음 3개)
 
-1. 실제 Windows acceptance 마무리 — 자동+데이터 PASS: PDB 짝, LocalDumps, Test Mode 토글/스크래치 격리, 미리보기/선택, Tiles/ListMode; images-only 재스캔 PASS; **전체 사용자 데이터셋 baseline 재스캔 PASS**(exit 0, 98,963,379 ms = 27시간 29분; 스캔 280,120 / 분석 98,225 / 실패 284; 신규 동영상 94,234개; 재사용 baseline `D:\Temp\OpenCodeWork\msf_user_index_full_193\app\Index\825f6e53bf5cd543397e7b6c45258edd` + `baseline_manifest.sha256`); **`.ts`→`.mp4` 이름변경(334개; 1건 충돌 `video_ts.mp4`) + video 범위 증분 재스캔 PASS**(exit 0, 1,838,858.922 ms = 30분 39초; 스캔 97,577 / 분석 336 / 실패 6; 추가 신규 동영상 8개도 색인; baseline 갱신·체크섬); **`.194` 실패 동영상 재시도로 189/291 복구**(102개 잔여: 절단/timestamp 불일치 100 + 판독 불가 2; baseline 280,462행/동영상 지문 97,475/실패 102/매치 15,294); **`.195` 실패 재시도로 79/102 복구**(23개 잔여: duration 불일치 4 + 절단/부분 17 + 초기화 없는 조각 2; baseline 280,462행/동영상 지문 97,554/실패 23/매치 15,294); 잔여: 수동 육안 확인(`docs/build-history/0.9.4.193.ko.md` §7, `docs/build-history/0.9.4.194.ko.md` §4, `docs/build-history/0.9.4.195.ko.md` §4)
+1. 실제 Windows acceptance 마무리 — 자동+데이터 PASS: PDB 짝, LocalDumps, Test Mode 토글/스크래치 격리, 미리보기/선택, Tiles/ListMode; images-only 재스캔 PASS; **전체 사용자 데이터셋 baseline 재스캔 PASS**(exit 0, 98,963,379 ms = 27시간 29분; 스캔 280,120 / 분석 98,225 / 실패 284; 신규 동영상 94,234개; 재사용 baseline `D:\Temp\OpenCodeWork\msf_user_index_full_193\app\Index\825f6e53bf5cd543397e7b6c45258edd` + `baseline_manifest.sha256`); **`.ts`→`.mp4` 이름변경(334개; 1건 충돌 `video_ts.mp4`) + video 범위 증분 재스캔 PASS**(exit 0, 1,838,858.922 ms = 30분 39초; 스캔 97,577 / 분석 336 / 실패 6; 추가 신규 동영상 8개도 색인; baseline 갱신·체크섬); **`.194` 실패 동영상 재시도로 189/291 복구**(102개 잔여: 절단/timestamp 불일치 100 + 판독 불가 2; baseline 280,462행/동영상 지문 97,475/실패 102/매치 15,294); **`.195` 실패 재시도로 79/102 복구**(23개 잔여: duration 불일치 4 + 절단/부분 17 + 초기화 없는 조각 2; baseline 280,462행/동영상 지문 97,554/실패 23/매치 15,294); **`.196` 강제 복구로 21/23 복구**(원점 재시도 3 + 강제 부분 18; 초기화 없는 조각 2 잔여; baseline 280,462행/동영상 지문 97,575/실패 2/매치 15,294); 잔여: 수동 육안 확인(`docs/build-history/0.9.4.193.ko.md` §7, `docs/build-history/0.9.4.194.ko.md` §4, `docs/build-history/0.9.4.195.ko.md` §4, `docs/build-history/0.9.4.196.ko.md` §4)
 2. **(G2 Gate 검토 완료 — 승격 없음)** HEVC/AV1 gate와 기본 `ExactnessPolicy::RefuseAll`/sequential 유지, H.264 후보 검증은 opt-in 유지; 5회 cold 통계 기록(`docs/build-history/G2-exact-sparse-gate-review.ko.md`)
 3. 최종 Search/Index/Comparison acceptance 재확인
 
 ## 블로커
 
-- **실제 Windows acceptance** PARTIAL: 자동 프로브, LocalDumps 설정, images-only 재스캔, 신규 동영상 94,234개 전체 재스캔 PASS(baseline `D:\Temp\OpenCodeWork\msf_user_index_full_193\app`, exit 0, 27시간 29분, 280,120 스캔/98,225 분석/284 실패); `.194` VFR 꼬리 수정으로 실패 동영상 291개 중 189개 복구; `.195` 타임라인/컨테이너 수정으로 남은 102개 중 **79개 추가 복구**(23개 duration 불일치/절단/초기화 없음 잔여); 수동 육안 확인 잔여
+- **실제 Windows acceptance** PARTIAL: 자동 프로브, LocalDumps 설정, images-only 재스캔, 신규 동영상 94,234개 전체 재스캔 PASS(baseline `D:\Temp\OpenCodeWork\msf_user_index_full_193\app`, exit 0, 27시간 29분, 280,120 스캔/98,225 분석/284 실패); `.194` VFR 꼬리 수정으로 실패 동영상 291개 중 189개 복구; `.195` 타임라인/컨테이너 수정으로 남은 102개 중 **79개 추가 복구**; `.196` 원점/강제 복구로 남은 23개 중 **21개 추가 복구**(명시적 강제로 부분 지문 18개; 초기화 없는 조각 2개 잔여); 수동 육안 확인 잔여
 - **적응형 디코드 AUTO**: `.185` 타입별 버킷을 RTX 3080 Ti에서 구현·검증; 추가 GPU가 없어 실제 내장/저성능 GPU 실기 검증 **DEFERRED (2026-12-21 사용자)** — 코드 개선은 계속 가능
 - **Sparse production**: 기본은 `ExactnessPolicy::RefuseAll`/sequential 유지; `.187` G2 4K 증명 완료, `.193` G2 Gate/정책 검토는 **승격 없이** 완료(HEVC/AV1 gate 유지, H.264 후보 검증 opt-in 유지; 재검토 조건은 `docs/build-history/G2-exact-sparse-gate-review.ko.md`)
 - **F-1 CONDITIONAL**: NVDEC production adoption **NO**

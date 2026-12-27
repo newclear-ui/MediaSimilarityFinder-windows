@@ -9,6 +9,8 @@
 //   container endpoint succeeds (tail check uses frame end, not PTS only)
 // - 0.9.4.195: Matroska/WebM per-track DURATION beats a longer audio container
 //   duration (complete video track no longer rejected as a missing tail)
+// - 0.9.4.196: decoded-first-frame origin retry for complete spans and explicit
+//   MSF_VIDEO_FORCE_INCOMPLETE opt-in for trailing-incomplete playable files
 #include "video_fingerprint.h"
 #include "test_support.h"
 #include "gpu_backend.h"
@@ -235,6 +237,29 @@ int main() {
             std::cerr << "track-duration build failed\n"; return 11;
         }
         std::cout << "  [ok] Matroska track DURATION preferred over longer audio\n";
+    }
+
+    // 5c. 0.9.4.196: explicit force opt-in. Default strict mode rejected the
+    // truncated clip above; setting MSF_VIDEO_FORCE_INCOMPLETE=1 accepts the
+    // available trailing-incomplete samples so a truthful partial fingerprint
+    // can be stored for forced recovery.
+    {
+#ifdef _WIN32
+        _putenv_s("MSF_VIDEO_FORCE_INCOMPLETE", "1");
+#else
+        setenv("MSF_VIDEO_FORCE_INCOMPLETE", "1", 1);
+#endif
+        msf::VideoFingerprint vf;
+        const bool ok=e.build(trunc, vf);
+#ifdef _WIN32
+        _putenv_s("MSF_VIDEO_FORCE_INCOMPLETE", "");
+#else
+        unsetenv("MSF_VIDEO_FORCE_INCOMPLETE");
+#endif
+        if(!ok || vf.hashes.empty()) {
+            std::cerr << "forced partial build failed\n"; return 12;
+        }
+        std::cout << "  [ok] explicit force opt-in accepts trailing-incomplete clip\n";
     }
 
     // 6. P2 stats split: offered (submitted/legacy pairs) vs GPU-executed.
