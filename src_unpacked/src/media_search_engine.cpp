@@ -13,6 +13,7 @@
 #include "walker_queue.h"
 #include "similarity.h"
 #include <filesystem>
+#include <set>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
@@ -32,6 +33,22 @@ static std::uint64_t foldVideoHashes(const std::vector<std::uint64_t>& values){
   std::uint64_t h=0x9e3779b97f4a7c15ULL;
   for(const auto v:values){ h^=v+0x9e3779b97f4a7c15ULL+(h<<6)+(h>>2); h=(h<<13)|(h>>51); }
   return h ? h : 1;
+}
+// 0.9.4.197: persisted forced-partial video paths (newline-separated in meta).
+static constexpr const char* kForcedPartialMetaKey = "video_forced_partial_paths";
+static std::set<std::string> parsePathLines(const std::string& s){
+  std::set<std::string> out; std::string line;
+  for(char ch:s){
+    if(ch=='\n'||ch=='\r'){ if(!line.empty()){ out.insert(line); line.clear(); } }
+    else line.push_back(ch);
+  }
+  if(!line.empty()) out.insert(line);
+  return out;
+}
+static std::string joinPathLines(const std::set<std::string>& s){
+  std::string out;
+  for(const auto& p:s){ if(!out.empty()) out.push_back('\n'); out+=p; }
+  return out;
 }
 static bool stopped(ScanControl* c){ if(!c) return false; while(c->pause.load()&&!c->cancel.load())std::this_thread::sleep_for(std::chrono::milliseconds(80)); return c->cancel.load(); }
 struct AnalysisJob {
@@ -478,6 +495,15 @@ SearchReport MediaSearchEngine::scan(const std::string& root,unsigned maxDistanc
   msf::backendLogLine(std::string("scanAnalyzeMode=") + analyzeModeKey(analyzeMode));
   auto old=db_.all();
   std::unordered_map<std::string,FileState> oldByPath; oldByPath.reserve(old.size()*2+1); for(const auto&x:old) oldByPath.emplace(x.path,x);
+  // 0.9.4.197: forced partial-fingerprint paths persisted in index meta. Prune
+  // entries whose file rows are gone, so the report never shows stale paths.
+  std::set<std::string> forcedPartialVideos=parsePathLines(db_.metaValue(kForcedPartialMetaKey));
+  for(auto it=forcedPartialVideos.begin(); it!=forcedPartialVideos.end();){
+    if(oldByPath.find(*it)==oldByPath.end()) it=forcedPartialVideos.erase(it); else ++it;
+  }
+  auto persistForcedPartialVideos=[&](){
+    db_.setMetaValue(kForcedPartialMetaKey, joinPathLines(forcedPartialVideos));
+  };
   // 0.9.4.156 (V workstream): the generation stamp carries the sampling
   // policy. Any policy change regrids once (full video re-analysis) so a
   // fingerprint built under one policy is never reused by another.
@@ -858,6 +884,17 @@ SearchReport MediaSearchEngine::scan(const std::string& root,unsigned maxDistanc
     telemetry_.setKindScanned(r.imgScanned, r.vidScanned);
     telemetry_.setMatchBreakdown(r.imgPairs, r.imgGroups, r.imgDupFiles,
                                  r.vidPairs, r.vidGroups, r.vidDupFiles);
+    if(telemetryOn){
+      // 0.9.4.197: report the forced-partial files that are present in the
+      // current successful video set (persisted across unchanged rescans).
+      std::unordered_set<std::string> currentVideos;
+      currentVideos.reserve(files_.size()*2+1);
+      for(const auto& f:files_) if(f.kind==MediaKind::Video) currentVideos.insert(f.path);
+      std::vector<std::string> forced;
+      for(const auto& p:forcedPartialVideos) if(currentVideos.count(p)) forced.push_back(p);
+      std::sort(forced.begin(), forced.end());
+      telemetry_.setForcedPartialFiles(forced);
+    }
     telemetry_.finalize(completed, r.scanned, r.analyzed, r.unchanged, r.candidates, r.matches.size(), clusterGroups, r.candidateReductionPercent, gpuImagesProcessed_.load(std::memory_order_relaxed), r.gpuFallbackImages);
     return r;
   };
@@ -1323,11 +1360,21 @@ SearchReport MediaSearchEngine::scan(const std::string& root,unsigned maxDistanc
       MediaFile mf{vs.path,(MediaKind)vs.kind,vs.size,(std::uint64_t)vs.modified,vs.fingerprint,vs.mirrorFingerprint,vs.crop4x3,vs.crop1x1,vs.crop9x16,vs.mirrorCrop4x3,vs.mirrorCrop1x1,vs.mirrorCrop9x16,vs.duration};
       mf.quickHash=vs.quickHash;
       files_.push_back(mf);
+      // 0.9.4.197: persist which successful videos are forced partial
+      // fingerprints. Cache hits carry no fresh force flag; leave the stored
+      // marker untouched for them. A fresh non-forced build clears any old mark.
+      if(!j.videoStats.cacheHit){
+        bool markerChanged=false;
+        if(j.videoStats.forcedIncomplete) markerChanged=forcedPartialVideos.insert(vs.path).second;
+        else markerChanged=forcedPartialVideos.erase(vs.path)>0;
+        if(markerChanged) persistForcedPartialVideos();
+      }
       if(liveStreamActive) livePipe.addAndMatch(mf,maxDistance,liveEmit);
     } else if(!cancelledNow){
       FileState vf=j.state; vf.fingerprint=0; vf.analysisFailed=true;
       if(!db_.upsert(vf)){ failed=true; return false; }
       ++nFailed;
+      if(forcedPartialVideos.erase(j.state.path)) persistForcedPartialVideos();
       if(telemetryOn) telemetry_.addFailedFile(true, j.state.path, "decode/analysis failed", j.buildMs);
     }
     // Settlement trace (0.9.4.78) + slow-file log. j.buildMs is the actual
@@ -1465,7 +1512,12 @@ SearchReport MediaSearchEngine::scan(const std::string& root,unsigned maxDistanc
   // here reported a file as successfully indexed before any fingerprint existed.
   // Remove the previous record before re-analysis. If decoding/analysis fails,
   // the stale fingerprint must not silently survive this successful scan.
-  if(it!=oldByPath.end() && !db_.remove(x.path)){ failed=true; return; }
+  if(it!=oldByPath.end()){
+    if(!db_.remove(x.path)){ failed=true; return; }
+    // Re-analysis is about to decide the new state; clear the old forced mark
+    // now and re-add it only if the fresh build is forced partial again.
+    if(forcedPartialVideos.erase(x.path)) persistForcedPartialVideos();
+  }
   // Skeleton row first: the file list survives interruption (cancel/crash)
   // even before this file is analyzed. Unanalyzed rows carry fingerprint 0,
   // are invisible to matching, and are picked up by the pendingAnalysis rule
@@ -1643,7 +1695,12 @@ SearchReport MediaSearchEngine::scan(const std::string& root,unsigned maxDistanc
  if(walkCompleted){
   std::vector<std::string> removedPaths;
   for(auto& o:old){ if(seen.find(o.path)!=seen.end()) continue; if(hasIgnored && control->ignoredPaths.find(o.path)!=control->ignoredPaths.end()) continue; removedPaths.push_back(o.path); ++nRemoved; }
-  if(!removedPaths.empty() && !db_.forgetNoTransaction(removedPaths)) failed=true;
+  if(!removedPaths.empty()){
+    if(!db_.forgetNoTransaction(removedPaths)) failed=true;
+    bool markerChanged=false;
+    for(const auto& rp:removedPaths) if(forcedPartialVideos.erase(rp)) markerChanged=true;
+    if(markerChanged) persistForcedPartialVideos();
+  }
  }
    if(failed){ if(tx) db_.rollbackTransaction(); r.scanned=scanned; r.added=nAdded; r.modified=nModified; r.unchanged=nUnchanged; r.failed=nFailed; r.imgScanned=nImgScanned; r.vidScanned=nVidScanned; r.imgAnalyzed=nImgAnalyzed; r.vidAnalyzed=nVidAnalyzed; r.imgPairs=nImgPairs; r.vidPairs=nVidPairs; r.completed=false; return finishScan(ScanTerminal::Failed); }
  // Persist everything done so far, including on cancel: partial progress is

@@ -836,7 +836,7 @@ int main(int argc, char** argv) {
       "detailLogWall", "detailLogFiles", "detailLogImages", "detailLogVideos",
       "detailLogCpuUse", "detailLogCpuProc", "detailLogCpuSys",
       "detailLogMemMax", "detailLogGpuDuty", "detailLogIo",
-      "detailLogMatches", "detailLogSlow", "detailLogFailed", "detailLogFailedShort",
+      "detailLogMatches", "detailLogSlow", "detailLogFailed", "detailLogFailedShort", "detailLogForcedPartial",
       // user-facing search summary (per-kind scanned/analyzed/throughput plus
       // the duplicate groups/files/pairs split)
       "detailLogSummary", "detailLogDuration", "detailLogDupGroups",

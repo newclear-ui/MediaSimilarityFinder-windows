@@ -1053,6 +1053,7 @@ bool VideoFingerprintEngine::build(const std::string&p,VideoFingerprint&o,GpuBac
     // 0.9.4.170 (F-2): hwFallbacks was already bumped on the retry path
     // above; hwCodec names the codec only for real HW use (usage record).
     stats->hwUsed=d.hwUsed(); stats->hwBackend=d.hwBackend();
+    stats->forcedIncomplete=d.forcedIncomplete();
     stats->hwDownloadMs=d.sweepHwDownloadMs(); stats->swsMs=d.sweepSwsMs();
     stats->derive32Ms=d.sweepDerive32Ms();
     if(d.hwUsed()) stats->hwCodec=d.codecName();

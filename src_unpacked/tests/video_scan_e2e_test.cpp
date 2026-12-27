@@ -83,6 +83,56 @@ int main(int argc, char** argv) {
   const auto stored = e2.loadMatches();
   e2.close();
   if (!hasPair(stored, orig, copy) || !hasPair(stored, orig, reen)) { std::cerr << "stored=" << stored.size() << "\n"; return 4; }
+
+  // 0.9.4.197: forced partial-fingerprint files are persisted in the index
+  // meta and included in detailed-log telemetry across unchanged rescans.
+  {
+    const fs::path pd = d / "partial";
+    fs::create_directories(pd / "media", ec);
+    fs::create_directories(pd / "appdir", ec);
+    const std::string full = (pd / "full.mp4").string();
+    const std::string part = (pd / "media" / "partial.mp4").string();
+    const std::string c5 = std::string("ffmpeg -hide_banner -loglevel error -y -f lavfi"
+        " -i testsrc=size=160x90:rate=10:duration=8 -c:v mpeg4 -pix_fmt yuv420p"
+        " -movflags +faststart \"") + full + "\"";
+    if (runTestCommand(c5.c_str()) != 0) return 2;
+    {
+      std::ifstream in(full, std::ios::binary);
+      std::vector<char> bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+      if (bytes.size() < 1024) return 2;
+      std::ofstream out(part, std::ios::binary);
+      out.write(bytes.data(), (std::streamsize)(bytes.size() * 3 / 4));
+    }
+    const std::string proot = (pd / "media").string(), pad = (pd / "appdir").string();
+#ifdef _WIN32
+    _putenv_s("MSF_VIDEO_FORCE_INCOMPLETE", "1");
+#else
+    setenv("MSF_VIDEO_FORCE_INCOMPLETE", "1", 1);
+#endif
+    {
+      ScanWorker pw(QString::fromStdString(proot), QString::fromStdString(pad),
+                    8, 50, 50, false, false, true);
+      pw.run();
+      const std::string ptj = pw.scanEngine().telemetryJson();
+      if (ptj.find("\"forcedPartialFiles\"") == std::string::npos ||
+          ptj.find("partial.mp4") == std::string::npos) return 23;
+    }
+#ifdef _WIN32
+    _putenv_s("MSF_VIDEO_FORCE_INCOMPLETE", "");
+#else
+    unsetenv("MSF_VIDEO_FORCE_INCOMPLETE");
+#endif
+    {
+      // Unchanged rescan with force mode off: the persisted marker must still
+      // list the partial file in the end-of-scan report.
+      ScanWorker pw2(QString::fromStdString(proot), QString::fromStdString(pad),
+                     8, 50, 50, false, false, true);
+      pw2.run();
+      const std::string ptj2 = pw2.scanEngine().telemetryJson();
+      if (ptj2.find("\"forcedPartialFiles\"") == std::string::npos ||
+          ptj2.find("partial.mp4") == std::string::npos) return 24;
+    }
+  }
   removeTestPath(d, ec);
   std::cout << "video_scan_e2e=ok streamed=" << ms.size() << " stored=" << stored.size() << "\n";
   return 0;

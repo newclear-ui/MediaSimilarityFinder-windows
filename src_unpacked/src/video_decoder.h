@@ -119,6 +119,10 @@ public:
     // context (prior to any pre-emit software fallback). Lets the adaptive
     // policy avoid reopening an already-software decoder.
     bool hardwarePathActive() const;
+    // 0.9.4.197: true when the last framesAt() accepted missing trailing
+    // targets only because MSF_VIDEO_FORCE_INCOMPLETE was enabled (partial
+    // fingerprint). Reset at each framesAt() entry; default false.
+    bool forcedIncomplete() const { return forcedIncomplete_; }
     // Process-wide hardware device probe (Windows + FFmpeg only). Creates the
     // selected device once; later calls are free. Returns true when the
     // requested HW device is usable. Never throws, never decodes.
@@ -161,5 +165,6 @@ private:
     // D3D12, CUDA, or Vulkan. MSF_VIDEO_HW=off forces software. Anything
     // else tries the default D3D11VA hardware path first.
     bool hwForcedOff_=false;
+    bool forcedIncomplete_=false;
 };
 }

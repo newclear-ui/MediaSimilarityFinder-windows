@@ -6,7 +6,7 @@
 
 <!-- BEGIN GENERATED VERSION INDEX -->
 
-## 전체 버전 인덱스 (0.9.4.0 – 0.9.4.196)
+## 전체 버전 인덱스 (0.9.4.0 – 0.9.4.197)
 
 > `docs/build-history/` 의 각 버전 파일 제목에서 자동 생성한다. 직접 편집하지 않는다.
 > 재생성: `pwsh -NoProfile -File scripts/gen_version_index.ps1` (검사만: `-Check`).
@@ -211,6 +211,7 @@
 | [0.9.4.194](build-history/0.9.4.194.ko.md) | 실패 동영상 분석을 위한 VFR 꼬리 완전성 수정 |
 | [0.9.4.195](build-history/0.9.4.195.ko.md) | 재생 가능한 실패 동영상의 타임라인·컨테이너 기준 수정 |
 | [0.9.4.196](build-history/0.9.4.196.ko.md) | 남은 재생 가능 실패 동영상 강제 복구 |
+| [0.9.4.197](build-history/0.9.4.197.ko.md) | 상세 로그 리포트에 강제 복구(부분 지문) 파일 목록 표시 |
 
 <!-- END GENERATED VERSION INDEX -->
 

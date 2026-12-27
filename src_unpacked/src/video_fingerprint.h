@@ -29,6 +29,9 @@ struct VideoBuildStats {
   // = sample-plan intent (unknown on cache hit); keptFrames = final hashes.
   std::size_t decodedFrames=0, sampledFrames=0, keptFrames=0;
   bool cacheHit=false;
+  // 0.9.4.197: true when this build accepted missing trailing targets only
+  // under the explicit MSF_VIDEO_FORCE_INCOMPLETE opt-in (partial fingerprint).
+  bool forcedIncomplete=false;
   // 0.9.4.161 (P1): decode-stage split. decodeMs = sweep wall time
   // (decode + grayscale convert, both planner paths); phashCpuMs = CPU
   // pHash compute time only (0 when the GPU batch covers everything).

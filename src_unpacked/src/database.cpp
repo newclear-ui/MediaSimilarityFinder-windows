@@ -549,6 +549,28 @@ bool Database::setDatasetFingerprintCache(const std::string& v){
   const bool ok=sqlite3_step(s)==SQLITE_DONE; sqlite3_finalize(s); return ok;
 }
 
+std::string Database::metaValue(const std::string& key) const{
+  if(!db_) return {};
+  sqlite3_stmt* s=nullptr;
+  if(sqlite3_prepare_v2(D(db_),"SELECT value FROM meta WHERE key=?",-1,&s,nullptr)!=SQLITE_OK) return {};
+  sqlite3_bind_text(s,1,key.c_str(),-1,SQLITE_TRANSIENT);
+  std::string v;
+  if(sqlite3_step(s)==SQLITE_ROW){
+    const char* t=reinterpret_cast<const char*>(sqlite3_column_text(s,0));
+    if(t) v=t;
+  }
+  sqlite3_finalize(s); return v;
+}
+
+bool Database::setMetaValue(const std::string& key, const std::string& value){
+  if(!db_) return false;
+  sqlite3_stmt* s=nullptr;
+  if(sqlite3_prepare_v2(D(db_),"INSERT INTO meta(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",-1,&s,nullptr)!=SQLITE_OK) return false;
+  sqlite3_bind_text(s,1,key.c_str(),-1,SQLITE_TRANSIENT);
+  sqlite3_bind_text(s,2,value.c_str(),-1,SQLITE_TRANSIENT);
+  const bool ok=sqlite3_step(s)==SQLITE_DONE; sqlite3_finalize(s); return ok;
+}
+
 bool Database::contentHashGet(const std::string& rel, std::uint64_t size, std::int64_t modified, std::string& sha256) const{
   if(!db_) return false;
   sqlite3_stmt* s=nullptr;

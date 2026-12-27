@@ -29,6 +29,7 @@
 #include "analyze_telemetry.h"
 #include "benchmark.h"
 
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QJsonParseError>
@@ -107,6 +108,8 @@ int main() {
   rec.addImageStageMs(120.0);
   rec.addWalkMs(1400.0);
   rec.addStreamedMatch();
+  // 0.9.4.197: additive forced-partial list must coexist without schema bump.
+  rec.setForcedPartialFiles({"C:\\media\\forced_a.mp4", "C:\\media\\forced_b.mp4"});
   rec.finalize(true, 100, 55, 45, 200, 12, 6, 75.5, 18, 2);
   const std::string js = rec.toJson();
 
@@ -131,6 +134,10 @@ int main() {
   expect(sum["analyzed"].toDouble() == 55, "summary.analyzed still reads 55");
   expect(sum["walkMs"].toDouble() == 1400.0, "summary.walkMs still reads 1400");
   expect(mat["candidates"].toDouble() == 200, "matches.candidates still reads 200");
+  const QJsonArray forcedArr = root["videos"].toObject()["forcedPartialFiles"].toArray();
+  expect(forcedArr.size() == 2, "videos.forcedPartialFiles carries the forced paths");
+  expect(forcedArr[0].toObject()["path"].toString().toStdString() == "C:\\media\\forced_a.mp4",
+         "forcedPartialFiles path round-trips");
 
   // --- a pre-D9c analyze-aware consumer ----------------------------------
   const QJsonObject analyze = root["analyze"].toObject();

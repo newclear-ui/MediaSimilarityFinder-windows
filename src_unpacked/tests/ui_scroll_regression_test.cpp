@@ -29,6 +29,7 @@
 #include <QListWidget>
 #include <QSlider>
 #include <QFileInfo>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QMetaObject>
@@ -904,6 +905,39 @@ int main(int argc, char** argv) {
             check(hasMode && modeShown, "summary shows the matching-verification mode");
             check(hasFolder && captured.contains(folderStr), "summary shows the scanned folder path");
         }
+    }
+
+    // Phase 20b (0.9.4.197): forced-recovered partial files are listed in the
+    // detailed-log dialog when the telemetry record carries forcedPartialFiles.
+    {
+        const std::string tj = w.telemetryJsonForTest();
+        QJsonDocument doc = QJsonDocument::fromJson(QByteArray::fromStdString(tj));
+        QJsonObject root = doc.object();
+        QJsonObject vids = root["videos"].toObject();
+        QJsonArray forced;
+        QJsonObject fo;
+        fo[QStringLiteral("path")] = QStringLiteral("C:/media/forced-sample.mp4");
+        forced.append(fo);
+        vids[QStringLiteral("forcedPartialFiles")] = forced;
+        root[QStringLiteral("videos")] = vids;
+        doc.setObject(root);
+        const QString injected = QString::fromUtf8(doc.toJson(QJsonDocument::Compact));
+        closer.stop();
+        QString captured;
+        QTimer::singleShot(0, &w, [&]() {
+            if (QWidget* modal = QApplication::activeModalWidget()) {
+                if (auto* tb = modal->findChild<QTextBrowser*>()) captured = tb->toPlainText();
+                modal->close();
+            }
+        });
+        QMetaObject::invokeMethod(&w, "showDetailedLogDialog", Q_ARG(QString, injected));
+        closer.start();
+        QApplication::processEvents();
+        const QString labelKo = trStr(UiLang::Ko, "detailLogForcedPartial");
+        const QString labelEn = trStr(UiLang::En, "detailLogForcedPartial");
+        check(captured.contains(QStringLiteral("forced-sample.mp4")) &&
+              (captured.contains(labelKo) || captured.contains(labelEn)),
+              "detailed-log report lists forced partial files");
     }
 
     // Phase 21 (0.9.4.109): a view-mode round trip with a WARM thumbnail cache

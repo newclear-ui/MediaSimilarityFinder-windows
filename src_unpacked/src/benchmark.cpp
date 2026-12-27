@@ -138,6 +138,10 @@ void TelemetryRecorder::addFailedFile(bool video, const std::string& path, std::
   if (v.size() >= kFailedTop) return;
   v.push_back({path, std::move(reason), ms});
 }
+void TelemetryRecorder::setForcedPartialFiles(const std::vector<std::string>& paths) {
+  std::lock_guard<std::mutex> g(slowMutex_);
+  forcedPartialVideos_ = paths;
+}
 void TelemetryRecorder::setFailed(const std::string& stage, const std::string& reason) {
   failed_ = true;
   failedStage_ = stage;
@@ -236,6 +240,7 @@ void TelemetryRecorder::start(const TelemetryConfig& cfg) {
     std::lock_guard<std::mutex> g(slowMutex_);
     slowImages_.clear(); slowVideos_.clear();
     failedImages_.clear(); failedVideos_.clear();
+    forcedPartialVideos_.clear();
     failedCount_.store(0, std::memory_order_relaxed);
   }
   {
@@ -873,6 +878,16 @@ std::string TelemetryRecorder::toJson() const {
       first = false;
       o << "{\"path\":\"" << escapeJson(f.path) << "\",\"reason\":\"" << escapeJson(f.reason)
         << "\",\"ms\":" << f.ms << "}";
+    }
+  }
+  o << "],\"forcedPartialFiles\":[";
+  {
+    std::lock_guard<std::mutex> g(slowMutex_);
+    bool first = true;
+    for (const auto& p : forcedPartialVideos_) {
+      if (!first) o << ",";
+      first = false;
+      o << "{\"path\":\"" << escapeJson(p) << "\"}";
     }
   }
   o << "]},";

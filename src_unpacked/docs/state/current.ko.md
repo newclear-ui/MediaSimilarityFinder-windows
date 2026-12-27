@@ -4,14 +4,15 @@
 > 이 문서는 요약/인덱스이며, 판정과 수치의 **원본은 아래 링크된 문서**다.
 
 - 갱신: 2026-12-27
-- 버전: **0.9.4.196**
+- 버전: **0.9.4.197**
 - engine **1.5.2** / cache format **11** (출처: `BUILD_STATUS.md`)
 - DB **1.0.6** / benchmark schema **9** (출처: `src/database.h`, `docs/llms.txt`)
 - CPU CTest **146/146**, GPU CTest **147/147**
-- CI(GitHub Actions): CPU/CUDA 워크플로는 `workflow_dispatch` 전용, 마지막 실행은 0.9.4.174(각 145개, green). 현재 0.9.4.196는 로컬 CPU/GPU CTest로 검증(근거: `BUILD_STATUS.md`, `docs/build-history/0.9.4.174.ko.md` §7)
+- CI(GitHub Actions): CPU/CUDA 워크플로는 `workflow_dispatch` 전용, 마지막 실행은 0.9.4.174(각 145개, green). 현재 0.9.4.197는 로컬 CPU/GPU CTest로 검증(근거: `BUILD_STATUS.md`, `docs/build-history/0.9.4.174.ko.md` §7)
 
 ## 지금 하는 일
 
+- **0.9.4.197**: 상세 로그 리포트에 강제 복구(부분 지문) 파일 목록 표시 — `VideoDecoder::forcedIncomplete()`가 `VideoBuildStats`로 전달되고, `MediaSearchEngine`이 인덱스 meta `video_forced_partial_paths`에 경로를 영속(강제 빌드 추가, 정상/실패/재분석 시작/제거 시 제거); 텔레메트리 `videos.forcedPartialFiles`와 GUI 상세 로그 다이얼로그가 전체 경로 목록 표시(저장 JSON에도 포함); 기준선에 `.196` 강제 파일 18개 시드. CPU 146/146·GPU 147/147, 4 binaries 0.9.4.197; engine/DB/schema/cache/판정 불변
 - **0.9.4.196**: 남은 재생 가능 실패 동영상 강제 복구 — `VideoDecoder::framesAt()`가 디코드된 raw 구간이 선언 duration과 일치하면 첫 디코드 프레임을 원점으로 1회 재시도하고(기본 strict 경로에서도 완전한 offset 클립 3개 복구), 명시적 `MSF_VIDEO_FORCE_INCOMPLETE=1` opt-in이 꼬리 누락 샘플을 허용해 실제 디코드된 부분 지문을 저장한다(기본 strict 유지). `video_complete_test`에 절단 클립 강제 회귀 추가; `.196` 재시도로 남은 실패 23개 중 **21개 복구**(원점 재시도 3 + 강제 부분 18; 2개는 `ftyp/moov` 없는 fragmented MP4 조각으로 잔여); 이후 그 2개를 휴지통 이동 후 cleanup videos 재스캔(exit 0, 1,303,777.885 ms, removed=2, analyzed=0, failed=0)으로 최종 baseline 갱신(280,460행 / 동영상 지문 97,575 / 실패 0 / 매치 15,294). CPU 146/146·GPU 147/147, 4 binaries 0.9.4.196; engine/DB/schema/cache/판정 불변
 - **0.9.4.188**: 검증·규칙 정합성 정리 — `video_sparse_4k_test`가 PATH의 모든 FFmpeg 후보에서 `-encoders`를 확인해 libx264/libx265/AV1 인코더가 있는 FFmpeg를 선택(정규 빌드의 vcpkg 축약 FFmpeg는 건너뛰고 G2 149 checks 실제 실행). CPU/CUDA CI에 인코더 지원 FFmpeg 준비 단계, CUDA 워크플로를 `build_windows_gpu.ps1`/`build-windows-gpu`·버전 기반 아티팩트로 현행화. `package_portable.ps1`을 `build-windows-gpu` 기본·`D:\Temp\OpenCodeWork` 스테이징(`src_unpacked` 밖)·직접 삭제 제거·`safe_remove.ps1` 5개 회전으로 재작성, `backup_src.ps1` 회전도 `safe_remove.ps1` 사용. `check_docs.ps1`에 vcpkg 버전·문서 cache 버전 검사 추가, `AGENTS.md` 백업 5개 통일, 문서 드리프트 별도 `docs:` 커밋(`ea2df4f`) 정리. engine/DB/schema/cache/판정 불변. CPU 146/146(wall 336.158 s)·GPU 147/147(wall 353.145 s), G2 테스트 정규 PATH 149 checks PASS, 4 binaries 0.9.4.188
 - 프로세스 분리 **P1-P4 완료**, G4/G6 검증 완료(.111)
@@ -65,7 +66,6 @@ D9b · 캐시 용량 32 · scoring-path duplication · `WICBitmapInterpolationMo
 3. 활성 Node brief — 작업 착수 시
 4. matrix / roadmap — 노드 단위 상세가 필요할 때만
 5. build-history / architecture / worklog / version-index — 해당 작업 시
-
 ## 작업별 필수 참조
 
 - acceptance 실행: `docs/architecture/product-acceptance-runbook.ko.md`

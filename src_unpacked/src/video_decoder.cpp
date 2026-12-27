@@ -366,6 +366,7 @@ bool VideoDecoder::frameAtColor(double seconds,int w,int h,ColorFrame&o){
 bool VideoDecoder::framesAt(const std::vector<double>& seconds,int w,int h,std::vector<VideoFrame>& out,
                       const std::atomic<bool>* cancel,std::size_t* decodedOut,std::size_t* errorOut,std::size_t* noptsOut){
     out.clear();
+    forcedIncomplete_=false;
     if(errorOut) *errorOut=0;
     if(noptsOut) *noptsOut=0;
     if(path_.empty() || w<=0 || h<=0 || seconds.empty()) return false;
@@ -576,7 +577,10 @@ bool VideoDecoder::framesAt(const std::vector<double>& seconds,int w,int h,std::
         for(std::size_t k=next;k<targets.size();++k){
             if(!(targets[k]<=lastFrameEndT+slack)){ tailOk=false; break; }
         }
-        if(!tailOk && !forceIncompleteEnabled()){ out.clear(); return false; }
+        if(!tailOk){
+            if(!forceIncompleteEnabled()){ out.clear(); return false; }
+            forcedIncomplete_=true;
+        }
     }
     for(std::size_t i=0;i<out.size();++i){
         if(!(out[i].timestamp+0.05>=targets[i])){ out.clear(); return false; }

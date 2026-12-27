@@ -406,6 +406,7 @@ QString trStr(UiLang lang, const char* key) {
   if (!std::strcmp(key,"detailLogSlow")) return S("느린 파일","Slowest files");
   if (!std::strcmp(key,"detailLogFailed")) return S("실패한 파일","Failed files");
   if (!std::strcmp(key,"detailLogFailedShort")) return S("실패 파일","failed files");
+  if (!std::strcmp(key,"detailLogForcedPartial")) return S("강제 복구(부분 지문) 파일","Force-recovered (partial fingerprint) files");
   if (!std::strcmp(key,"detailLogSummary")) return S("검색 요약","Search Summary");
   if (!std::strcmp(key,"detailLogDuration")) return S("검색 시간","Search Duration");
   if (!std::strcmp(key,"detailLogDupGroups")) return S("중복 그룹","duplicate groups");
@@ -2189,6 +2190,19 @@ void MainWindow::showDetailedLogDialog(const QString& json) {
     if (shown++ >= 10) break;
     const QJsonObject o = v.toObject();
     lines << QString("  %1 — %2").arg(o["reason"].toString(), o["path"].toString());
+  }
+  // 0.9.4.197: forced-recovered partial-fingerprint files (persisted by the
+  // engine in the index); shown as a complete path list when present.
+  {
+    const QJsonArray forced = vids["forcedPartialFiles"].toArray();
+    if (!forced.isEmpty()) {
+      lines << QString("%1 (%2):").arg(trStr(lang(), "detailLogForcedPartial")).arg(forced.size());
+      for (const auto& v : forced) {
+        const QJsonObject o = v.toObject();
+        const QString path = o["path"].toString();
+        if (!path.isEmpty()) lines << QString("  %1").arg(path);
+      }
+    }
   }
   lines << QString("build %1 · engine %2 · db %3 · d=%4 %5GPU")
       .arg(meta["build"].toString()).arg(meta["engine"].toString()).arg(meta["db"].toString())

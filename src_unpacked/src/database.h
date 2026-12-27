@@ -94,6 +94,10 @@ public: ~Database(); bool open(const std::string& path); void close(); bool init
   // dataset reuses this instead of re-reading every file (the fingerprint is
   // telemetry-only but full-content, so it dominated large-scan wall time).
   std::string datasetFingerprintCache() const; bool setDatasetFingerprintCache(const std::string& v);
+  // 0.9.4.197: generic meta key/value helpers for additive metadata. Used for
+  // the forced-partial video path list (no schema bump; old readers ignore it).
+  std::string metaValue(const std::string& key) const;
+  bool setMetaValue(const std::string& key, const std::string& value);
  // Persistent thumbnail cache (display only): small JPEG previews keyed by
  // path, validated against size+mtime. Lets rescans show thumbs instantly
  // instead of re-decoding thousands of files through the per-tick budget.

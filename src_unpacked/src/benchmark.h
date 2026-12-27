@@ -258,6 +258,10 @@ void addVideoPlan(int decision, int reason, bool sparseAccepted, bool sparseReje
   void addStreamedMatch() { streamedMatches_.fetch_add(1, std::memory_order_relaxed); }
   // 0.9.4.144: record an analysis failure (reason + path) for the detailed log.
   void addFailedFile(bool video, const std::string& path, std::string reason, double ms);
+  // 0.9.4.197: list of files recovered as forced partial fingerprints
+  // (successful analysis under MSF_VIDEO_FORCE_INCOMPLETE=1). Rendered in the
+  // detailed-log report and saved JSON so the user can review them.
+  void setForcedPartialFiles(const std::vector<std::string>& paths);
   void startSampler(std::function<bool()> gpuActive);
   void stopSampler();
   void abortUnfinished();
@@ -388,6 +392,9 @@ private:
   std::vector<SlowFile> slowImages_, slowVideos_;
   // 0.9.4.144: analysis failures (reason + path), capped at kFailedTop.
   std::vector<FailedFile> failedImages_, failedVideos_;
+  // 0.9.4.197: forced partial-fingerprint video paths (already persisted in the
+  // index meta by MediaSearchEngine; rendered here for the report).
+  std::vector<std::string> forcedPartialVideos_;
   // 0.9.4.145: total failure count (the list above is capped).
   std::atomic<std::size_t> failedCount_{0};
   std::atomic<bool> sampling_{false};

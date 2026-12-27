@@ -4,14 +4,15 @@
 > This document is a summary/index; the **originals of verdicts and figures are the linked documents**.
 
 - Updated: 2026-12-27
-- Version: **0.9.4.196**
+- Version: **0.9.4.197**
 - engine **1.5.2** / cache format **11** (source: `BUILD_STATUS.md`)
 - DB **1.0.6** / benchmark schema **9** (source: `src/database.h`, `docs/llms.txt`)
 - CPU CTest **146/146**, GPU CTest **147/147**
-- CI(GitHub Actions): CPU/CUDA workflows are `workflow_dispatch`-only; last executed run was 0.9.4.174 (145 each, green). Current 0.9.4.196 is verified by local CPU/GPU CTest (evidence: `BUILD_STATUS.md`, `docs/build-history/0.9.4.174.en.md` §7)
+- CI(GitHub Actions): CPU/CUDA workflows are `workflow_dispatch`-only; last executed run was 0.9.4.174 (145 each, green). Current 0.9.4.197 is verified by local CPU/GPU CTest (evidence: `BUILD_STATUS.md`, `docs/build-history/0.9.4.174.en.md` §7)
 
 ## Current work
 
+- **0.9.4.197**: detailed-log report lists forced-recovered partial-fingerprint files — `VideoDecoder::forcedIncomplete()` propagates through `VideoBuildStats`; `MediaSearchEngine` persists forced partial paths in index meta `video_forced_partial_paths`; telemetry adds `videos.forcedPartialFiles`; GUI detailed-log dialog renders a localized full path list (saved JSON includes it); baseline seeded with the 18 `.196` forced files. `video_complete_test`, `benchmark_schema_test`, `video_scan_e2e_test`, `ui_scroll_regression_test` cover stats flag, additive JSON, unchanged-rescan marker persistence, and dialog rendering. CPU 146/146, GPU 147/147, 4 binaries 0.9.4.197; engine/DB/schema/cache/verdicts unchanged
 - **0.9.4.196**: forced recovery of the remaining playable failed videos — `VideoDecoder::framesAt()` retries once anchored at the first decoded frame when the decoded raw span matches declared duration (recovers 3 complete offset clips under the default strict path); explicit `MSF_VIDEO_FORCE_INCOMPLETE=1` opt-in accepts trailing-incomplete samples to store truthful partial fingerprints (default strict unchanged). `video_complete_test` adds the truncated-clip force regression; the `.196` retry of the 23 remaining failed videos recovered **21** (3 complete origin-retry + 18 forced partial; 2 init-less fragmented MP4 segments remained); those 2 were moved to the Recycle Bin and the cleanup videos rescan removed them (exit 0, 1,303,777.885 ms, removed=2, analyzed=0, failed=0), final baseline refreshed (280,460 rows / 97,575 video fingerprints / 0 failed / 15,294 matches). CPU 146/146, GPU 147/147, 4 binaries 0.9.4.196; engine/DB/schema/cache/verdicts unchanged
 - **0.9.4.188**: verification/rule alignment — `video_sparse_4k_test` now checks `-encoders` across every FFmpeg candidate on PATH and selects one with libx264/libx265/AV1 encoders (the reduced vcpkg FFmpeg from canonical builds is skipped, so the G2 149 checks actually run). Added an encoder-capable FFmpeg setup step to CPU/CUDA CI and updated the CUDA workflow to `build_windows_gpu.ps1`/`build-windows-gpu` with a version-based artifact. Rewrote `package_portable.ps1` (default `build-windows-gpu`, `D:\Temp\OpenCodeWork` staging outside `src_unpacked`, no direct deletion, `safe_remove.ps1` five-archive rotation) and switched `backup_src.ps1` rotation to `safe_remove.ps1`. Added vcpkg-version and user-doc cache-version checks to `check_docs.ps1`, aligned `AGENTS.md` backup count to five, and cleaned docs drift in a separate `docs:` commit (`ea2df4f`). Engine/DB/schema/cache/verdicts unchanged. CPU 146/146 (wall 336.158 s), GPU 147/147 (wall 353.145 s), G2 test 149 checks PASS under canonical PATH, 4 binaries 0.9.4.188
 - Process split **P1-P4 complete**, G4/G6 verified (.111)
@@ -65,7 +66,6 @@ Evidence: the experiment index in `docs/worklog/0.9.4.en.md`.
 3. Active node brief — when starting work
 4. matrix / roadmap — only when node-level detail is needed
 5. build-history / architecture / worklog / version-index — for the task at hand
-
 ## References by task
 
 - Running acceptance: `docs/architecture/product-acceptance-runbook.en.md`

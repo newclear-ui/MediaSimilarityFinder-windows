@@ -102,6 +102,7 @@ int main() {
         if (st.decodeErrors != 0) { std::cerr << "clean decode reported errors\n"; return 4; }
         if (st.noptsFrames != 0) { std::cerr << "clean decode used NOPTS fallback\n"; return 4; }
         if (st.cacheHit) { std::cerr << "fresh prime unexpectedly hit\n"; return 4; }
+        if (st.forcedIncomplete) { std::cerr << "clean build marked forcedIncomplete\n"; return 4; }
         std::cout << "  [ok] baseline succeeds and caches\n";
     }
     const std::size_t memBase = e.memoryCacheSize();
@@ -250,14 +251,15 @@ int main() {
         setenv("MSF_VIDEO_FORCE_INCOMPLETE", "1", 1);
 #endif
         msf::VideoFingerprint vf;
-        const bool ok=e.build(trunc, vf);
+        msf::VideoBuildStats vst;
+        const bool ok=e.build(trunc, vf, nullptr, nullptr, &vst);
 #ifdef _WIN32
         _putenv_s("MSF_VIDEO_FORCE_INCOMPLETE", "");
 #else
         unsetenv("MSF_VIDEO_FORCE_INCOMPLETE");
 #endif
-        if(!ok || vf.hashes.empty()) {
-            std::cerr << "forced partial build failed\n"; return 12;
+        if(!ok || vf.hashes.empty() || !vst.forcedIncomplete) {
+            std::cerr << "forced partial build failed or flag missing\n"; return 12;
         }
         std::cout << "  [ok] explicit force opt-in accepts trailing-incomplete clip\n";
     }
