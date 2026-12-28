@@ -58,3 +58,8 @@
    - Runaway(프로세스/콘솔/orphan/재시도 폭증) 시 자동 체인 중단(circuit breaker).
    - Release Gate: raw 반복 생성 0 / 콘솔 팝업 0 / 무한 대기 0 / orphan 0 / FFmpeg 폴백 경로 확인.
    - 실측: `monitor.cpp` `_popen` 3000창 → `captureSilent` 교체(`6cc19ba`). 상세는 `src_unpacked/AGENTS.md` 11항.
+
+7. **`기타문서/` 작업 시 에셋 규칙 준수**
+   - `기타문서/` 아래 문서(`.md`/`.html`)와 그림·도식을 쓰거나 수정할 때는 먼저 `기타문서/AGENTS.md`를 읽고 따른다.
+   - 문서별 전용 `<문서명>_assets/` 폴더와 `<문서명>_<에셋설명>.<확장자>` 이름 규칙을 사용하며, 공용 `assets/` 폴더를 새로 만들거나 참조하지 않는다.
+   - `기타문서/`에서도 **삭제는 항상 휴지통** 규칙이 예외 없이 적용된다. 상세·체크리스트는 `기타문서/AGENTS.md` 참조.
