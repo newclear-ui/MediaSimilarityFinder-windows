@@ -5,6 +5,7 @@
 #include "mainwindow.h"
 #include "theme.h"
 #include "test_support.h"
+#include <QAbstractButton>
 #include <QAction>
 #include <QApplication>
 #include <QCheckBox>
@@ -14,12 +15,14 @@
 #include <QDialogButtonBox>
 #include <QElapsedTimer>
 #include <QFont>
+#include <QIcon>
 #include <QLabel>
 #include <QLayout>
 #include <QLineEdit>
 #include <QListWidget>
 #include <QPalette>
 #include <QPushButton>
+#include <QRect>
 #include <QSettings>
 #include <QSlider>
 #include <QSplitter>
@@ -255,6 +258,10 @@ int main(int argc, char** argv) {
     check(QSettings().value("ui/testMode", false).toBool() == true,
           "Test Mode ON persists to QSettings");
     check(!testBtn->styleSheet().isEmpty(), "Test Mode ON has checked-state highlight");
+    check(!testBtn->icon().isNull(), "Test Mode has a modern icon");
+    check(testBtn->styleSheet().contains("#4f46e5") && testBtn->styleSheet().contains(":hover") &&
+          testBtn->styleSheet().contains(":focus"),
+          "Test Mode ON keeps its solid accent fill across hover/focus");
     {
         MainWindow relaunched;
         relaunched.show();
@@ -311,6 +318,77 @@ int main(int argc, char** argv) {
     check(zoom && !zoom->accessibleName().isEmpty(), "preview size slider has accessible name");
     check(sumValTotal && sumValTotal->font().isFeatureSet(tnumTag),
           "Modern summary value uses tabular numerals");
+
+    // ---- 0.9.4.200: modern icons, toolbar spacing, toggle-state clarity ----
+    auto* toolBar = w.findChild<QWidget*>("mainToolBar");
+    auto* scanBtn = w.findChild<QPushButton*>("scan");
+    auto* pauseBtn = w.findChild<QPushButton*>("pause");
+    auto* cancelBtn = w.findChild<QPushButton*>("cancel");
+    auto* monBtn = w.findChild<QPushButton*>("monBtn");
+    auto* logBtn = w.findChild<QPushButton*>("logBtn");
+    auto* testBtnNow = w.findChild<QPushButton*>("testBtn");
+    auto* loadSplit = w.findChild<QToolButton*>("loadSplitBtn");
+    check(toolBar && scanBtn && pauseBtn && cancelBtn && monBtn && logBtn && testBtnNow && loadSplit,
+          "Modern toolbar controls discoverable");
+    const QList<QAbstractButton*> modernIconButtons = {
+        scanBtn, pauseBtn, cancelBtn, monBtn, logBtn, testBtnNow,
+        static_cast<QAbstractButton*>(utilBtn), viewGrid, viewList, loadSplit};
+    bool allIcons = true;
+    for (QAbstractButton* b : modernIconButtons)
+        if (!b || b->icon().isNull()) allIcons = false;
+    check(allIcons, "Modern toolbar/view controls use the flat icon set");
+    check(scanBtn && !scanBtn->text().contains(QString::fromUtf8("\xE2\x96\xB6")),
+          "Modern Start label drops the old glyph prefix");
+    check(qApp->styleSheet().contains("QPushButton:focus { border:2px solid #3730a3; padding:3px 9px; }"),
+          "Modern button focus rule changes border only (no state fill)");
+    check(qApp->styleSheet().contains("QToolButton:focus { border:2px solid #3730a3; padding:3px 7px; }"),
+          "Modern tool-button focus rule changes border only");
+    const QString monitorOn = msf::theme::modernToggleButtonStyle(true, true);
+    check(monitorOn.contains("#059669") && monitorOn.contains("QPushButton:hover") &&
+          monitorOn.contains("QPushButton:focus") && monitorOn.contains("color:#ffffff"),
+          "Modern Monitor ON keeps green fill across hover/focus");
+    check(msf::theme::modernToggleButtonStyle(false, true).isEmpty(),
+          "Modern Monitor OFF uses the neutral button style");
+    const QString testOn = msf::theme::modernToggleButtonStyle(true, false);
+    check(testOn.contains("#4f46e5") && testOn.contains("QPushButton:hover") &&
+          testOn.contains("QPushButton:focus"),
+          "Modern Test Mode ON keeps indigo fill across hover/focus");
+    const QString logReady = msf::theme::modernLogReadyStyle();
+    check(logReady.contains("background:#ffffff") && logReady.contains("border:1px solid #c7d2fe"),
+          "Modern Search Log ready style is an outlined action, not a filled purple pill");
+    const QIcon appIcon(QStringLiteral(":/icons/app.ico"));
+    check(!appIcon.isNull() && !appIcon.pixmap(256, 256).isNull(),
+          "modern app icon resource is embedded");
+    if (toolBar && scanBtn && pauseBtn && cancelBtn) {
+        auto rectIn = [&](QWidget* c) -> QRect {
+            return c ? QRect(c->mapTo(toolBar, QPoint(0, 0)), c->size()) : QRect();
+        };
+        const QRect rScan = rectIn(scanBtn), rPause = rectIn(pauseBtn), rCancel = rectIn(cancelBtn);
+        const QRect rLogTgl = rectIn(logTgl), rLogBtn = rectIn(logBtn);
+        const QRect rTest = rectIn(testBtnNow);
+        const QRect rUtil = rectIn(utilBtn);
+        check(rPause.left() - rScan.right() >= 3, "toolbar: Start/Pause have a breathing gap");
+        check(rCancel.left() - rPause.right() >= 3, "toolbar: Pause/Stop have a breathing gap");
+        check(rLogTgl.left() > rCancel.right(), "toolbar: Detailed Logs is separated from scan controls");
+        check(rLogBtn.left() - rLogTgl.right() >= 6, "toolbar: Detailed Logs/Search Log have a breathing gap");
+        check(rUtil.left() - rTest.right() >= 4, "toolbar: Test Mode/menu have a breathing gap");
+        QList<QWidget*> barWidgets = {
+            w.findChild<QWidget*>("folder"), loadSplit, scanBtn, pauseBtn, cancelBtn,
+            logTgl, logBtn, w.findChild<QWidget*>("strategyBox"), w.findChild<QWidget*>("presetBox"),
+            w.findChild<QWidget*>("kindBox"), monBtn, testBtnNow, utilBtn};
+        bool anyOverlap = false;
+        for (int a = 0; a < barWidgets.size(); ++a) {
+            QWidget* wa = barWidgets.at(a);
+            if (!wa || !wa->isVisible() || wa->width() <= 0) continue;
+            for (int b = a + 1; b < barWidgets.size(); ++b) {
+                QWidget* wb = barWidgets.at(b);
+                if (!wb || !wb->isVisible() || wb->width() <= 0) continue;
+                const QRect ia = rectIn(wa), ib = rectIn(wb);
+                if (ia.intersects(ib) && !ia.intersected(ib).isEmpty()) anyOverlap = true;
+            }
+        }
+        check(!anyOverlap, "toolbar: visible controls do not overlap");
+    }
     bool sawThemeBox = false; int themeFires = 0;
     driveThemeChoice(w, 1, &sawThemeBox, &themeFires);
     check(sawThemeBox, "settings dialog exposes UI style selector");
@@ -324,6 +402,16 @@ int main(int argc, char** argv) {
     check(sumValTotal && !sumValTotal->font().isFeatureSet(tnumTag),
           "Classic restores original numeric font (no tnum)");
     check(viewGrid && !viewGrid->accessibleName().isEmpty(), "accessible names survive Classic switch");
+    check(scanBtn && scanBtn->icon().isNull() && viewGrid->icon().isNull() &&
+          utilBtn->icon().isNull() && monBtn && monBtn->icon().isNull() &&
+          logBtn && logBtn->icon().isNull() && loadSplit && loadSplit->icon().isNull(),
+          "Classic clears Modern icons");
+    check(scanBtn && scanBtn->text().contains(QString::fromUtf8("\xE2\x96\xB6")) &&
+          viewGrid->text() == QString::fromUtf8("\xE2\x96\xA6") &&
+          utilBtn->text() == QString::fromUtf8("\xE2\x98\xB0"),
+          "Classic restores original glyph labels");
+    check(monBtn && monBtn->text().startsWith(QString::fromUtf8("\xF0\x9F\x91\x81")),
+          "Classic restores original Monitor emoji label");
     driveThemeChoice(w, 0, &sawThemeBox, &themeFires);
     check(QSettings().value("ui/theme").toString() == "modern", "Modern choice persists to QSettings");
     check(!qApp->styleSheet().isEmpty(), "Modern stylesheet reapplied at runtime");
@@ -332,6 +420,13 @@ int main(int argc, char** argv) {
     check(imgTree->styleSheet().contains("#e0e7ff"), "Modern tonal inactive selection reapplied");
     check(sumValTotal && sumValTotal->font().isFeatureSet(tnumTag),
           "Modern tnum reapplied at runtime");
+    const QString startKo = trStr(UiLang::Ko, "start");
+    const QString startEn = trStr(UiLang::En, "start");
+    check(scanBtn && !scanBtn->icon().isNull() &&
+          (scanBtn->text() == startKo || scanBtn->text() == startEn) &&
+          !viewGrid->icon().isNull() && viewGrid->text().isEmpty() &&
+          !utilBtn->icon().isNull() && utilBtn->text().isEmpty(),
+          "Modern icons/labels reapplied at runtime");
 
     removeTestPath(d, ec);
     std::cout << "usability_selfcheck=" << (gOk ? "ok" : "FAILED")

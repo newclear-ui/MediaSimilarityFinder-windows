@@ -4,7 +4,7 @@
 > 이 문서는 요약/인덱스이며, 판정과 수치의 **원본은 아래 링크된 문서**다.
 
 - 갱신: 2026-12-29
-- 버전: **0.9.4.199**
+- 버전: **0.9.4.200**
 - engine **1.5.2** / cache format **11** (출처: `BUILD_STATUS.md`)
 - DB **1.0.6** / benchmark schema **9** (출처: `src/database.h`, `docs/llms.txt`)
 - CPU CTest **146/146**, GPU CTest **147/147**
@@ -12,7 +12,7 @@
 
 ## 지금 하는 일
 
-- **0.9.4.199**: Modern UI 1단계 접근성 개선 — `gui/theme.h` 의미 토큰(색/라운드)으로 Modern 스타일시트·팔레트 치환; 비활성 선택 `#e0e7ff`/`#312e81`(`#a5b4fc` 위 흰 글자 약 2.0:1 → WCAG AA >=4.5:1 충족); 버튼·툴버튼·입력·체크박스에 크기를 유지하는 키보드 `:focus` 상태; 아이콘 전용 컨트롤(`viewGrid`/`viewList`/`utilBtn`/`zoom`, 새 `zoomName` 키) 접근성 이름; Modern 앱 폰트 `tnum` 표 형식 숫자(Classic은 원래 폰트 복원). Classic은 기존 네이티브 팔레트/파랑 선택(`#2b6cb0`/`#7aa7d9`) 유지, Classic·Modern 둘 다 선택 가능(설정 > 일반, `ui/theme`). `ui_usability_test` 32 → 51 checks; CPU 146/146, GPU 147/147; engine/DB/schema/cache/판정 불변. 상세 `docs/build-history/0.9.4.199.ko.md`
+- **0.9.4.200**: Modern UI 2차 — QPainter 플랫 벡터 아이콘 세트(`gui/icons.h`: Play/Pause/Stop/Eye/FolderOpen/ShieldCheck/FileText/Flask/Sliders/HelpCircle/Grid/List)로 Modern의 이모지/문자 기호 컨트롤 대체(Classic은 아이콘 제거 후 기존 문자/이모지 라벨 복원); 새 앱/백엔드 아이콘(`app.ico`/`app-icon-256.png`, `backend.ico`/`backend-icon-256.png`)과 12px `check.png`/`chevron-down.png` 갱신; 툴바 재그룹화(Start/Pause/Stop | Detailed Logs/Search Log | resource/settings)와 명시적 4–8px gap·구분선으로 Start가 상세 로그와 붙지 않게 함; `:focus`는 테두리만 변경, Monitor ON은 hover/pressed/focus에서도 단색 초록 유지, Test Mode ON은 단색 indigo 유지, Search Log 준비 상태는 채워진 보라 알약이 아닌 테두리형 액션; 상태바 이모지 Modern 제거. `.199` Phase 1 접근성 개선(토큰, tonal 비활성 선택 >=4.5:1, 접근성 이름, 표 형식 숫자)과 Classic 불변/양쪽 선택 가능 유지. `ui_usability_test` 51 → 73 checks; CPU 146/146, GPU 147/147; engine/DB/schema/cache/판정 불변. 상세 `docs/build-history/0.9.4.200.ko.md`
 - **0.9.4.198**: 그룹 그리드 겹침 수정 — 사용자 보고: 리스트 → 큰 아이콘 / 아주 큰 아이콘 전환 후 항목이 서로 겹침. `IconGridDelegate`가 셀 크기를 뷰의 요청 아이콘 크기로 유지(기본 delegate는 오래된 32px 썸네일로 제한, `uniformItemSizes`는 마지막 행 샘플링); `view_mode_probe`에 `256->list->128->list->256`, 아이콘 크기 맞춤·도착 안정 검사 추가(201 → 326). CPU 146/146, GPU 147/147, 4 binaries 0.9.4.198; engine/DB/schema/cache/판정 불변. (`.197` 상세 로그 강제 부분 목록 유지: 기준선 18개 경로.)
 - **0.9.4.196**: 남은 재생 가능 실패 동영상 강제 복구 — `VideoDecoder::framesAt()`가 디코드된 raw 구간이 선언 duration과 일치하면 첫 디코드 프레임을 원점으로 1회 재시도하고(기본 strict 경로에서도 완전한 offset 클립 3개 복구), 명시적 `MSF_VIDEO_FORCE_INCOMPLETE=1` opt-in이 꼬리 누락 샘플을 허용해 실제 디코드된 부분 지문을 저장한다(기본 strict 유지). `video_complete_test`에 절단 클립 강제 회귀 추가; `.196` 재시도로 남은 실패 23개 중 **21개 복구**(원점 재시도 3 + 강제 부분 18; 2개는 `ftyp/moov` 없는 fragmented MP4 조각으로 잔여); 이후 그 2개를 휴지통 이동 후 cleanup videos 재스캔(exit 0, 1,303,777.885 ms, removed=2, analyzed=0, failed=0)으로 최종 baseline 갱신(280,460행 / 동영상 지문 97,575 / 실패 0 / 매치 15,294). CPU 146/146·GPU 147/147, 4 binaries 0.9.4.196; engine/DB/schema/cache/판정 불변
 - **0.9.4.188**: 검증·규칙 정합성 정리 — `video_sparse_4k_test`가 PATH의 모든 FFmpeg 후보에서 `-encoders`를 확인해 libx264/libx265/AV1 인코더가 있는 FFmpeg를 선택(정규 빌드의 vcpkg 축약 FFmpeg는 건너뛰고 G2 149 checks 실제 실행). CPU/CUDA CI에 인코더 지원 FFmpeg 준비 단계, CUDA 워크플로를 `build_windows_gpu.ps1`/`build-windows-gpu`·버전 기반 아티팩트로 현행화. `package_portable.ps1`을 `build-windows-gpu` 기본·`D:\Temp\OpenCodeWork` 스테이징(`src_unpacked` 밖)·직접 삭제 제거·`safe_remove.ps1` 5개 회전으로 재작성, `backup_src.ps1` 회전도 `safe_remove.ps1` 사용. `check_docs.ps1`에 vcpkg 버전·문서 cache 버전 검사 추가, `AGENTS.md` 백업 5개 통일, 문서 드리프트 별도 `docs:` 커밋(`ea2df4f`) 정리. engine/DB/schema/cache/판정 불변. CPU 146/146(wall 336.158 s)·GPU 147/147(wall 353.145 s), G2 테스트 정규 PATH 149 checks PASS, 4 binaries 0.9.4.188

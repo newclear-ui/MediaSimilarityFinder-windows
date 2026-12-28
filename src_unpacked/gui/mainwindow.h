@@ -287,6 +287,7 @@ private:
   void updateExecutionUiState();
   void buildUi(); void buildToolbar(); void buildLeft(QWidget*); void buildMiddle(QWidget*); void buildRight(QWidget*);
   void applyTheme(); // 0.9.4.186: Modern / Classic appearance (old UI kept)
+  void applyToolbarPresentation(); // 0.9.4.200: Modern icons/plain labels vs Classic glyphs/emoji
   void paintTestButton(); // checked-state highlight for the Test Mode toggle
   void paintMonitorButton(); // checked-state highlight for the Monitor toggle
   void paintLogButton(bool ready); // detailed-log button style (ready record)

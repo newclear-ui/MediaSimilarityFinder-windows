@@ -6,7 +6,7 @@
 
 <!-- BEGIN GENERATED VERSION INDEX -->
 
-## 전체 버전 인덱스 (0.9.4.0 – 0.9.4.199)
+## 전체 버전 인덱스 (0.9.4.0 – 0.9.4.200)
 
 > `docs/build-history/` 의 각 버전 파일 제목에서 자동 생성한다. 직접 편집하지 않는다.
 > 재생성: `pwsh -NoProfile -File scripts/gen_version_index.ps1` (검사만: `-Check`).
@@ -214,6 +214,7 @@
 | [0.9.4.197](build-history/0.9.4.197.ko.md) | 상세 로그 리포트에 강제 복구(부분 지문) 파일 목록 표시 |
 | [0.9.4.198](build-history/0.9.4.198.ko.md) | 고정 셀 아이콘/리스트 delegate: 반복되던 그룹/파일 그리드 겹침 해결 |
 | [0.9.4.199](build-history/0.9.4.199.ko.md) | Modern UI 1단계 접근성 개선 (Classic 유지) |
+| [0.9.4.200](build-history/0.9.4.200.ko.md) | Modern UI 2차: 플랫 아이콘 체계, 툴바 간격, 명확한 토글 상태 (Classic 유지) |
 
 <!-- END GENERATED VERSION INDEX -->
 

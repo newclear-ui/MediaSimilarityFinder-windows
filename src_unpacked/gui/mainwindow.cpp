@@ -1,5 +1,6 @@
 ﻿#include "mainwindow.h"
 #include "theme.h"
+#include "icons.h"
 #include "backend_loopback.h"
 #include "backend_sysinfo.h" // 0.9.4.88: GUI's own process CPU for the combined display
 #include "video_decoder.h"
@@ -1109,9 +1110,9 @@ void MainWindow::buildToolbar() {
   }
   kindBox_->setSizeAdjustPolicy(QComboBox::AdjustToContents);
   connect(kindBox_, qOverload<int>(&QComboBox::currentIndexChanged), this, [this](int) { updateKindSelection(); });
-  monBtn_ = new QPushButton(toolBar_); monBtn_->setCheckable(true);
+  monBtn_ = new QPushButton(toolBar_); monBtn_->setObjectName("monBtn"); monBtn_->setCheckable(true);
   connect(monBtn_, &QPushButton::clicked, this, &MainWindow::toggleMonitor);
-  logBtn_ = new QPushButton(toolBar_); logBtn_->setEnabled(false);
+  logBtn_ = new QPushButton(toolBar_); logBtn_->setObjectName("logBtn"); logBtn_->setEnabled(false);
   connect(logBtn_, &QPushButton::clicked, this, [this] { if (!lastTelemetryJson_.isEmpty()) showDetailedLogDialog(lastTelemetryJson_); });
   // Test Mode is a persistent per-run toggle, not a separate benchmark
   // workflow. When checked, the next scan uses the same settings but runs
@@ -1143,24 +1144,38 @@ void MainWindow::buildToolbar() {
   // 0.9.4.149: merged Load/Re-verify slot (was refresh_ + reverifyBtn_).
   // One slot: Load on top, Re-verify below in the dropdown.
   toolBar_->addWidget(loadSplitBtn_); toolBar_->addSeparator();
-  toolBar_->addWidget(scan_); logTglAct_ = toolBar_->addWidget(logTgl_); toolBar_->addWidget(pause_); toolBar_->addWidget(cancel_);
+  // 0.9.4.200: explicit logical groups with fixed breathing gaps. QToolBar's
+  // widget actions do not reliably honour the QSS spacing property, which left
+  // the primary Start button touching the Detailed Logs checkbox. Scan controls
+  // (Start / Pause / Stop) now sit together; log controls (Detailed Logs toggle
+  // + Search Log action) are their own group; Monitor is its own toggle.
+  auto addGap = [this](int px) {
+    auto* gap = new QWidget(toolBar_);
+    gap->setObjectName("toolbarGap");
+    gap->setFixedWidth(px);
+    gap->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Preferred);
+    gap->setAttribute(Qt::WA_TransparentForMouseEvents, true);
+    toolBar_->addWidget(gap);
+  };
+  toolBar_->addWidget(scan_); addGap(4); toolBar_->addWidget(pause_); addGap(4); toolBar_->addWidget(cancel_);
+  toolBar_->addSeparator();
+  logTglAct_ = toolBar_->addWidget(logTgl_); addGap(8); toolBar_->addWidget(logBtn_);
   toolBar_->addSeparator();
   // Execution resource strategy + preset CPU budget as one compact area.
   // The CPU box is a read-only display shown only when ui/showCpuPercent is
   // on; the GPU switch lives in Settings > General.
-  toolBar_->addWidget(strategyBox_);
-  toolBar_->addWidget(preset_); cpuAct_ = toolBar_->addWidget(cpu_);
+  toolBar_->addWidget(strategyBox_); addGap(4);
+  toolBar_->addWidget(preset_); addGap(2); cpuAct_ = toolBar_->addWidget(cpu_);
   toolBar_->addSeparator();
   toolBar_->addWidget(kindBox_);
-  toolBar_->addSeparator(); toolBar_->addWidget(monBtn_); toolBar_->addWidget(logBtn_);
+  toolBar_->addSeparator(); toolBar_->addWidget(monBtn_);
   // All toolbar separators share one clearly visible style: a 1px rule in a
   // mid grey, lighter than before but darker than the faint native etch, with
   // margins matching the height of the existing native separators.
   toolBar_->setStyleSheet(QStringLiteral("QToolBar::separator { background-color: #8c8c8c; width: 2px; margin-top: 6px; margin-bottom: 6px; }"));
   auto* spacer = new QWidget(toolBar_); spacer->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
   toolBar_->addWidget(spacer);
-  testBtnAct_ = toolBar_->addWidget(testBtn_); // immediately left of Settings, at the far right
-  toolBar_->addWidget(utilBtn_); // far-right menu
+  testBtnAct_ = toolBar_->addWidget(testBtn_); addGap(6); toolBar_->addWidget(utilBtn_); // far-right menu
   applyDetailLogVisibility(); // ui/showDetailLog (default ON): visibility only, telemetry untouched
   applyCpuPercentVisibility(); // ui/showCpuPercent (default OFF): display only, policy untouched
   applyTestButtonVisibility(); // ui/showTestButton (default ON): visibility only, Test Mode state untouched
@@ -1607,11 +1622,76 @@ void MainWindow::applyTheme() {
   applySelectionStyle(imgTree_, modernUi_); applySelectionStyle(imgGrid_, modernUi_);
   applySelectionStyle(vidTree_, modernUi_); applySelectionStyle(vidGrid_, modernUi_);
   applySelectionStyle(grid_, modernUi_); applySelectionStyle(list_, modernUi_);
+  applyToolbarPresentation();
+  updateGpuLabel();
+  updateHwLabel();
+}
+
+// 0.9.4.200: toolbar/view-toggle presentation. Modern gets the flat line-icon
+// set and plain labels; Classic restores the original glyph/emoji labels and
+// clears all Modern icons. Purely display: widget identities, objectNames,
+// shortcuts and actions are unchanged.
+void MainWindow::applyToolbarPresentation() {
+  if (!scan_ || !pause_ || !cancel_ || !monBtn_ || !logBtn_ || !testBtn_ || !utilBtn_) return;
+  const UiLang l = lang();
+  const QColor white(0xff, 0xff, 0xff);
+  const QColor body = msf::theme::color(msf::theme::kTextBody);
+  const QColor accentText = msf::theme::color(msf::theme::kAccentText);
+  const QColor muted = msf::theme::color(msf::theme::kTextMuted);
+  const QColor error = msf::theme::color(msf::theme::kError);
+  auto setIcon = [](QAbstractButton* b, msf::icons::Kind k, const QColor& c, int px = 16) {
+    if (!b) return;
+    b->setIcon(msf::icons::make(k, c));
+    b->setIconSize(QSize(px, px));
+  };
+  auto clearIcon = [](QAbstractButton* b) { if (b) b->setIcon(QIcon()); };
+
+  if (modernUi_) {
+    scan_->setText(trStr(l, "start"));
+    setIcon(scan_, msf::icons::Kind::Play, white);
+    pause_->setText(scanPaused_ ? trStr(l, "resume") : trStr(l, "pause"));
+    setIcon(pause_, scanPaused_ ? msf::icons::Kind::Play : msf::icons::Kind::Pause,
+            scanPaused_ ? accentText : body);
+    cancel_->setText(trStr(l, "stop"));
+    setIcon(cancel_, msf::icons::Kind::Stop, error);
+    logTgl_->setText(trStr(l, "detailLogToggle"));
+    monBtn_->setText(trStr(l, "monitor"));
+    monBtn_->setChecked(monitorEnabled_);
+    if (testBtn_) testBtn_->setText(trStr(l, "testMode"));
+    logBtn_->setText(trStr(l, "searchLog"));
+    utilBtn_->setText(QString());
+    setIcon(utilBtn_, msf::icons::Kind::Sliders, accentText, 18);
+    utilBtn_->setMinimumSize(52, 32);
+    if (viewGrid_) {
+      viewGrid_->setText(QString());
+      viewList_->setText(QString());
+      setIcon(viewGrid_, msf::icons::Kind::Grid, viewGrid_->isChecked() ? accentText : muted);
+      setIcon(viewList_, msf::icons::Kind::List, viewList_->isChecked() ? accentText : muted);
+    }
+    if (monSettingsAct_) monSettingsAct_->setIcon(msf::icons::make(msf::icons::Kind::Sliders, body));
+    if (helpAct_) helpAct_->setIcon(msf::icons::make(msf::icons::Kind::HelpCircle, body));
+  } else {
+    scan_->setText(QStringLiteral("▶ ") + trStr(l, "start")); clearIcon(scan_);
+    pause_->setText(scanPaused_ ? trStr(l, "resume") : QStringLiteral("❚❚ ") + trStr(l, "pause")); clearIcon(pause_);
+    cancel_->setText(QStringLiteral("■ ") + trStr(l, "stop")); clearIcon(cancel_);
+    logTgl_->setText(trStr(l, "detailLogToggle"));
+    monBtn_->setText(QStringLiteral("👁 ") + trStr(l, "monitor")); clearIcon(monBtn_);
+    monBtn_->setChecked(monitorEnabled_);
+    if (testBtn_) { testBtn_->setText(trStr(l, "testMode")); clearIcon(testBtn_); }
+    logBtn_->setText(trStr(l, "searchLog")); clearIcon(logBtn_);
+    utilBtn_->setText(QStringLiteral("☰")); clearIcon(utilBtn_); utilBtn_->setMinimumSize(58, 32);
+    if (viewGrid_) {
+      viewGrid_->setText(QStringLiteral("▦")); viewList_->setText(QStringLiteral("☰"));
+      clearIcon(viewGrid_); clearIcon(viewList_);
+    }
+    if (monSettingsAct_) monSettingsAct_->setIcon(QIcon());
+    if (helpAct_) helpAct_->setIcon(QIcon());
+  }
+  pause_->setChecked(scanPaused_);
+  retextLoadSplit(l);
   paintTestButton();
   paintMonitorButton();
   paintLogButton(logBtn_ && logBtn_->isEnabled());
-  updateGpuLabel();
-  updateHwLabel();
 }
 
 void MainWindow::applyStaticTexts() {
@@ -1733,6 +1813,7 @@ void MainWindow::applyStaticTexts() {
   detailTabs_->setTabText(0, trStr(l, "tabDetail")); detailTabs_->setTabText(1, trStr(l, "tabExif"));
   detailTabs_->setTabText(2, trStr(l, "tabSim")); detailTabs_->setTabText(3, trStr(l, "tabHash"));
   fileBar_->clear();
+  applyToolbarPresentation();
   fileBar_->addAction(trStr(l, "open"), this, &MainWindow::openSelected);
   fileBar_->addAction(trStr(l, "reveal"), this, &MainWindow::revealSelected);
   // 0.9.4.103: separator between reveal and copy (open/reveal act on one
@@ -1863,7 +1944,7 @@ void MainWindow::setRunning(bool v) {
   // is unavailable, so a dead backend can never be mistaken for idle.
   scan_->setEnabled(!v && backendAvailable_); loadSplitBtn_->setEnabled(!v);
   pause_->setEnabled(v); pause_->setChecked(false); cancel_->setEnabled(v);
-  pause_->setText(QStringLiteral("❚❚ ") + trStr(lang(), "pause"));
+  applyToolbarPresentation();
   if (!v) scan_->setFocus(); // return the highlight to Start, as at launch
   statusProg_->setRange(0, 100); statusProg_->setValue(0);
   // Keep the UI/thumbnail scheduler alive after scan completion. The timer
@@ -1986,7 +2067,7 @@ void MainWindow::togglePauseScan() {
   // so the paused view is complete within the click (no separate drain).
   if (scanPaused_) backend_->pause(); else backend_->resume();
   pause_->setChecked(scanPaused_);
-  pause_->setText(scanPaused_ ? trStr(lang(), "resume") : QStringLiteral("❚❚ ") + trStr(lang(), "pause"));
+  applyToolbarPresentation();
   statusMsg_->setText(trStr(lang(), scanPaused_ ? "paused" : "scanning"));
   // Freezing the frame immediately: the loopback already delivered
   // everything streamed so far synchronously inside pause(), so no separate
@@ -2777,15 +2858,31 @@ void MainWindow::refreshFolders() {
 // buildToolbar (before the other toolbar widgets exist) and from
 // applyStaticTexts, so it must not touch anything outside the slot.
 void MainWindow::retextLoadSplit(UiLang l) {
-  // Re-verify gets the 🔄 (U+1F504) icon, matching Load's 📂 style.
-  loadSplitLoadAct_->setText(QStringLiteral("📂 ") + trStr(l, "load"));
+  // 0.9.4.200: Modern uses the flat line-icon set + plain label; Classic
+  // keeps the original emoji-prefixed labels unchanged.
+  if (modernUi_) {
+    loadSplitLoadAct_->setText(trStr(l, "load"));
+    loadSplitReverifyAct_->setText(trStr(l, "reverify"));
+    const QColor c = msf::theme::color(msf::theme::kTextBody);
+    loadSplitLoadAct_->setIcon(msf::icons::make(msf::icons::Kind::FolderOpen, c));
+    loadSplitReverifyAct_->setIcon(msf::icons::make(msf::icons::Kind::ShieldCheck, c));
+  } else {
+    loadSplitLoadAct_->setText(QStringLiteral("📂 ") + trStr(l, "load"));
+    loadSplitReverifyAct_->setText(QStringLiteral("🔄 ") + trStr(l, "reverify"));
+    loadSplitLoadAct_->setIcon(QIcon());
+    loadSplitReverifyAct_->setIcon(QIcon());
+  }
   loadSplitLoadAct_->setToolTip(trStr(l, "load"));
-  loadSplitReverifyAct_->setText(QStringLiteral("🔄 ") + trStr(l, "reverify"));
   loadSplitReverifyAct_->setToolTip(trStr(l, "reverifyTip"));
-  loadSplitBtn_->setText(loadSplitMode_ == LoadSplitMode::Reverify
-                         ? loadSplitReverifyAct_->text() : loadSplitLoadAct_->text());
-  loadSplitBtn_->setToolTip(loadSplitMode_ == LoadSplitMode::Reverify
-                            ? trStr(l, "reverifyTip") : trStr(l, "load"));
+  const bool reverify = loadSplitMode_ == LoadSplitMode::Reverify;
+  loadSplitBtn_->setText(reverify ? loadSplitReverifyAct_->text() : loadSplitLoadAct_->text());
+  loadSplitBtn_->setToolTip(reverify ? trStr(l, "reverifyTip") : trStr(l, "load"));
+  if (modernUi_) {
+    loadSplitBtn_->setIcon(reverify ? loadSplitReverifyAct_->icon() : loadSplitLoadAct_->icon());
+    loadSplitBtn_->setIconSize(QSize(16, 16));
+  } else {
+    loadSplitBtn_->setIcon(QIcon());
+  }
 }
 
 void MainWindow::setLoadSplitMode(LoadSplitMode m) {
@@ -4196,6 +4293,15 @@ void MainWindow::setViewMode(int i) {
   // 0.9.4.136: the preview-size gauge only applies to the icon grid; in list
   // view it is disabled and renders gray (Qt's disabled style).
   zoom_->setEnabled(i == 0);
+  // 0.9.4.200: reflect the checked toggle in the Modern icon colour.
+  if (modernUi_ && viewGrid_ && viewList_) {
+    const QColor accentText = msf::theme::color(msf::theme::kAccentText);
+    const QColor muted = msf::theme::color(msf::theme::kTextMuted);
+    viewGrid_->setIcon(msf::icons::make(msf::icons::Kind::Grid, viewGrid_->isChecked() ? accentText : muted));
+    viewList_->setIcon(msf::icons::make(msf::icons::Kind::List, viewList_->isChecked() ? accentText : muted));
+    viewGrid_->setIconSize(QSize(16, 16));
+    viewList_->setIconSize(QSize(16, 16));
+  }
 }
 void MainWindow::zoomChanged(int v) { grid_->setIconSize(QSize(v, v)); refreshFileViews(); }
 static QString pctText(double v, bool ref, UiLang l, int identity) {
@@ -5221,9 +5327,9 @@ void MainWindow::updateGpuLabel() {  if (!gpuLbl_) return;
   if (scanning_ && n > 0) txt = trStr(l, "gpuLive").arg(n);
   else if (gpuOn_ && avail) txt = trStr(l, "gpuOn");
   else txt = trStr(l, "gpuOff");
-  gpuLbl_->setText("⚡ " + txt);
+  gpuLbl_->setText(modernUi_ ? txt : QStringLiteral("⚡ ") + txt);
   gpuLbl_->setStyleSheet(modernUi_
-      ? (gpuOn_ && avail ? QStringLiteral("color:#059669;font-weight:600;") : QStringLiteral("color:#94a3b8;"))
+      ? (gpuOn_ && avail ? QStringLiteral("color:#059669;font-weight:600;") : QStringLiteral("color:#64748b;"))
       : (gpuOn_ && avail ? QStringLiteral("color:#2e7d32;") : QStringLiteral("color:#999;")));
 }
 // 0.9.4.170 (F-2): hardware decode status for the status bar. Shows the
@@ -5241,9 +5347,9 @@ void MainWindow::updateHwLabel() {
   else if (avail && !backendStatus_.hwBackend.isEmpty())
     txt = trStr(l, "hwOn").append(":" + backendStatus_.hwBackend);
   else txt = trStr(l, "hwOff");
-  hwLbl_->setText(QString::fromUtf8("\xf0\x9f\x8e\xac ") + txt);
+  hwLbl_->setText(modernUi_ ? txt : QString::fromUtf8("\xf0\x9f\x8e\xac ") + txt);
   hwLbl_->setStyleSheet(modernUi_
-      ? (n > 0 ? QStringLiteral("color:#059669;font-weight:600;") : QStringLiteral("color:#94a3b8;"))
+      ? (n > 0 ? QStringLiteral("color:#059669;font-weight:600;") : QStringLiteral("color:#64748b;"))
       : (n > 0 ? QStringLiteral("color:#2e7d32;") : QStringLiteral("color:#999;")));
 }
   void MainWindow::showHelp() {
@@ -5592,8 +5698,8 @@ void MainWindow::configureMonitor() {
   applyDetailLogVisibility();
   st.setValue("ui/language", langSel->currentData().toString());
   st.setValue("ui/theme", themeBox->currentIndex() == 1 ? "classic" : "modern");
-  setLanguage(langSel->currentIndex());
   modernUi_ = (themeBox->currentIndex() == 0);
+  setLanguage(langSel->currentIndex());
   applyTheme();
   statusMsg_->setText(QString("%1 — %2 / %3").arg(trStr(lang(), "monSaved")).arg(watches.size()).arg(compares.size()));
 }
@@ -5627,28 +5733,45 @@ void MainWindow::applyTestButtonVisibility() {
 }
 void MainWindow::paintTestButton() {
   if (!testBtn_) return;
-  // Same checked-highlight idiom as the monitor toggle: an unchecked button
-  // is native, a checked button is unmistakably on.
-  testBtn_->setStyleSheet(testBtn_->isChecked()
-      ? (modernUi_ ? QStringLiteral("background:#4f46e5; color:white; font-weight:600; border:1px solid #4338ca; border-radius:8px;")
-                   : QStringLiteral("background:#6b46c1; color:white; font-weight:bold;"))
-      : QString());
+  const bool on = testBtn_->isChecked();
+  if (modernUi_) {
+    testBtn_->setIcon(msf::icons::make(msf::icons::Kind::Flask,
+        on ? QColor(0xff, 0xff, 0xff) : msf::theme::color(msf::theme::kTextBody)));
+    testBtn_->setIconSize(QSize(16, 16));
+    testBtn_->setStyleSheet(msf::theme::modernToggleButtonStyle(on, false));
+  } else {
+    testBtn_->setIcon(QIcon());
+    // Classic keeps the original checked highlight and plain label.
+    testBtn_->setStyleSheet(on ? QStringLiteral("background:#6b46c1; color:white; font-weight:bold;") : QString());
+  }
 }
 
 void MainWindow::paintMonitorButton() {
   if (!monBtn_) return;
-  monBtn_->setStyleSheet(monBtn_->isChecked()
-      ? (modernUi_ ? QStringLiteral("background:#059669; color:white; font-weight:600; border:1px solid #047857; border-radius:8px;")
-                   : QStringLiteral("background:#2e7d32; color:white; font-weight:bold;"))
-      : QString());
+  const bool on = monBtn_->isChecked();
+  if (modernUi_) {
+    monBtn_->setIcon(msf::icons::make(msf::icons::Kind::Eye,
+        on ? QColor(0xff, 0xff, 0xff) : msf::theme::color(msf::theme::kTextBody)));
+    monBtn_->setIconSize(QSize(16, 16));
+    monBtn_->setStyleSheet(msf::theme::modernToggleButtonStyle(on, true));
+  } else {
+    monBtn_->setIcon(QIcon());
+    monBtn_->setStyleSheet(on ? QStringLiteral("background:#2e7d32; color:white; font-weight:bold;") : QString());
+  }
 }
 
 void MainWindow::paintLogButton(bool ready) {
   if (!logBtn_) return;
+  if (modernUi_) {
+    logBtn_->setIcon(msf::icons::make(msf::icons::Kind::FileText,
+        msf::theme::color(ready ? msf::theme::kAccentText : msf::theme::kTextDisabled)));
+    logBtn_->setIconSize(QSize(16, 16));
+    logBtn_->setStyleSheet(ready ? msf::theme::modernLogReadyStyle() : QString());
+    return;
+  }
+  logBtn_->setIcon(QIcon());
   if (!ready) { logBtn_->setStyleSheet(QString()); return; }
-  logBtn_->setStyleSheet(modernUi_
-      ? QStringLiteral("background:#eef2ff; border:1px solid #c7d2fe; color:#3730a3; font-weight:600; border-radius:8px;")
-      : QStringLiteral("background:#ebf4ff; border:1px solid #2b6cb0; color:#2b6cb0; font-weight:bold;"));
+  logBtn_->setStyleSheet(QStringLiteral("background:#ebf4ff; border:1px solid #2b6cb0; color:#2b6cb0; font-weight:bold;"));
 }
 
 void MainWindow::toggleTestMode(bool on) {

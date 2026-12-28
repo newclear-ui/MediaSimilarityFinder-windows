@@ -10,18 +10,18 @@
 - [Purpose](#purpose) — L29
 - [Mandatory Session-Start Entry Point](#mandatory-session-start-entry-point) — L35
 - [Active Build Queue / Current Work Priority](#active-build-queue--current-work-priority) — L45
-- [Completed Major Milestones](#completed-major-milestones) — L96
-- [Current Status](#current-status) — L114
-- [Development flow status](#development-flow-status) — L137
-- [Node B/C/D detailed-design state](#node-bcd-detailed-design-state) — L167
-- [Node A — Foundation / Terminology / Instrumentation](#node-a--foundation--terminology--instrumentation) — L183
-- [Recovery branch recording](#recovery-branch-recording) — L215
-- [Version progression policy](#version-progression-policy) — L316
-- [Roadmap / Progress / Build History](#roadmap--progress--build-history) — L328
-- [OpenCode working rule](#opencode-working-rule) — L344
-- [Updating the next state](#updating-the-next-state) — L360
-- [Long-term record system for performance experiments (after 0.9.4.27 D1)](#long-term-record-system-for-performance-experiments-after-09427-d1) — L375
-- [Detailed Record (moved)](#detailed-record-moved) — L427
+- [Completed Major Milestones](#completed-major-milestones) — L97
+- [Current Status](#current-status) — L115
+- [Development flow status](#development-flow-status) — L138
+- [Node B/C/D detailed-design state](#node-bcd-detailed-design-state) — L168
+- [Node A — Foundation / Terminology / Instrumentation](#node-a--foundation--terminology--instrumentation) — L184
+- [Recovery branch recording](#recovery-branch-recording) — L216
+- [Version progression policy](#version-progression-policy) — L317
+- [Roadmap / Progress / Build History](#roadmap--progress--build-history) — L329
+- [OpenCode working rule](#opencode-working-rule) — L345
+- [Updating the next state](#updating-the-next-state) — L361
+- [Long-term record system for performance experiments (after 0.9.4.27 D1)](#long-term-record-system-for-performance-experiments-after-09427-d1) — L376
+- [Detailed Record (moved)](#detailed-record-moved) — L428
 
 <!-- END TOC -->
 
@@ -44,8 +44,8 @@ Completed per-version detail is split into [`docs/development-progress-detail.en
 
 ## Active Build Queue / Current Work Priority
 
-> Baseline version **0.9.4.199**. This table is the current queue; per-version change history lives in `docs/version-index.md` and `docs/build-history/`.
-> 0.9.4.169–.194 cover the V/TemporalAnchor, GPU pipeline, scan-stage instrumentation, parallel fingerprint/dispatch, sparse-candidate validation, adaptive/per-type video-decode line, the Modern UI theme (Classic UI preserved) and its theme.h helper extraction, the G2 4K exact sparse parity/fallback proof, verification/rule/documentation hardening, script/build-reliability cleanup, test-harness captureSilent/edge-check hardening, guarded test work-root/cleanup policy, MSVC /W4 zero-warning cleanup, and `.194` VFR tail completeness recovery, `.195` timeline/container recovery, and `.196` decoded-origin/forced partial recovery, `.197` detailed-log forced-partial list, `.198` group-grid view-switch overlap fix, and `.199` Modern UI Phase 1 accessibility pass (Classic retained; semantic tokens, readable selection, focus states, accessible names, tabular numerals); experimental/performance changes keep LegacyV3 default. No gate PASS was declared.
+> Baseline version **0.9.4.200**. This table is the current queue; per-version change history lives in `docs/version-index.md` and `docs/build-history/`.
+> 0.9.4.169–.194 cover the V/TemporalAnchor, GPU pipeline, scan-stage instrumentation, parallel fingerprint/dispatch, sparse-candidate validation, adaptive/per-type video-decode line, the Modern UI theme (Classic UI preserved) and its theme.h helper extraction, the G2 4K exact sparse parity/fallback proof, verification/rule/documentation hardening, script/build-reliability cleanup, test-harness captureSilent/edge-check hardening, guarded test work-root/cleanup policy, MSVC /W4 zero-warning cleanup, and `.194` VFR tail completeness recovery, `.195` timeline/container recovery, and `.196` decoded-origin/forced partial recovery, `.197` detailed-log forced-partial list, `.198` group-grid view-switch overlap fix, `.199` Modern UI Phase 1 accessibility pass (semantic tokens, readable selection, focus states, accessible names, tabular numerals), and `.200` Modern UI round 2 (flat vector icon set, refreshed app/backend icons, toolbar spacing/groups, border-only focus, clear Monitor/Test ON states, outlined Search Log; Classic retained); experimental/performance changes keep LegacyV3 default. No gate PASS was declared.
 
 | Priority | Work item | Status |
 | --- | --- | --- |
@@ -57,6 +57,7 @@ Completed per-version detail is split into [`docs/development-progress-detail.en
 - **G2 Gate/policy review complete (post-0.9.4.193, no promotion)**: HEVC/AV1 gates, opt-in-only H.264 candidate validation, and default `ExactnessPolicy::RefuseAll`/sequential retained; 5-run cold stats recorded in `docs/build-history/G2-exact-sparse-gate-review.en.md`.
 - **2026-12-28 acceptance re-confirmation evidence**: 30/30 acceptance CTest subset PASS; baseline read-only DB cross-check files 280,460 (182,885 images + 97,575 videos), matches 15,294, groups 9,169, unique matched files 20,677, failed 0, forced meta 18 paths; actual `.198` GUI load/preview/selection/Test Mode/Tiles/List/Large/XL overlap 0 (`D:\Temp\OpenCodeWork\accept_198\acceptance_198_summary.txt`). Remaining: user manual visual sign-off including the `.197` detailed-log dialog. Verdict unchanged (no promotion declared).
 - **2026-12-28 S5 full 280k-tree plan evidence**: `S5-FULL-198` on `G:\Downloads\ss_twit` (280,511 media files: IMG 182,936 / VID 97,575; fingerprint `d7f0623f...`; `.198` GPU Release, Balanced 55%) ran 6 committed cases then live console cancel (`CTRL_BREAK_EVENT`): summary `runFinished=true`, `runCancelled=true`, 6 SUCCESS + 1 CANCELLED, anomalies 0; controller wall 21,382.19 s (pre-run fingerprint/discovery ~45.7 min, runner 18,640.67 s). Excluding the cold warming case, 5 measurement cases ModeElapsed median/min/max/range ms: AUTO 331,374/319,738/354,316/34,578; CPU 328,583/316,069/351,452/35,383; GPU-MAX 324,874/322,191/330,718/8,527; single run, no speedup claim, thresholds undefined. S6 read-only diagnostics exit 0/IDENTICAL but mining excludes the run as `cancelled-run` (accepted=0, excluded=1); cancelled runs cannot feed S6 baselines. Live cancel path also verified on a 24-file sample (`S5-CANCEL-PY-198`). Evidence `D:\Temp\OpenCodeWork\bench-s5-full-198`; details `.198` §9, `S5-verification` §15.
+- **0.9.4.200 Modern UI round 2 (Classic retained)**: `gui/icons.h` flat QPainter icon set (Play/Pause/Stop/Eye/FolderOpen/ShieldCheck/FileText/Flask/Sliders/HelpCircle/Grid/List) replaces Modern emoji/glyph labels; Classic clears icons and restores original glyph/emoji labels; refreshed `app.ico`/`backend.ico` + 256px PNGs and 12px `check.png`/`chevron-down.png`; toolbar regrouped with explicit 4–8px gaps/separators (Start/Pause/Stop | Detailed Logs/Search Log | settings); `:focus` rules border-only; Monitor ON solid green / Test Mode ON solid indigo with hover/pressed/focus preserving ON fill; Search Log ready style outlined action; Modern status-bar emoji removed. `ui_usability_test` 51 -> 73 checks; CPU 146/146, GPU 147/147; engine/DB/schema/cache/verdicts unchanged; no speedup claim. Details `docs/build-history/0.9.4.200.en.md`.
 - **0.9.4.199 Modern UI Phase 1 accessibility pass (Classic retained)**: `gui/theme.h` semantic color/radius tokens resolve the Modern stylesheet/palette; Modern inactive selection changes from white-on-`#a5b4fc` (~2.0:1) to `#e0e7ff`/`#312e81` (>=4.5:1); size-preserving keyboard `:focus` states for buttons/tool buttons/inputs/checkboxes; accessible names for icon-only controls (`viewGrid`/`viewList`/`utilBtn`/`zoom`, new `zoomName` key); Modern application font `tnum` (Classic restores original font). Classic keeps original native palette and blue selection (`#2b6cb0`/`#7aa7d9`); no widgets/actions removed, both themes selectable (`ui/theme`). `ui_usability_test` 32 -> 51 checks; CPU 146/146, GPU 147/147; engine/DB/schema/cache/verdicts unchanged; no speedup claim. Details `docs/build-history/0.9.4.199.en.md`.
 - **0.9.4.198 group-grid overlap fix**: user report List -> Large / Extra Large left items overlapping. Root cause: stock `QStyledItemDelegate` clamps decoration to the row's current icon `actualSize()` while `uniformItemSizes(true)` + `SinglePass` samples the last row; stale 32px list thumbs shrank all cells to text height. Added `IconGridDelegate` (view requested icon size) as `defaultDelegate_`; `view_mode_probe` adds `256->list->128->list->256`, cell-fits-icon and arrival-stability checks (201 -> 326 checks). CPU 146/146, GPU 147/147; engine/DB/schema/cache/verdicts unchanged; no speedup claim.
 - **0.9.4.197 detailed-log forced list**: `VideoDecoder::forcedIncomplete()` → `VideoBuildStats.forcedIncomplete`; persisted index meta `video_forced_partial_paths`; additive telemetry `videos.forcedPartialFiles`; GUI detailed-log dialog localized full path list; baseline seeded with 18 `.196` forced files. Tests: stats flag, additive schema, marker persistence across unchanged rescan, dialog rendering. CPU 146/146, GPU 147/147; final baseline 280,460 rows / 97,575 video fingerprints / 0 failed / 15,294 matches.

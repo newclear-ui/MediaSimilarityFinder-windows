@@ -1,5 +1,5 @@
 ﻿cmake_minimum_required(VERSION 3.20)
-project(MediaSimilarityFinder VERSION 0.9.4.199 LANGUAGES CXX)
+project(MediaSimilarityFinder VERSION 0.9.4.200 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
@@ -907,7 +907,8 @@ if(MSF_BUILD_GUI)
       add_test(NAME ui_scroll_regression_test COMMAND msf_ui_scroll_regression_test)
       # 0.9.4.63 GUI usability: display-settings round-trip, splitter
       # middle-first growth, filename selectability.
-      add_executable(msf_ui_usability_test tests/ui_usability_test.cpp gui/mainwindow.cpp gui/mainwindow.h gui/backend_loopback.cpp gui/backend_client.h gui/backend_supervisor.cpp gui/backend_supervisor.h)
+      add_executable(msf_ui_usability_test tests/ui_usability_test.cpp gui/mainwindow.cpp gui/mainwindow.h gui/backend_loopback.cpp gui/backend_client.h gui/backend_supervisor.cpp gui/backend_supervisor.h resources/icons.qrc)
+      set_target_properties(msf_ui_usability_test PROPERTIES AUTORCC ON)
       target_link_libraries(msf_ui_usability_test PRIVATE msf_core Qt6::Widgets)
       target_include_directories(msf_ui_usability_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/gui)
       add_test(NAME ui_usability_test COMMAND msf_ui_usability_test)

@@ -53,6 +53,7 @@ inline constexpr char kErrorSoft[] = "#fef2f2";
 inline constexpr char kErrorBorder[] = "#fecaca";
 inline constexpr char kSuccess[] = "#059669";
 inline constexpr char kSuccessBorder[] = "#047857";
+inline constexpr char kSuccessPressed[] = "#065f46";
 inline constexpr char kRadiusCard[] = "12px";
 inline constexpr char kRadiusControl[] = "8px";
 inline constexpr char kRadiusSmall[] = "6px";
@@ -85,7 +86,7 @@ QPushButton {
 QPushButton:hover { background:@surfaceMuted; border-color:@borderHover; }
 QPushButton:pressed { background:@surfacePressed; }
 QPushButton:checked { background:@accentSoft; border-color:@accent; color:@accentText; font-weight:600; }
-QPushButton:focus { border:2px solid @focus; padding:3px 9px; background:@accentSoft; color:@accentText; }
+QPushButton:focus { border:2px solid @focus; padding:3px 9px; }
 QPushButton:disabled { color:@textDisabled; background:@surfaceMuted; border-color:@divider; }
 QPushButton#scan { background:@accent; color:@surface; border:1px solid @accentBorder; font-weight:600; padding:5px 14px; }
 QPushButton#scan:hover { background:@accentHover; }
@@ -94,11 +95,13 @@ QPushButton#scan:focus { border:2px solid @focusOnPrimary; padding:4px 13px; bac
 QPushButton#scan:disabled { background:@accentSoftBorder; border-color:@accentSoftBorder; color:@surface; }
 QPushButton#cancel { color:@error; }
 QPushButton#cancel:hover { background:@errorSoft; border-color:@errorBorder; }
-QPushButton#cancel:focus { border:2px solid @error; padding:3px 9px; background:@errorSoft; color:@error; }
+QPushButton#cancel:focus { border:2px solid @error; padding:3px 9px; }
 QToolButton { background:transparent; border:1px solid transparent; border-radius:7px; padding:4px 8px; color:@textBody; }
 QToolButton:hover { background:@surfaceHover; border-color:@divider; }
 QToolButton:checked { background:@accentSoft; border-color:@accentSoftBorder; color:@accentText; }
-QToolButton:focus { border:2px solid @focus; padding:3px 7px; background:@accentSoft; color:@accentText; }
+QToolButton:focus { border:2px solid @focus; padding:3px 7px; }
+QToolButton#loadSplitBtn { padding:3px 8px; }
+QToolButton#loadSplitBtn:focus { border:2px solid @focus; padding:2px 7px; }
 QToolButton#utilBtn { background:@accentSoft; border:1px solid @accentSoftBorder; color:@accent; border-radius:@radiusPill; padding:1px 0 3px 2px; font-weight:700; }
 QToolButton#utilBtn:hover { background:@accentSoftBorder; }
 QToolButton#utilBtn:focus { border:1px solid @focus; background:@accentSoftBorder; }
@@ -252,3 +255,41 @@ inline QFont withTabularNumerals(const QFont& base, bool modern) {
   else f.unsetFeature(tnum);
   return f;
 }
+
+namespace msf::theme {
+// 0.9.4.200: stateful toggle buttons (Monitor = success/green, Test Mode =
+// accent/indigo). ON is a solid filled button with explicit hover/pressed/focus
+// rules, so hovering or keeping keyboard focus never replaces the ON colour
+// with the neutral button's hover/focus tint. OFF returns an empty sheet: the
+// normal Modern button style applies (neutral surface + focus ring only).
+inline QString modernToggleButtonStyle(bool on, bool success) {
+  if (!on) return QString();
+  const char* bg = success ? kSuccess : kAccent;
+  const char* hover = success ? kSuccessBorder : kAccentHover;
+  const char* pressed = success ? kSuccessPressed : kAccentPressed;
+  const char* border = success ? kSuccessBorder : kAccentBorder;
+  return QStringLiteral(
+      "QPushButton { background:%1; color:%2; border:1px solid %3; border-radius:%4; font-weight:600; padding:4px 10px; }"
+      "QPushButton:hover { background:%5; border-color:%3; color:%2; }"
+      "QPushButton:pressed { background:%6; border-color:%3; color:%2; }"
+      "QPushButton:focus { border:2px solid %7; padding:3px 9px; background:%1; color:%2; }")
+      .arg(QString::fromLatin1(bg), QString::fromLatin1(kSurface), QString::fromLatin1(border),
+           QString::fromLatin1(kRadiusControl), QString::fromLatin1(hover),
+           QString::fromLatin1(pressed), QString::fromLatin1(kFocusOnPrimary));
+}
+
+// 0.9.4.200: Search Log is an ACTION (opens the report), not a toggle. Ready
+// state uses a quiet accent outline/text on the normal surface instead of a
+// filled purple pill, so it cannot be mistaken for an ON toggle.
+inline QString modernLogReadyStyle() {
+  return QStringLiteral(
+      "QPushButton { background:%1; border:1px solid %2; color:%3; font-weight:600; border-radius:%4; padding:4px 10px; }"
+      "QPushButton:hover { background:%5; border-color:%2; color:%3; }"
+      "QPushButton:pressed { background:%6; border-color:%2; color:%3; }"
+      "QPushButton:focus { border:2px solid %7; padding:3px 9px; background:%1; color:%3; }")
+      .arg(QString::fromLatin1(kSurface), QString::fromLatin1(kAccentSoftBorder),
+           QString::fromLatin1(kAccentText), QString::fromLatin1(kRadiusControl),
+           QString::fromLatin1(kAccentSoft), QString::fromLatin1(kAccentSoftBorder),
+           QString::fromLatin1(kFocus));
+}
+}  // namespace msf::theme
