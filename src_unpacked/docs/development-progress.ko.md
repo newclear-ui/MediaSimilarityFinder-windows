@@ -10,18 +10,18 @@
 - [문서 목적](#문서-목적) — L29
 - [세션 시작 필수 진입점](#세션-시작-필수-진입점) — L35
 - [현재 작업 우선순위 / Active Build Queue](#현재-작업-우선순위--active-build-queue) — L45
-- [완료된 주요 이정표](#완료된-주요-이정표) — L94
-- [현재 상태](#현재-상태) — L112
-- [개발 순서 상태](#개발-순서-상태) — L135
-- [Node B/C/D 상세 설계 상태](#node-bcd-상세-설계-상태) — L165
-- [Node A — Foundation / Terminology / Instrumentation](#node-a--foundation--terminology--instrumentation) — L178
-- [Recovery branch 기록](#recovery-branch-기록) — L210
-- [버전 진행 규칙](#버전-진행-규칙) — L309
-- [Roadmap / Progress / Build History](#roadmap--progress--build-history) — L321
-- [OpenCode 작업 원칙](#opencode-작업-원칙) — L337
-- [다음 상태 갱신](#다음-상태-갱신) — L353
-- [성능 실험 장기 기록 체계 (0.9.4.27 D1 이후)](#성능-실험-장기-기록-체계-09427-d1-이후) — L368
-- [상세 기록 (이관)](#상세-기록-이관) — L414
+- [완료된 주요 이정표](#완료된-주요-이정표) — L95
+- [현재 상태](#현재-상태) — L113
+- [개발 순서 상태](#개발-순서-상태) — L136
+- [Node B/C/D 상세 설계 상태](#node-bcd-상세-설계-상태) — L166
+- [Node A — Foundation / Terminology / Instrumentation](#node-a--foundation--terminology--instrumentation) — L179
+- [Recovery branch 기록](#recovery-branch-기록) — L211
+- [버전 진행 규칙](#버전-진행-규칙) — L310
+- [Roadmap / Progress / Build History](#roadmap--progress--build-history) — L322
+- [OpenCode 작업 원칙](#opencode-작업-원칙) — L338
+- [다음 상태 갱신](#다음-상태-갱신) — L354
+- [성능 실험 장기 기록 체계 (0.9.4.27 D1 이후)](#성능-실험-장기-기록-체계-09427-d1-이후) — L369
+- [상세 기록 (이관)](#상세-기록-이관) — L415
 
 <!-- END TOC -->
 
@@ -51,11 +51,12 @@ Roadmap은 개발 방향의 뼈대이고, Progress는 실제 위치, 문제, 회
 | --- | --- | --- |
 | 1 | 실제 Windows acceptance(LocalDumps+PDB, 전체 사용자 데이터셋 재스캔, Test Mode 토글/스크래치 격리, 미리보기/선택, Tiles/ListMode, 대형 데이터셋 순회) | **PARTIAL — 자동 PASS: PDB 짝, LocalDumps(두 이미지 모두 DumpFolder D:\Temp\OpenCodeWork\dumps, DumpCount 3, DumpType 1), Test Mode 토글/스크래치 격리, 미리보기/선택, Tiles/ListMode; 사용자 데이터셋 images-only warm-index 재스캔 PASS(복사 index, 182,885 스캔 / 4,609 분석 / 0 실패, 872.9 s, 원본 index 불변); **전체 사용자 데이터셋 baseline 재스캔 PASS** — 재사용 baseline `D:\Temp\OpenCodeWork\msf_user_index_full_193\app`(exit 0, 98,963,379 ms = 27시간 29분; 스캔 280,120 / 분석 98,225 / 실패 284; 매치 15,294; baseline 체크섬 기록); **`.ts`→`.mp4` 이름변경 334개(충돌 1건 `video_ts.mp4`) + videos 범위 증분 재스캔 PASS**(exit 0, 1,838,858.922 ms = 30분 39초; 스캔 97,577 / 추가 336 / 실패 6; 추가 신규 동영상 8개 색인; baseline 갱신: 280,462행, 동영상 지문 97,286, 실패 291); **`.194` 실패 동영상 재시도 189/291 복구**(102개 손상/절단/판독 불가 잔여; baseline 갱신: 280,462행, 동영상 지문 97,475, 실패 102, 매치 15,294); **`.195` 실패 동영상 재시도 79/102 복구**(23개 잔여: duration 불일치 4 + 절단/부분 17 + 초기화 없는 조각 2; baseline 갱신: 280,462행, 동영상 지문 97,554, 실패 23, 매치 15,294); **`.196` 강제 복구 21/23 복구**(원점 재시도 3 + 강제 부분 18; 2개 잔여는 이후 휴지통 이동; cleanup videos 재스캔 exit 0, 1,303,777.885 ms, removed=2, analyzed=0, failed=0; 최종 baseline 280,460행, 동영상 지문 97,575, 실패 0, 매치 15,294); **2026-12-27 `.197` acceptance 재점검: GUI 7/7 PASS, PDB/LocalDumps PASS, 실제 GUI 기준선 복사본 로드 280,460행/9,169그룹/중복 파일 20,677/저장 매칭 15,294건; 수동 육안 확인 잔여; **2026-12-27 `.198` 그룹 그리드 겹침 수정(리스트 → 큰/아주 큰 아이콘; `IconGridDelegate`; `view_mode_probe` 326 checks) PASS**; **2026-12-28 acceptance 재확인: CTest 부분집합 30/30, 기준선 DB/UI 교차 확인, 실제 `.198` GUI Test Mode/미리보기/선택/Tiles/List/Large/XL 겹침 0 PASS; 사용자 수동 육안 확인 대기** — 상세: `docs/build-history/0.9.4.193.ko.md` §7, `docs/build-history/0.9.4.194.ko.md` §4, `docs/build-history/0.9.4.195.ko.md` §4, `docs/build-history/0.9.4.196.ko.md` §4, `docs/build-history/0.9.4.198.ko.md` §4/§6, `docs/architecture/product-acceptance-runbook.ko.md` §6 |
 | 2 | 최종 Search / Index / Comparison acceptance 재확인 | **PENDING — 2026-12-28 증거 재수집(acceptance CTest 부분집합 30/30, 기준선 DB/UI 교차 확인, 실제 `.198` GUI 확인; `docs/build-history/0.9.4.198.ko.md` §6); 사용자 수동 육안 확인 남음; 기존 제품 acceptance ACCEPTED(18/18, 2026-10-18)** |
-| 3 | S5 실제 dataset product benchmark | **IN PROGRESS / GATE OPEN** — XMP-REAL-001 부분 측정(7 cases); **2026-12-28 `.198` 실제 미디어 샘플 정상 완료 코호트 PASS**(6파일 suite 6 cases/18 mode results + 24파일 suite 24 cases/72 mode results 전부 SUCCESS, runFinished=true; 24파일 ModeElapsed median AUTO 378.337 / CPU 624.086 / GPU-MAX 408.080 ms; S6 진단 exit 0/IDENTICAL; 상세 `.198` §8); 전체 280k-tree 5-case 계획 + 임계값 대기 |
+| 3 | S5 실제 dataset product benchmark | **IN PROGRESS / GATE OPEN** — XMP-REAL-001 부분 측정(7 cases); **2026-12-28 `.198` 실제 미디어 샘플 정상 완료 코호트 PASS**(6파일 suite 6 cases/18 mode results + 24파일 suite 24 cases/72 mode results 전부 SUCCESS, runFinished=true; 24파일 ModeElapsed median AUTO 378.337 / CPU 624.086 / GPU-MAX 408.080 ms; S6 진단 exit 0/IDENTICAL; 상세 `.198` §8); **2026-12-28 `S5-FULL-198` 전체 280k-tree 5-case 계획 실행**(280,511 미디어 파일, 지문 `d7f0623f...`, committed 6개 후 실제 콘솔 취소로 정상 종료: committed 7 = SUCCESS 6 + CANCELLED 1, runCancelled=true; measurement 5 cases ModeElapsed median AUTO 331,374 / CPU 328,583 / GPU-MAX 324,874 ms; 컨트롤러 wall 21,382.19 s; `.198` §9). S6 진단 exit 0/IDENTICAL이나 mining이 취소 run을 `cancelled-run`으로 제외(accepted=0); 임계값 + S6 호환 측정 계획 대기 |
 | 4 | S6 measurement / data-mining gate | **DEFERRED** (임계값·표본 대기) |
 
 - **G2 Gate/정책 검토 완료(post-0.9.4.193, 승격 없음)**: HEVC/AV1 gate, opt-in 전용 H.264 후보 검증, 기본 `ExactnessPolicy::RefuseAll`/sequential 유지; 5회 cold 통계는 `docs/build-history/G2-exact-sparse-gate-review.ko.md`에 기록.
 - **2026-12-28 acceptance 재확인 증거**: acceptance CTest 부분집합 30/30 PASS; 기준선 읽기 전용 DB 교차 확인 파일 280,460(이미지 182,885 + 동영상 97,575), 매치 15,294, 그룹 9,169, 매치 고유 파일 20,677, 실패 0, 강제 메타 18개 경로; 실제 `.198` GUI 로드/미리보기/선택/Test Mode/Tiles/List/Large/XL 겹침 0(`D:\Temp\OpenCodeWork\accept_198\acceptance_198_summary.txt`). 남은 것: `.197` 상세 로그 다이얼로그 포함 사용자 수동 육안 확인. 판정 불변(승격 선언 없음).
+- **2026-12-28 S5 전체 280k-tree 계획 증거**: `G:\Downloads\ss_twit`(280,511 미디어 파일: IMG 182,936 / VID 97,575; 지문 `d7f0623f...`; `.198` GPU Release, Balanced 55%)에서 `S5-FULL-198` 실행, committed case 6개 후 실제 콘솔 취소(`CTRL_BREAK_EVENT`): summary `runFinished=true`, `runCancelled=true`, SUCCESS 6 + CANCELLED 1, anomalies 0; 컨트롤러 wall 21,382.19 s(사전 지문/discovery 약 45.7분, runner 18,640.67 s). cold warming case 제외 5 measurement cases ModeElapsed median/min/max/range ms: AUTO 331,374/319,738/354,316/34,578; CPU 328,583/316,069/351,452/35,383; GPU-MAX 324,874/322,191/330,718/8,527; 단일 실행, 속도 향상 주장 없음, 임계값 미정. S6 읽기 전용 진단 exit 0/IDENTICAL이나 mining이 해당 run을 `cancelled-run`으로 제외(accepted=0, excluded=1); 취소 run은 S6 baseline이 될 수 없음. 실제 취소 경로는 24파일 샘플(`S5-CANCEL-PY-198`)에서도 검증. 근거 `D:\Temp\OpenCodeWork\bench-s5-full-198`; 상세 `.198` §9, `S5-verification` §15.
 - **0.9.4.198 그룹 그리드 겹침 수정**: 사용자 보고 — 리스트 → 큰 아이콘 / 아주 큰 아이콘 전환 후 항목 겹침. 원인: 기본 `QStyledItemDelegate`가 decoration을 행 아이콘의 현재 `actualSize()`로 제한하는데 `uniformItemSizes(true)` + `SinglePass`가 마지막 행을 샘플링해, 오래된 32px 리스트 썸네일이 모든 셀을 텍스트 높이로 축소. `IconGridDelegate`(뷰 요청 아이콘 크기 사용)를 `defaultDelegate_`로 추가; `view_mode_probe`에 `256->list->128->list->256`, 아이콘 맞춤 셀 크기·도착 안정 검사 추가(201 → 326 checks). CPU 146/146, GPU 147/147; engine/DB/schema/cache/판정 불변; 속도 향상 주장 없음.
 - **0.9.4.197 상세 로그 강제 목록**: `VideoDecoder::forcedIncomplete()` → `VideoBuildStats.forcedIncomplete`; 인덱스 meta `video_forced_partial_paths` 영속; additive telemetry `videos.forcedPartialFiles`; GUI 상세 로그 다이얼로그 현지화된 전체 경로 목록; 기준선에 `.196` 강제 파일 18개 시드. 테스트: stats 플래그, additive 스키마, 변경 없는 재스캔 마커 유지, 다이얼로그 렌더링. CPU 146/146, GPU 147/147; 최종 baseline 280,460행 / 동영상 지문 97,575 / 실패 0 / 매치 15,294.
 - **0.9.4.196 강제 복구**: `VideoDecoder::framesAt()`가 디코드 raw 구간이 선언 duration과 일치하면 첫 디코드 프레임을 원점으로 1회 재시도(기본 strict에서 완전한 offset 클립 3개 복구); 명시적 `MSF_VIDEO_FORCE_INCOMPLETE=1`이 꼬리 누락 샘플을 허용해 실제 디코드된 부분 지문 저장(18개 강제; 기본 strict 유지); `video_complete_test`에 절단 클립 강제 회귀 추가. 남은 23개 중 21개 복구(초기화 없는 조각 2개는 이후 휴지통 이동 후 cleanup 재스캔으로 제거: 280,460행 / 동영상 지문 97,575 / 실패 0 / 매치 15,294). CPU 146/146, GPU 147/147.

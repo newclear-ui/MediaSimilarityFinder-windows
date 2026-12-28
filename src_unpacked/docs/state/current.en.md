@@ -3,7 +3,7 @@
 > The one-page summary a new session reads **first**. Keep it within 80 lines.
 > This document is a summary/index; the **originals of verdicts and figures are the linked documents**.
 
-- Updated: 2026-12-27
+- Updated: 2026-12-28
 - Version: **0.9.4.198**
 - engine **1.5.2** / cache format **11** (source: `BUILD_STATUS.md`)
 - DB **1.0.6** / benchmark schema **9** (source: `src/database.h`, `docs/llms.txt`)
@@ -25,7 +25,7 @@
 
 1. Finish real-Windows acceptance — automated+data PASS: PDB pairing, LocalDumps, Test Mode toggle/scratch isolation, preview/selection, Tiles/ListMode; images-only rescan PASS; **full user-dataset baseline rescan PASS** (exit 0, 98,963,379 ms = 27h29m; scanned 280,120 / analyzed 98,225 / failed 284; 94,234 new videos; reusable baseline `D:\Temp\OpenCodeWork\msf_user_index_full_193\app\Index\825f6e53bf5cd543397e7b6c45258edd` + `baseline_manifest.sha256`); **`.ts`→`.mp4` rename (334; 1 collision `video_ts.mp4`) + video-scope incremental rescan PASS** (exit 0, 1,838,858.922 ms = 30m39s; scanned 97,577 / analyzed 336 / failed 6; 8 extra new videos also indexed; baseline refreshed/checksummed); **`.194` failed-video retry recovered 189/291** (102 remained: 100 truncated/inconsistent-timestamp + 2 unreadable; baseline 280,462 rows/97,475 video fingerprints/102 failed/15,294 matches); **`.195` failure retry recovered 79/102** (23 remained: 4 duration-inconsistent + 17 truncated/partial + 2 init-less; baseline 280,462 rows/97,554 video fingerprints/23 failed/15,294 matches); **`.196` force recovery recovered 21/23** (3 complete origin-retry + 18 forced partial; 2 init-less fragments remained, then moved to Recycle Bin; cleanup videos rescan exit 0, 1,303,777.885 ms, removed=2, analyzed=0, failed=0; final baseline 280,460 rows/97,575 video fingerprints/0 failed/15,294 matches); **2026-12-27 `.197` acceptance recheck: GUI 7/7 tests PASS, PDB pairing 4/4, LocalDumps PASS, actual GUI loaded baseline copy 280,460 rows / 9,169 groups / 20,677 duplicate files / 15,294 stored pairs (evidence `D:\Temp\OpenCodeWork\accept_197`); manual visual checks still pending; **`.198` fixes List -> Large/Extra Large group-grid overlap (`IconGridDelegate`; `view_mode_probe` 326 checks)** (`docs/build-history/0.9.4.193.en.md` §7, `docs/build-history/0.9.4.194.en.md` §4, `docs/build-history/0.9.4.195.en.md` §4, `docs/build-history/0.9.4.196.en.md` §4, `docs/build-history/0.9.4.197.en.md` §4, `docs/build-history/0.9.4.198.en.md` §4); **2026-12-28 acceptance re-confirmation: 30/30 acceptance CTest subset, baseline DB/UI cross-check (280,460 files / 15,294 matches / 9,169 groups / 20,677 files / 0 failed / 18 forced metadata paths), actual `.198` GUI load/preview/Test Mode/Tiles/List/Large/XL overlap 0 PASS (evidence `D:\Temp\OpenCodeWork\accept_198\acceptance_198_summary.txt`); user manual visual sign-off still pending (`docs/build-history/0.9.4.198.en.md` §6)**
 2. **(G2 Gate review complete — no promotion)** HEVC/AV1 gates and default `ExactnessPolicy::RefuseAll`/sequential retained; H.264 candidate validation stays opt-in; 5-run cold stats recorded (`docs/build-history/G2-exact-sparse-gate-review.en.md`)
-3. Finish final Search/Index/Comparison acceptance re-confirmation — 2026-12-28 evidence collected (`docs/build-history/0.9.4.198.en.md` §6); only user manual visual sign-off remains; next S5 full 280k-tree plan/threshold decision (2026-12-28 normal-completion real-media sample cohort PASS, `.198` §8)
+3. Finish final Search/Index/Comparison acceptance re-confirmation — 2026-12-28 evidence collected (`docs/build-history/0.9.4.198.en.md` §6); only user manual visual sign-off remains; S5 full 280k-tree 5-case plan executed 2026-12-28 (`S5-FULL-198`, `.198` §9: 5 measurement cases median AUTO 331,374 / CPU 328,583 / GPU-MAX 324,874 ms; live cancel OK; S6 excludes cancelled run as `cancelled-run`); S5 stays NOT CLOSED — next decide S6 stop-after-N option vs smaller controlled dataset + thresholds
 
 ## Blockers
 
@@ -44,7 +44,7 @@
 | F-1 | CONDITIONAL (NVDEC production NO) |
 | S0–S3 | CLOSED |
 | S4 | CLOSED (functional acceptance .112 + product acceptance) |
-| S5 | NOT CLOSED (XMP-REAL-001 partial measurement) |
+| S5 | NOT CLOSED (XMP-REAL-001 partial; `.198` real-media sample normal-completion PASS; full 280k-tree 5-case executed/cancelled, S6-excluded; thresholds pending) |
 | S6 | NOT STARTED / DEFERRED (no measurement run) |
 | S7 / S8 | NOT STARTED |
 

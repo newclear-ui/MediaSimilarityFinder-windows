@@ -3,7 +3,7 @@
 > 새 세션이 **가장 먼저** 읽는 1페이지 요약이다. 80줄 이내를 유지한다.
 > 이 문서는 요약/인덱스이며, 판정과 수치의 **원본은 아래 링크된 문서**다.
 
-- 갱신: 2026-12-27
+- 갱신: 2026-12-28
 - 버전: **0.9.4.198**
 - engine **1.5.2** / cache format **11** (출처: `BUILD_STATUS.md`)
 - DB **1.0.6** / benchmark schema **9** (출처: `src/database.h`, `docs/llms.txt`)
@@ -25,7 +25,7 @@
 
 1. 실제 Windows acceptance 마무리 — 자동+데이터 PASS: PDB 짝, LocalDumps, Test Mode 토글/스크래치 격리, 미리보기/선택, Tiles/ListMode; images-only 재스캔 PASS; **전체 사용자 데이터셋 baseline 재스캔 PASS**(exit 0, 98,963,379 ms = 27시간 29분; 스캔 280,120 / 분석 98,225 / 실패 284; 신규 동영상 94,234개; 재사용 baseline `D:\Temp\OpenCodeWork\msf_user_index_full_193\app\Index\825f6e53bf5cd543397e7b6c45258edd` + `baseline_manifest.sha256`); **`.ts`→`.mp4` 이름변경(334개; 1건 충돌 `video_ts.mp4`) + video 범위 증분 재스캔 PASS**(exit 0, 1,838,858.922 ms = 30분 39초; 스캔 97,577 / 분석 336 / 실패 6; 추가 신규 동영상 8개도 색인; baseline 갱신·체크섬); **`.194` 실패 동영상 재시도로 189/291 복구**(102개 잔여: 절단/timestamp 불일치 100 + 판독 불가 2; baseline 280,462행/동영상 지문 97,475/실패 102/매치 15,294); **`.195` 실패 재시도로 79/102 복구**(23개 잔여: duration 불일치 4 + 절단/부분 17 + 초기화 없는 조각 2; baseline 280,462행/동영상 지문 97,554/실패 23/매치 15,294); **`.196` 강제 복구로 21/23 복구**(원점 재시도 3 + 강제 부분 18; 초기화 없는 조각 2 잔여 → 이후 휴지통 이동; cleanup videos 재스캔 exit 0, 1,303,777.885 ms, removed=2, analyzed=0, failed=0; 최종 baseline 280,460행/동영상 지문 97,575/실패 0/매치 15,294); **2026-12-27 `.197` acceptance 재점검: GUI 테스트 7/7 PASS, PDB 짝 4/4, LocalDumps PASS, 실제 GUI가 기준선 복사본 로드 280,460행 / 9,169그룹 / 중복 파일 20,677 / 저장 매칭 15,294건(근거 `D:\Temp\OpenCodeWork\accept_197`); 수동 육안 확인은 여전히 대기; **`.198` 리스트 → 큰/아주 큰 아이콘 그룹 그리드 겹침 수정(`IconGridDelegate`; `view_mode_probe` 326 checks)** (`docs/build-history/0.9.4.193.ko.md` §7, `docs/build-history/0.9.4.194.ko.md` §4, `docs/build-history/0.9.4.195.ko.md` §4, `docs/build-history/0.9.4.196.ko.md` §4, `docs/build-history/0.9.4.197.ko.md` §4, `docs/build-history/0.9.4.198.ko.md` §4); **2026-12-28 acceptance 재확인: CTest 부분집합 30/30, 기준선 DB/UI 교차 확인(280,460파일 / 15,294매치 / 9,169그룹 / 20,677파일 / 실패 0 / 강제 메타 경로 18), 실제 `.198` GUI 로드/미리보기/Test Mode/Tiles/List/Large/XL 겹침 0 PASS(근거 `D:\Temp\OpenCodeWork\accept_198\acceptance_198_summary.txt`); 사용자 수동 육안 확인은 남음(`docs/build-history/0.9.4.198.ko.md` §6)**
 2. **(G2 Gate 검토 완료 — 승격 없음)** HEVC/AV1 gate와 기본 `ExactnessPolicy::RefuseAll`/sequential 유지, H.264 후보 검증은 opt-in 유지; 5회 cold 통계 기록(`docs/build-history/G2-exact-sparse-gate-review.ko.md`)
-3. 최종 Search/Index/Comparison acceptance 재확인 마무리 — 2026-12-28 증거 수집 완료(`docs/build-history/0.9.4.198.ko.md` §6); 사용자 수동 육안 확인만 남음; 다음 S5 전체 280k-tree 계획/임계값 결정(2026-12-28 실제 미디어 샘플 정상 완료 코호트 PASS, `.198` §8)
+3. 최종 Search/Index/Comparison acceptance 재확인 마무리 — 2026-12-28 증거 수집 완료(`docs/build-history/0.9.4.198.ko.md` §6); 사용자 수동 육안 확인만 남음; S5 전체 280k-tree 5-case 계획 2026-12-28 실행(`S5-FULL-198`, `.198` §9: measurement 5 cases median AUTO 331,374 / CPU 328,583 / GPU-MAX 324,874 ms; 실제 취소 OK; S6는 `cancelled-run`으로 run 제외); S5는 NOT CLOSED 유지 — 다음 결정: S6 stop-after-N 옵션 대 더 작은 통제 데이터셋 + 임계값
 
 ## 블로커
 
@@ -44,7 +44,7 @@
 | F-1 | CONDITIONAL (NVDEC production NO) |
 | S0–S3 | CLOSED |
 | S4 | CLOSED (기능 acceptance .112 + 제품 acceptance) |
-| S5 | NOT CLOSED (XMP-REAL-001 부분 측정) |
+| S5 | NOT CLOSED (XMP-REAL-001 부분; `.198` 실제 미디어 샘플 정상 완료 PASS; 전체 280k-tree 5-case 실행/취소, S6 제외; 임계값 대기) |
 | S6 | NOT STARTED / DEFERRED (실측 미실행) |
 | S7 / S8 | NOT STARTED |
 
