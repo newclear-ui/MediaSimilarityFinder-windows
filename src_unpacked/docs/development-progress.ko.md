@@ -10,18 +10,18 @@
 - [문서 목적](#문서-목적) — L29
 - [세션 시작 필수 진입점](#세션-시작-필수-진입점) — L35
 - [현재 작업 우선순위 / Active Build Queue](#현재-작업-우선순위--active-build-queue) — L45
-- [완료된 주요 이정표](#완료된-주요-이정표) — L95
-- [현재 상태](#현재-상태) — L113
-- [개발 순서 상태](#개발-순서-상태) — L136
-- [Node B/C/D 상세 설계 상태](#node-bcd-상세-설계-상태) — L166
-- [Node A — Foundation / Terminology / Instrumentation](#node-a--foundation--terminology--instrumentation) — L179
-- [Recovery branch 기록](#recovery-branch-기록) — L211
-- [버전 진행 규칙](#버전-진행-규칙) — L310
-- [Roadmap / Progress / Build History](#roadmap--progress--build-history) — L322
-- [OpenCode 작업 원칙](#opencode-작업-원칙) — L338
-- [다음 상태 갱신](#다음-상태-갱신) — L354
-- [성능 실험 장기 기록 체계 (0.9.4.27 D1 이후)](#성능-실험-장기-기록-체계-09427-d1-이후) — L369
-- [상세 기록 (이관)](#상세-기록-이관) — L415
+- [완료된 주요 이정표](#완료된-주요-이정표) — L96
+- [현재 상태](#현재-상태) — L114
+- [개발 순서 상태](#개발-순서-상태) — L137
+- [Node B/C/D 상세 설계 상태](#node-bcd-상세-설계-상태) — L167
+- [Node A — Foundation / Terminology / Instrumentation](#node-a--foundation--terminology--instrumentation) — L180
+- [Recovery branch 기록](#recovery-branch-기록) — L212
+- [버전 진행 규칙](#버전-진행-규칙) — L311
+- [Roadmap / Progress / Build History](#roadmap--progress--build-history) — L323
+- [OpenCode 작업 원칙](#opencode-작업-원칙) — L339
+- [다음 상태 갱신](#다음-상태-갱신) — L355
+- [성능 실험 장기 기록 체계 (0.9.4.27 D1 이후)](#성능-실험-장기-기록-체계-09427-d1-이후) — L370
+- [상세 기록 (이관)](#상세-기록-이관) — L416
 
 <!-- END TOC -->
 
@@ -44,8 +44,8 @@ Roadmap은 개발 방향의 뼈대이고, Progress는 실제 위치, 문제, 회
 
 ## 현재 작업 우선순위 / Active Build Queue
 
-> 기준 버전 **0.9.4.198**. 현재 큐는 이 표가 기준이며, 버전별 변경 이력은 `docs/version-index.md` · `docs/build-history/`에 있다.
-> 0.9.4.169–.197은 V/TemporalAnchor·GPU 파이프라인·스캔 단계 계측·병렬 fingerprint/디스패치·sparse 후보 검증·적응형/타입별 영상 디코드 계열·Modern UI 테마(클래식 유지)와 theme.h 헬퍼 분리·G2 4K exact sparse 패리티/fallback 증명·검증/규칙/문서 정합성 보강·스크립트/빌드 신뢰성 정리·테스트 하네스 captureSilent/경계 검증 보강·가드된 테스트 작업 루트/정리 정책·MSVC /W4 무경고 정리·`.194` VFR 꼬리 완전성 복구·`.195` 타임라인/컨테이너 복구·`.196` 디코드 원점/강제 부분 복구·`.197` 상세 로그 강제 복구 파일 목록 표시·`.198` 그룹 그리드 보기 전환 겹침 수정이고 실험/성능 개선은 기본값 LegacyV3이다. Gate PASS 선언은 없다.
+> 기준 버전 **0.9.4.199**. 현재 큐는 이 표가 기준이며, 버전별 변경 이력은 `docs/version-index.md` · `docs/build-history/`에 있다.
+> 0.9.4.169–.197은 V/TemporalAnchor·GPU 파이프라인·스캔 단계 계측·병렬 fingerprint/디스패치·sparse 후보 검증·적응형/타입별 영상 디코드 계열·Modern UI 테마(클래식 유지)와 theme.h 헬퍼 분리·G2 4K exact sparse 패리티/fallback 증명·검증/규칙/문서 정합성 보강·스크립트/빌드 신뢰성 정리·테스트 하네스 captureSilent/경계 검증 보강·가드된 테스트 작업 루트/정리 정책·MSVC /W4 무경고 정리·`.194` VFR 꼬리 완전성 복구·`.195` 타임라인/컨테이너 복구·`.196` 디코드 원점/강제 부분 복구·`.197` 상세 로그 강제 복구 파일 목록 표시·`.198` 그룹 그리드 보기 전환 겹침 수정·`.199` Modern UI 1단계 접근성 개선(Classic 유지; 의미 토큰, 읽기 쉬운 선택, 포커스 상태, 접근성 이름, 표 형식 숫자)이고 실험/성능 개선은 기본값 LegacyV3이다. Gate PASS 선언은 없다.
 
 | 우선순위 | 작업 | 상태 |
 | --- | --- | --- |
@@ -57,6 +57,7 @@ Roadmap은 개발 방향의 뼈대이고, Progress는 실제 위치, 문제, 회
 - **G2 Gate/정책 검토 완료(post-0.9.4.193, 승격 없음)**: HEVC/AV1 gate, opt-in 전용 H.264 후보 검증, 기본 `ExactnessPolicy::RefuseAll`/sequential 유지; 5회 cold 통계는 `docs/build-history/G2-exact-sparse-gate-review.ko.md`에 기록.
 - **2026-12-28 acceptance 재확인 증거**: acceptance CTest 부분집합 30/30 PASS; 기준선 읽기 전용 DB 교차 확인 파일 280,460(이미지 182,885 + 동영상 97,575), 매치 15,294, 그룹 9,169, 매치 고유 파일 20,677, 실패 0, 강제 메타 18개 경로; 실제 `.198` GUI 로드/미리보기/선택/Test Mode/Tiles/List/Large/XL 겹침 0(`D:\Temp\OpenCodeWork\accept_198\acceptance_198_summary.txt`). 남은 것: `.197` 상세 로그 다이얼로그 포함 사용자 수동 육안 확인. 판정 불변(승격 선언 없음).
 - **2026-12-28 S5 전체 280k-tree 계획 증거**: `G:\Downloads\ss_twit`(280,511 미디어 파일: IMG 182,936 / VID 97,575; 지문 `d7f0623f...`; `.198` GPU Release, Balanced 55%)에서 `S5-FULL-198` 실행, committed case 6개 후 실제 콘솔 취소(`CTRL_BREAK_EVENT`): summary `runFinished=true`, `runCancelled=true`, SUCCESS 6 + CANCELLED 1, anomalies 0; 컨트롤러 wall 21,382.19 s(사전 지문/discovery 약 45.7분, runner 18,640.67 s). cold warming case 제외 5 measurement cases ModeElapsed median/min/max/range ms: AUTO 331,374/319,738/354,316/34,578; CPU 328,583/316,069/351,452/35,383; GPU-MAX 324,874/322,191/330,718/8,527; 단일 실행, 속도 향상 주장 없음, 임계값 미정. S6 읽기 전용 진단 exit 0/IDENTICAL이나 mining이 해당 run을 `cancelled-run`으로 제외(accepted=0, excluded=1); 취소 run은 S6 baseline이 될 수 없음. 실제 취소 경로는 24파일 샘플(`S5-CANCEL-PY-198`)에서도 검증. 근거 `D:\Temp\OpenCodeWork\bench-s5-full-198`; 상세 `.198` §9, `S5-verification` §15.
+- **0.9.4.199 Modern UI 1단계 접근성 개선(Classic 유지)**: `gui/theme.h` 의미 색/라운드 토큰으로 Modern 스타일시트·팔레트 치환; Modern 비활성 선택을 `#a5b4fc` 위 흰 글자(약 2.0:1)에서 `#e0e7ff`/`#312e81`(>=4.5:1)로 변경; 버튼·툴버튼·입력·체크박스에 크기를 유지하는 키보드 `:focus` 상태; 아이콘 전용 컨트롤(`viewGrid`/`viewList`/`utilBtn`/`zoom`, 새 `zoomName` 키) 접근성 이름; Modern 앱 폰트 `tnum`(Classic은 원래 폰트 복원). Classic은 기존 네이티브 팔레트/파랑 선택(`#2b6cb0`/`#7aa7d9`) 유지, 위젯/액션 제거 없음, 두 테마 모두 선택 가능(`ui/theme`). `ui_usability_test` 32 → 51 checks; CPU 146/146, GPU 147/147; engine/DB/schema/cache/판정 불변; 속도 향상 주장 없음. 상세 `docs/build-history/0.9.4.199.ko.md`.
 - **0.9.4.198 그룹 그리드 겹침 수정**: 사용자 보고 — 리스트 → 큰 아이콘 / 아주 큰 아이콘 전환 후 항목 겹침. 원인: 기본 `QStyledItemDelegate`가 decoration을 행 아이콘의 현재 `actualSize()`로 제한하는데 `uniformItemSizes(true)` + `SinglePass`가 마지막 행을 샘플링해, 오래된 32px 리스트 썸네일이 모든 셀을 텍스트 높이로 축소. `IconGridDelegate`(뷰 요청 아이콘 크기 사용)를 `defaultDelegate_`로 추가; `view_mode_probe`에 `256->list->128->list->256`, 아이콘 맞춤 셀 크기·도착 안정 검사 추가(201 → 326 checks). CPU 146/146, GPU 147/147; engine/DB/schema/cache/판정 불변; 속도 향상 주장 없음.
 - **0.9.4.197 상세 로그 강제 목록**: `VideoDecoder::forcedIncomplete()` → `VideoBuildStats.forcedIncomplete`; 인덱스 meta `video_forced_partial_paths` 영속; additive telemetry `videos.forcedPartialFiles`; GUI 상세 로그 다이얼로그 현지화된 전체 경로 목록; 기준선에 `.196` 강제 파일 18개 시드. 테스트: stats 플래그, additive 스키마, 변경 없는 재스캔 마커 유지, 다이얼로그 렌더링. CPU 146/146, GPU 147/147; 최종 baseline 280,460행 / 동영상 지문 97,575 / 실패 0 / 매치 15,294.
 - **0.9.4.196 강제 복구**: `VideoDecoder::framesAt()`가 디코드 raw 구간이 선언 duration과 일치하면 첫 디코드 프레임을 원점으로 1회 재시도(기본 strict에서 완전한 offset 클립 3개 복구); 명시적 `MSF_VIDEO_FORCE_INCOMPLETE=1`이 꼬리 누락 샘플을 허용해 실제 디코드된 부분 지문 저장(18개 강제; 기본 strict 유지); `video_complete_test`에 절단 클립 강제 회귀 추가. 남은 23개 중 21개 복구(초기화 없는 조각 2개는 이후 휴지통 이동 후 cleanup 재스캔으로 제거: 280,460행 / 동영상 지문 97,575 / 실패 0 / 매치 15,294). CPU 146/146, GPU 147/147.

@@ -3,8 +3,8 @@
 > 새 세션이 **가장 먼저** 읽는 1페이지 요약이다. 80줄 이내를 유지한다.
 > 이 문서는 요약/인덱스이며, 판정과 수치의 **원본은 아래 링크된 문서**다.
 
-- 갱신: 2026-12-28
-- 버전: **0.9.4.198**
+- 갱신: 2026-12-29
+- 버전: **0.9.4.199**
 - engine **1.5.2** / cache format **11** (출처: `BUILD_STATUS.md`)
 - DB **1.0.6** / benchmark schema **9** (출처: `src/database.h`, `docs/llms.txt`)
 - CPU CTest **146/146**, GPU CTest **147/147**
@@ -12,13 +12,13 @@
 
 ## 지금 하는 일
 
+- **0.9.4.199**: Modern UI 1단계 접근성 개선 — `gui/theme.h` 의미 토큰(색/라운드)으로 Modern 스타일시트·팔레트 치환; 비활성 선택 `#e0e7ff`/`#312e81`(`#a5b4fc` 위 흰 글자 약 2.0:1 → WCAG AA >=4.5:1 충족); 버튼·툴버튼·입력·체크박스에 크기를 유지하는 키보드 `:focus` 상태; 아이콘 전용 컨트롤(`viewGrid`/`viewList`/`utilBtn`/`zoom`, 새 `zoomName` 키) 접근성 이름; Modern 앱 폰트 `tnum` 표 형식 숫자(Classic은 원래 폰트 복원). Classic은 기존 네이티브 팔레트/파랑 선택(`#2b6cb0`/`#7aa7d9`) 유지, Classic·Modern 둘 다 선택 가능(설정 > 일반, `ui/theme`). `ui_usability_test` 32 → 51 checks; CPU 146/146, GPU 147/147; engine/DB/schema/cache/판정 불변. 상세 `docs/build-history/0.9.4.199.ko.md`
 - **0.9.4.198**: 그룹 그리드 겹침 수정 — 사용자 보고: 리스트 → 큰 아이콘 / 아주 큰 아이콘 전환 후 항목이 서로 겹침. `IconGridDelegate`가 셀 크기를 뷰의 요청 아이콘 크기로 유지(기본 delegate는 오래된 32px 썸네일로 제한, `uniformItemSizes`는 마지막 행 샘플링); `view_mode_probe`에 `256->list->128->list->256`, 아이콘 크기 맞춤·도착 안정 검사 추가(201 → 326). CPU 146/146, GPU 147/147, 4 binaries 0.9.4.198; engine/DB/schema/cache/판정 불변. (`.197` 상세 로그 강제 부분 목록 유지: 기준선 18개 경로.)
 - **0.9.4.196**: 남은 재생 가능 실패 동영상 강제 복구 — `VideoDecoder::framesAt()`가 디코드된 raw 구간이 선언 duration과 일치하면 첫 디코드 프레임을 원점으로 1회 재시도하고(기본 strict 경로에서도 완전한 offset 클립 3개 복구), 명시적 `MSF_VIDEO_FORCE_INCOMPLETE=1` opt-in이 꼬리 누락 샘플을 허용해 실제 디코드된 부분 지문을 저장한다(기본 strict 유지). `video_complete_test`에 절단 클립 강제 회귀 추가; `.196` 재시도로 남은 실패 23개 중 **21개 복구**(원점 재시도 3 + 강제 부분 18; 2개는 `ftyp/moov` 없는 fragmented MP4 조각으로 잔여); 이후 그 2개를 휴지통 이동 후 cleanup videos 재스캔(exit 0, 1,303,777.885 ms, removed=2, analyzed=0, failed=0)으로 최종 baseline 갱신(280,460행 / 동영상 지문 97,575 / 실패 0 / 매치 15,294). CPU 146/146·GPU 147/147, 4 binaries 0.9.4.196; engine/DB/schema/cache/판정 불변
 - **0.9.4.188**: 검증·규칙 정합성 정리 — `video_sparse_4k_test`가 PATH의 모든 FFmpeg 후보에서 `-encoders`를 확인해 libx264/libx265/AV1 인코더가 있는 FFmpeg를 선택(정규 빌드의 vcpkg 축약 FFmpeg는 건너뛰고 G2 149 checks 실제 실행). CPU/CUDA CI에 인코더 지원 FFmpeg 준비 단계, CUDA 워크플로를 `build_windows_gpu.ps1`/`build-windows-gpu`·버전 기반 아티팩트로 현행화. `package_portable.ps1`을 `build-windows-gpu` 기본·`D:\Temp\OpenCodeWork` 스테이징(`src_unpacked` 밖)·직접 삭제 제거·`safe_remove.ps1` 5개 회전으로 재작성, `backup_src.ps1` 회전도 `safe_remove.ps1` 사용. `check_docs.ps1`에 vcpkg 버전·문서 cache 버전 검사 추가, `AGENTS.md` 백업 5개 통일, 문서 드리프트 별도 `docs:` 커밋(`ea2df4f`) 정리. engine/DB/schema/cache/판정 불변. CPU 146/146(wall 336.158 s)·GPU 147/147(wall 353.145 s), G2 테스트 정규 PATH 149 checks PASS, 4 binaries 0.9.4.188
 - 프로세스 분리 **P1-P4 완료**, G4/G6 검증 완료(.111)
 - **0.9.4.185**: 타입별 적응형 영상 디코드(codec/해상도 버킷 + 실제 사용 기록) — walk 후 메타데이터 사전 분류로 대기 동영상을 타입별로 나누고, 정책 없는 각 버킷은 적격 대표 파일(길이 ≥8초, short side ≥360px) 하나를 워커 시작 전에 최대 4초·3회 교대 HW/SW 중앙값으로 격리 측정(96/32 정확 패리티, HW ≥5% 빠름; HW가 한 번도 안 쓰이면 명시적 SW). additive `[videoDecodeBuckets]`에 저장·재사용(재probe 없음), CPU/GPU/드라이버 identity 불일치 시 재학습; 완료 스캔은 타입별 파일 수/HW 파일 수/HW·SW 디코드 ms 기록; tiny/short 파일은 정책을 결정하지 않음; 명시적 `MSF_VIDEO_HW`/GPU off 동작 유지. 과거 219 cold 패리티 완전 동일(전 필드·매치 132쌍·TP 132/FP 0·점수 차이 0; 6버킷: H.264 52파일 HW, MPEG-4 167파일 SW); cold wall 369.073 s vs `.184` 342.099 s(+7.885%, 1회성 사전분류/probe 약 8.4초 포함, 단일 실행·속도 향상 주장 없음). 1,000 cold `.182` 대비 패리티 동일(999 지문·필드 차이 0, 후보 135/그룹 0/동일 f0332 실패; 3 H.264 버킷 모두 HW), wall 981.356 s(`.182` 대비 +5.329%, 1회성 사전분류/probe 약 20.6초 포함, 단일 실행·속도 향상 주장 없음). engine/DB/schema/cache/판정 불변
 - **0.9.4.184**: D3D11VA/SW 적응형 영상 디코드(AUTO + 프로파일 INI) — additive `[videoDecode]` 프로파일 결과와 첫 uncached 동영상 대상 스캔 단위 HW/SW probe(최대 8초, 패리티 필수, HW ≥5% 빠름), profile 재사용 시 재probe 생략, `gpuEnabled=false` SW 강제, 명시적 `MSF_VIDEO_HW` override 유지. 과거 219 cold 343.644→342.099 s(−0.45%, 단일 실행 변동; 전 필드·매치 132쌍·점수 동일, probe HW 3.06× 빠름); 1,000 샘플 cold 931.702→917.062 s(−1.57%, 단일 실행 변동; 999 지문/후보 135/그룹 0/동일 `f0332.mp4` 실패, probe HW 1.60× 빠름). 기본 D3D11VA/LegacyV3, engine/DB/schema/cache/판정 불변. 내장/저성능 GPU 실기 검증 대기
-- **0.9.4.183**: exact sparse/sample-only 후보 검증(opt-in `MSF_VIDEO_SAMPLING=sparse-candidate`) — 실행기 timestamp·EOF flush/drain·endpoint tolerance·landing 이전 keyframe 재시도 보완. 1,000 샘플 931.702→410.044 s(2.272×, 지문/후보 135/그룹 0/실패 동일), 과거 219 샘플 343.644→86.241 s(3.985×, decoded 12.20× 감소, 매치 132쌍·점수 완전 동일). 기본은 RefuseAll/sequential 유지, `.182` 영구 아카이브 추가(174·181·182)
 - **CI 재현성 확보**: vcpkg baseline 고정·dav1d patch·캐시, 환경 의존 테스트 5건을 제외하지 않고 자체 판정(SKIP exit 77); 워크플로는 수동 `workflow_dispatch`
 
 ## 이어갈 작업 (다음 3개)

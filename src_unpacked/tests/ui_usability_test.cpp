@@ -3,24 +3,32 @@
 // patterns of scan_workflow_test (fresh settings dir, modal-dialog timers,
 // widget lookup by automation objectName — no private-member access).
 #include "mainwindow.h"
+#include "theme.h"
 #include "test_support.h"
 #include <QAction>
 #include <QApplication>
 #include <QCheckBox>
+#include <QColor>
 #include <QComboBox>
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QElapsedTimer>
+#include <QFont>
 #include <QLabel>
 #include <QLayout>
 #include <QLineEdit>
 #include <QListWidget>
+#include <QPalette>
 #include <QPushButton>
 #include <QSettings>
+#include <QSlider>
 #include <QSplitter>
 #include <QThread>
 #include <QTimer>
+#include <QToolButton>
 #include <QTreeWidget>
+#include <algorithm>
+#include <cmath>
 #include <filesystem>
 #include <fstream>
 #include <functional>
@@ -114,6 +122,20 @@ void driveThemeChoice(MainWindow& w, int index, bool* sawBox, int* fires) {
 int paneWidth(MainWindow& w, const char* name) {
     if (auto* p = w.findChild<QWidget*>(name)) return p->width();
     return -1;
+}
+
+// WCAG relative luminance / contrast ratio for the 0.9.4.199 color checks.
+double relativeLuminance(const char* hex) {
+    const QColor c(QString::fromLatin1(hex));
+    auto lin = [](double v) {
+        return v <= 0.03928 ? v / 12.92 : std::pow((v + 0.055) / 1.055, 2.4);
+    };
+    return 0.2126 * lin(c.redF()) + 0.7152 * lin(c.greenF()) + 0.0722 * lin(c.blueF());
+}
+
+double contrastRatio(const char* a, const char* b) {
+    const double la = relativeLuminance(a), lb = relativeLuminance(b);
+    return (std::max(la, lb) + 0.05) / (std::min(la, lb) + 0.05);
 }
 
 } // namespace
@@ -255,6 +277,40 @@ int main(int argc, char** argv) {
     check(left->layout()->contentsMargins().left() > 0, "default: Modern pane padding active");
     check(split->handleWidth() >= 8, "default: Modern splitter handle width");
     check(imgTree->styleSheet().contains("#4f46e5"), "default: Modern indigo selection");
+
+    // ---- 0.9.4.199: Modern Phase 1 (tokens, contrast, focus, a11y, tnum) ----
+    // Classic must keep the original appearance; these checks touch Modern only.
+    check(qApp->styleSheet().contains("QPushButton:focus") &&
+          qApp->styleSheet().contains("QToolButton:focus") &&
+          qApp->styleSheet().contains("QLineEdit:focus"),
+          "default: Modern controls expose keyboard focus states");
+    check(!qApp->styleSheet().contains("@"), "Modern stylesheet tokens fully resolved");
+    check(!qApp->styleSheet().contains("#a5b4fc"), "Modern drops low-contrast inactive selection background");
+    check(imgTree->styleSheet().contains("#e0e7ff") && imgTree->styleSheet().contains("#312e81"),
+          "Modern inactive selection uses tonal indigo pair");
+    check(qApp->palette().color(QPalette::Inactive, QPalette::Highlight).name() == QLatin1String("#e0e7ff") &&
+          qApp->palette().color(QPalette::Inactive, QPalette::HighlightedText).name() == QLatin1String("#312e81"),
+          "Modern palette carries readable inactive highlight");
+    check(contrastRatio(msf::theme::kSelectionInactiveBg, msf::theme::kSelectionInactiveText) >= 4.5,
+          "Modern inactive selection contrast >= 4.5:1");
+    check(contrastRatio(msf::theme::kAccent, msf::theme::kSurface) >= 4.5,
+          "Modern active selection contrast >= 4.5:1");
+    auto* viewGrid = w.findChild<QToolButton*>("viewGrid");
+    auto* viewList = w.findChild<QToolButton*>("viewList");
+    auto* utilBtn = w.findChild<QToolButton*>("utilBtn");
+    auto* zoom = w.findChild<QSlider*>("zoomSlider");
+    auto* sumValTotal = w.findChild<QLabel*>("sumValTotal");
+    const QFont::Tag tnumTag("tnum");
+    check(viewGrid && viewList && utilBtn && zoom, "icon-only controls discoverable by objectName");
+    check(viewGrid && !viewGrid->accessibleName().isEmpty() && viewGrid->accessibleName() != viewGrid->text(),
+          "view grid toggle has accessible name");
+    check(viewList && !viewList->accessibleName().isEmpty() && viewList->accessibleName() != viewList->text(),
+          "view list toggle has accessible name");
+    check(utilBtn && !utilBtn->accessibleName().isEmpty() && utilBtn->accessibleName() != utilBtn->text(),
+          "utility menu button has accessible name");
+    check(zoom && !zoom->accessibleName().isEmpty(), "preview size slider has accessible name");
+    check(sumValTotal && sumValTotal->font().isFeatureSet(tnumTag),
+          "Modern summary value uses tabular numerals");
     bool sawThemeBox = false; int themeFires = 0;
     driveThemeChoice(w, 1, &sawThemeBox, &themeFires);
     check(sawThemeBox, "settings dialog exposes UI style selector");
@@ -263,11 +319,19 @@ int main(int argc, char** argv) {
     check(left->layout()->contentsMargins().left() == 0, "Classic restores original pane margins");
     check(split->handleWidth() < 8, "Classic restores original splitter handle");
     check(imgTree->styleSheet().contains("#2b6cb0"), "Classic keeps original blue selection");
+    check(imgTree->styleSheet().contains("#7aa7d9"), "Classic keeps original inactive selection color");
+    check(!imgTree->styleSheet().contains("#e0e7ff"), "Classic selection is not touched by Modern tokens");
+    check(sumValTotal && !sumValTotal->font().isFeatureSet(tnumTag),
+          "Classic restores original numeric font (no tnum)");
+    check(viewGrid && !viewGrid->accessibleName().isEmpty(), "accessible names survive Classic switch");
     driveThemeChoice(w, 0, &sawThemeBox, &themeFires);
     check(QSettings().value("ui/theme").toString() == "modern", "Modern choice persists to QSettings");
     check(!qApp->styleSheet().isEmpty(), "Modern stylesheet reapplied at runtime");
     check(left->layout()->contentsMargins().left() > 0, "Modern pane padding reapplied");
     check(imgTree->styleSheet().contains("#4f46e5"), "Modern indigo selection reapplied");
+    check(imgTree->styleSheet().contains("#e0e7ff"), "Modern tonal inactive selection reapplied");
+    check(sumValTotal && sumValTotal->font().isFeatureSet(tnumTag),
+          "Modern tnum reapplied at runtime");
 
     removeTestPath(d, ec);
     std::cout << "usability_selfcheck=" << (gOk ? "ok" : "FAILED")

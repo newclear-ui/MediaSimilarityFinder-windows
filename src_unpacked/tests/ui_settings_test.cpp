@@ -867,7 +867,7 @@ int main(int argc, char** argv) {
       "testDiffTitle", "testDiffBody", "testNoDiff", "testNotApplied",
       "testApplying", "testApplied", "testApplyFailed",
       // 0.9.4.136: preview-size gauge (1.0x marker/drag ratio)
-      "zoomTip",
+      "zoomTip", "zoomName",
       // 0.9.4.139: split sort (type + direction) with the new group-size order
       "sortSize", "sortDesc", "sortAsc",
       // 0.9.4.150: date sort (creation date, newest first by default)

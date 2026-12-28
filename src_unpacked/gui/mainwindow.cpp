@@ -399,6 +399,8 @@ QString trStr(UiLang lang, const char* key) {
   if (!std::strcmp(key,"detailLogCpuSys")) return S("시스템","system");
   // 0.9.4.136: preview-size gauge (1.0x marker + drag ratio bubble).
   if (!std::strcmp(key,"zoomTip")) return S("미리보기 크기 (1.0 = 기본)","Preview size (1.0 = default)");
+  // 0.9.4.199: accessible name for the preview-size slider (screen readers).
+  if (!std::strcmp(key,"zoomName")) return S("미리보기 크기","Preview size");
   if (!std::strcmp(key,"detailLogMemMax")) return S("메모리 최대","Peak memory");
   if (!std::strcmp(key,"detailLogGpuDuty")) return S("GPU 듀티","GPU duty");
   if (!std::strcmp(key,"detailLogIo")) return S("디스크 I/O","Disk I/O");
@@ -1128,6 +1130,7 @@ void MainWindow::buildToolbar() {
   utilBtn_->setFont(uf);
   utilBtn_->setMinimumSize(58, 32);
   utilBtn_->setToolTip(trStr(lang(), "settings") + "/" + trStr(lang(), "help"));
+  utilBtn_->setAccessibleName(trStr(lang(), "settings") + "/" + trStr(lang(), "help")); // 0.9.4.199: icon-only menu
   // Same combo-style side arrow as the preset/view/kind controls.
   utilBtn_->setPopupMode(QToolButton::MenuButtonPopup);
   connect(utilBtn_, &QToolButton::clicked, this, [this] { utilBtn_->showMenu(); });
@@ -1426,8 +1429,12 @@ void MainWindow::buildRight(QWidget* w) {
   detailSim_->setStyleSheet("color:#2f855a;font-weight:bold;");
   head->addWidget(detailTitle_); head->addWidget(detailSim_);
   detailCount_ = new QLabel(w);
-  viewGrid_ = new QToolButton(w); viewGrid_->setText(QStringLiteral("▦")); viewGrid_->setCheckable(true);
-  viewList_ = new QToolButton(w); viewList_->setText(QStringLiteral("☰")); viewList_->setCheckable(true);
+  viewGrid_ = new QToolButton(w); viewGrid_->setObjectName("viewGrid"); viewGrid_->setText(QStringLiteral("▦")); viewGrid_->setCheckable(true);
+  viewList_ = new QToolButton(w); viewList_->setObjectName("viewList"); viewList_->setText(QStringLiteral("☰")); viewList_->setCheckable(true);
+  viewGrid_->setAccessibleName(trStr(lang(), "viewGrid"));
+  viewList_->setAccessibleName(trStr(lang(), "viewList"));
+  viewGrid_->setAccessibleDescription(trStr(lang(), "viewGrid"));
+  viewList_->setAccessibleDescription(trStr(lang(), "viewList"));
   viewGrid_->setChecked(true);
   connect(viewGrid_, &QToolButton::clicked, this, [this] { setViewMode(0); });
   connect(viewList_, &QToolButton::clicked, this, [this] { setViewMode(1); });
@@ -1438,6 +1445,7 @@ void MainWindow::buildRight(QWidget* w) {
   zoom_->setRange(48, 256); zoom_->setValue(128); zoom_->setFixedWidth(130);
   zoom_->setReferenceValue(128);
   zoom_->setToolTip(trStr(lang(), "zoomTip"));
+  zoom_->setAccessibleName(trStr(lang(), "zoomName")); // 0.9.4.199: named slider
   // 0.9.4.137: snapped sizes only (ZoomSlider emits the 0.05-step value).
   connect(zoom_, &ZoomSlider::previewSizeChanged, this, &MainWindow::zoomChanged);
   head->addStretch(1); head->addWidget(detailCount_);
@@ -1547,6 +1555,13 @@ void MainWindow::applyTheme() {
   static QPalette classicPalette;
   static bool haveClassicPalette = false;
   if (!haveClassicPalette) { classicPalette = app->palette(); haveClassicPalette = true; }
+  static QFont classicFont;
+  static bool haveClassicFont = false;
+  if (!haveClassicFont) { classicFont = app->font(); haveClassicFont = true; }
+  // 0.9.4.199: Modern tabular numerals for summary/status counters; Classic
+  // restores the original captured application font unchanged. Set the font
+  // before the stylesheet so a fresh style polish captures the tnum font.
+  app->setFont(withTabularNumerals(classicFont, modernUi_));
   app->setStyleSheet(modernUi_ ? modernThemeStyleSheet() : QString());
   app->setPalette(modernUi_ ? modernThemePalette(classicPalette) : classicPalette);
   if (auto* cw = centralWidget()) {
@@ -1633,7 +1648,10 @@ void MainWindow::applyStaticTexts() {
   }
   if (monSettingsAct_) monSettingsAct_->setText(trStr(l, "settings"));
   if (helpAct_) helpAct_->setText(trStr(l, "help"));
-  if (utilBtn_) utilBtn_->setToolTip(trStr(l, "settings") + "/" + trStr(l, "help"));
+  if (utilBtn_) {
+    utilBtn_->setToolTip(trStr(l, "settings") + "/" + trStr(l, "help"));
+    utilBtn_->setAccessibleName(trStr(l, "settings") + "/" + trStr(l, "help")); // 0.9.4.199
+  }
   logBtn_->setText(trStr(l, "searchLog"));
   auto* leftTitle = findChild<QLabel*>("leftTitle"); if (leftTitle) leftTitle->setText(trStr(l, "explorer"));
   // The explorer tree is built once at startup, so retext its language-bound
@@ -1704,7 +1722,12 @@ void MainWindow::applyStaticTexts() {
   unignoreBtn_->setText(trStr(l, "unignore"));
   clearIgnoreBtn_->setText(trStr(l, "clearIgnored"));
   viewGrid_->setToolTip(trStr(l, "viewGrid")); viewList_->setToolTip(trStr(l, "viewList"));
-  if (zoom_) zoom_->setToolTip(trStr(l, "zoomTip"));
+  viewGrid_->setAccessibleName(trStr(l, "viewGrid")); viewList_->setAccessibleName(trStr(l, "viewList"));
+  viewGrid_->setAccessibleDescription(trStr(l, "viewGrid")); viewList_->setAccessibleDescription(trStr(l, "viewList"));
+  if (zoom_) {
+    zoom_->setToolTip(trStr(l, "zoomTip"));
+    zoom_->setAccessibleName(trStr(l, "zoomName"));
+  }
   list_->setHeaderLabels({"", trStr(l, "colFile"), trStr(l, "similarity"), trStr(l, "resolution"),
                           trStr(l, "format"), trStr(l, "fileSize"), trStr(l, "colDate")});
   detailTabs_->setTabText(0, trStr(l, "tabDetail")); detailTabs_->setTabText(1, trStr(l, "tabExif"));
