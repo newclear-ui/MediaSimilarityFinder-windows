@@ -14,6 +14,7 @@
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QElapsedTimer>
+#include <QEventLoop>
 #include <QFont>
 #include <QIcon>
 #include <QLabel>
@@ -22,6 +23,7 @@
 #include <QListWidget>
 #include <QPalette>
 #include <QPushButton>
+#include <QProgressBar>
 #include <QRect>
 #include <QSettings>
 #include <QSlider>
@@ -30,6 +32,7 @@
 #include <QTimer>
 #include <QToolButton>
 #include <QTreeWidget>
+#include <QSystemTrayIcon>
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
@@ -95,6 +98,43 @@ void driveSettingsDialog(MainWindow& w, bool show, int* fires) {
     poll.stop();
     if (fires) *fires = n;
     QApplication::processEvents();
+}
+
+// 0.9.4.201: drives the broken-file recovery option checkbox in Settings.
+void driveRecoveryOption(MainWindow& w, bool checked, bool* sawBox) {
+    QTimer poll;
+    poll.setInterval(100);
+    int n = 0;
+    QObject::connect(&poll, &QTimer::timeout, [&]() {
+        ++n;
+        if (auto* dlg = w.findChild<QDialog*>("settingsDlg")) {
+            if (auto* cb = dlg->findChild<QCheckBox*>("recoverBrokenBox")) {
+                if (sawBox) *sawBox = true;
+                cb->setChecked(checked);
+                dlg->accept();
+            }
+        }
+        if (n > 200) QApplication::quit();
+    });
+    poll.start();
+    if (auto* act = w.findChild<QAction*>("settingsAct")) act->trigger();
+    poll.stop();
+    QApplication::processEvents();
+}
+
+// 0.9.4.201: structurally valid BMP header promising 64x64 pixels with no
+// pixel data: deterministic decode failure for the recovery dialog test.
+void brokenBmp(const std::filesystem::path& p) {
+    const int w = 64, h = 64;
+    std::ofstream f(p, std::ios::binary);
+    const int row = ((w * 3 + 3) / 4) * 4, img = row * h, fs = 54 + img;
+    unsigned char hd[54] = {0};
+    hd[0] = 'B'; hd[1] = 'M';
+    hd[2] = (unsigned char)(fs & 0xFF); hd[3] = (unsigned char)((fs >> 8) & 0xFF);
+    hd[10] = 54; hd[14] = 40; hd[18] = (unsigned char)w; hd[22] = (unsigned char)h;
+    hd[26] = 1; hd[28] = 24;
+    hd[34] = (unsigned char)(img & 0xFF); hd[35] = (unsigned char)((img >> 8) & 0xFF);
+    f.write((const char*)hd, 54);
 }
 
 // 0.9.4.186: drives the settings dialog's UI-style selector. Same bounded
@@ -183,6 +223,25 @@ int main(int argc, char** argv) {
     check(QSettings().value("ui/showDetailLog", false).toBool() == true,
           "ON persists to QSettings");
     check(!logTgl->isHidden(), "ON shows the checkbox again");
+    // 0.9.4.201: broken-file recovery option default ON + persistence.
+    bool sawRecoverBox = false;
+    check(QSettings().value("ui/recoverBroken", true).toBool(),
+          "default ON: broken-file recovery recommendation enabled");
+    driveRecoveryOption(w, false, &sawRecoverBox);
+    check(sawRecoverBox, "settings dialog exposes broken-file recovery option");
+    check(QSettings().value("ui/recoverBroken", true).toBool() == false,
+          "recovery option OFF persists to QSettings");
+    driveRecoveryOption(w, true, &sawRecoverBox);
+    check(QSettings().value("ui/recoverBroken", false).toBool() == true,
+          "recovery option ON persists to QSettings");
+    {
+        auto* tray = w.findChild<QSystemTrayIcon*>();
+        const QIcon appIco(QStringLiteral(":/icons/app.ico"));
+        check(tray && !tray->icon().isNull() &&
+              !tray->icon().pixmap(32, 32).toImage().isNull() &&
+              tray->icon().pixmap(32, 32).toImage() == appIco.pixmap(32, 32).toImage(),
+              "notification-area tray icon uses the app icon");
+    }
 
     // ---- Phase B: splitter middle-first growth across three widths. ----
     auto* mid = w.findChild<QWidget*>("middlePane");
@@ -427,6 +486,77 @@ int main(int argc, char** argv) {
           !viewGrid->icon().isNull() && viewGrid->text().isEmpty() &&
           !utilBtn->icon().isNull() && utilBtn->text().isEmpty(),
           "Modern icons/labels reapplied at runtime");
+
+    // ---- 0.9.4.201: broken-file recovery dialog + handoff ----
+    {
+        const auto bdir = d / "broken_media";
+        fs::create_directories(bdir, ec);
+        brokenBmp(bdir / "broken.bmp");
+        QSettings().setValue("ui/recoverBroken", true);
+        QSettings().sync();
+        MainWindow& rw = w;
+        auto* rwScan = w.findChild<QPushButton*>("scan");
+        auto* rwFolder = w.findChild<QLineEdit*>("folder");
+        auto* rwStatus = w.findChild<QLabel*>("statusMsg");
+        auto* rwLogTgl = logTgl;
+        check(rwScan && rwFolder && rwStatus, "recovery flow: fresh window widgets available");
+        if (rwFolder) rwFolder->setText(QString::fromStdString(bdir.string()));
+        if (rwLogTgl) rwLogTgl->setChecked(false);
+        const QString brokenPath = QString::fromStdString((bdir / "broken.bmp").string());
+        // Recovery scan path (no dialog): finishes, reports 0 recovered / 1
+        // still failing, and never re-prompts itself.
+        rw.hide();
+        QApplication::processEvents();
+        // Detailed-log auto-popup can open modally even with the toolbar toggle
+        // off when telemetry is present; close it like Phase C does.
+        QTimer modalCloser;
+        modalCloser.setInterval(150);
+        QObject::connect(&modalCloser, &QTimer::timeout, [&]() {
+            if (QWidget* m = QApplication::activeModalWidget()) m->close();
+        });
+        modalCloser.start();
+        rw.testStartRecoveryScan();
+        const QString expectedKo = trStr(UiLang::Ko, "recoveryDone").arg(0).arg(1);
+        const QString expectedEn = trStr(UiLang::En, "recoveryDone").arg(0).arg(1);
+        pumpUntil([&] {
+            const QString t = rwStatus ? rwStatus->text() : QString();
+            return t == expectedKo || t == expectedEn;
+        }, 120000, "recovery scan completes and reports 0 recovered / 1 failing");
+        modalCloser.stop();
+        check(rw.findChild<QDialog*>("recoveryDialog") == nullptr,
+              "recovery scan does not re-prompt itself");
+        // Dialog-only checks run last (offscreen paint/timers are not pumped
+        // after a top-level dialog widget is created).
+        QSettings().setValue("ui/recoverBroken", false);
+        QSettings().sync();
+        rw.testMaybeRecommendRecovery(QStringList{brokenPath}, {});
+        check(rw.findChild<QDialog*>("recoveryDialog") == nullptr,
+              "recovery option OFF suppresses the recommendation dialog");
+        QSettings().setValue("ui/recoverBroken", true);
+        QSettings().sync();
+        rw.testMaybeRecommendRecovery(QStringList{brokenPath}, {});
+        auto* dlg = rw.findChild<QDialog*>("recoveryDialog");
+        check(dlg != nullptr, "recovery option ON opens the recommendation dialog");
+        auto* list = dlg ? dlg->findChild<QListWidget*>("recoveryList") : nullptr;
+        bool listed = false;
+        if (list) for (int i = 0; i < list->count(); ++i)
+            if (list->item(i)->text().contains("broken.bmp")) listed = true;
+        check(listed, "recovery dialog lists the broken file");
+        auto* skip = dlg ? dlg->findChild<QPushButton*>("recoverySkipButton") : nullptr;
+        auto* rec = dlg ? dlg->findChild<QPushButton*>("recoveryNowButton") : nullptr;
+        check(skip && rec, "recovery dialog exposes Skip/Recover buttons");
+        if (skip) skip->click();
+        check(rw.findChild<QDialog*>("recoveryDialog") == nullptr,
+              "Skip closes the recovery dialog without a recovery scan");
+        rw.testMaybeRecommendRecovery(QStringList{brokenPath}, {});
+        dlg = rw.findChild<QDialog*>("recoveryDialog");
+        rec = dlg ? dlg->findChild<QPushButton*>("recoveryNowButton") : nullptr;
+        if (rec) rec->click();
+        check(rw.testRecoveryTargetImages().contains(brokenPath),
+              "Recover records the broken image as the recovery target");
+        QSettings().setValue("ui/recoverBroken", true);
+        QSettings().sync();
+    }
 
     removeTestPath(d, ec);
     std::cout << "usability_selfcheck=" << (gOk ? "ok" : "FAILED")

@@ -23,6 +23,13 @@
 // D9d: timing only. The clock is read outside every call it measures, so no
 // measured region gains work beyond two steady_clock reads.
 #include <chrono>
+#ifdef MSF_HAS_FFMPEG
+extern "C" {
+#include <libavformat/avformat.h>
+#include <libavcodec/avcodec.h>
+#include <libswscale/swscale.h>
+}
+#endif
 
 namespace msf {
 namespace {
@@ -312,6 +319,105 @@ bool decodePgmAspect(const std::string& path,int maxDimension,GrayImage& out){
     int w=sw,h=sh; if(sw>=sh){w=maxDimension;h=std::max(1,(int)std::lround((double)sh*maxDimension/sw));}else{h=maxDimension;w=std::max(1,(int)std::lround((double)sw*maxDimension/sh));}
     return scaleGray(src,sw,sh,w,h,out);
 }
+#ifdef MSF_HAS_FFMPEG
+// 0.9.4.201: tolerant recovery decode for damaged still images. Runs only on
+// the recovery scan after WIC and PGM both failed; reads the first decodable
+// frame through libavcodec and scales it to the same three outputs as the
+// normal path. Partial decodes are accepted; failure still fails cleanly.
+bool decodeFfmpegRecoveryTriple(const std::string& path,int w,int h,int maxDimension,
+                                GrayImage& fixedOut,GrayImage& aspectOut,ColorImage& colorOut){
+    if(w<=0||h<=0||maxDimension<=0) return false;
+    AVFormatContext* fmt=nullptr;
+    if(avformat_open_input(&fmt,path.c_str(),nullptr,nullptr)<0||!fmt) return false;
+    bool ok=false;
+    AVCodecContext* cc=nullptr;
+    AVPacket* pkt=nullptr;
+    AVFrame* fr=nullptr;
+    do {
+        // A damaged container may fail full header probing yet still expose the
+        // image stream; keep going when a video stream exists.
+        avformat_find_stream_info(fmt,nullptr);
+        const int vs=av_find_best_stream(fmt,AVMEDIA_TYPE_VIDEO,-1,-1,nullptr,0);
+        if(vs<0) break;
+        AVStream* st=fmt->streams[vs];
+        const AVCodec* codec=avcodec_find_decoder(st->codecpar->codec_id);
+        if(!codec) break;
+        cc=avcodec_alloc_context3(codec);
+        if(!cc) break;
+        if(avcodec_parameters_to_context(cc,st->codecpar)<0) break;
+        cc->err_recognition=0; // recovery path: tolerate corrupt/truncated data
+        if(avcodec_open2(cc,codec,nullptr)<0) break;
+        pkt=av_packet_alloc(); fr=av_frame_alloc();
+        if(!pkt||!fr) break;
+        bool got=false;
+        int decodedFrames=0;
+        auto receiveOne=[&]() -> bool {
+            for(;;){
+                const int rr=avcodec_receive_frame(cc,fr);
+                if(rr==0){ got=true; ++decodedFrames; return true; }
+                if(rr==AVERROR(EAGAIN)||rr==AVERROR_EOF) return false;
+                // invalid/truncated data: keep trying queued output
+            }
+        };
+        for(int reads=0; reads<256 && !got; ++reads){
+            const int rd=av_read_frame(fmt,pkt);
+            if(rd<0) break;
+            if(pkt->stream_index==vs){
+                const int sr=avcodec_send_packet(cc,pkt);
+                if(sr>=0 || sr==AVERROR(EAGAIN)) receiveOne();
+            }
+            av_packet_unref(pkt);
+        }
+        if(!got){
+            avcodec_send_packet(cc,nullptr);
+            receiveOne();
+        }
+        if(!got||!fr->width||!fr->height||fr->format==AV_PIX_FMT_NONE) break;
+        const int fw=fr->width, fh=fr->height;
+        const auto pixelFmt=static_cast<AVPixelFormat>(fr->format);
+        auto toGray=[&](int ow,int oh,GrayImage& out)->bool{
+            if(ow<=0||oh<=0) return false;
+            SwsContext* sws=sws_getContext(fw,fh,pixelFmt,ow,oh,AV_PIX_FMT_GRAY8,
+                                           SWS_BILINEAR,nullptr,nullptr,nullptr);
+            if(!sws) return false;
+            out.width=ow; out.height=oh;
+            out.pixels.assign((size_t)ow*(size_t)oh,0);
+            std::uint8_t* dst[4]={out.pixels.data(),nullptr,nullptr,nullptr};
+            int dstLine[4]={ow,0,0,0};
+            sws_scale(sws,fr->data,fr->linesize,0,fh,dst,dstLine);
+            sws_freeContext(sws);
+            return true;
+        };
+        GrayImage fixed, aspect;
+        if(!toGray(w,h,fixed)) break;
+        int aw=0, ah=0;
+        if(fw>=fh){ aw=maxDimension; ah=std::max(1,(int)std::lround((double)fh*maxDimension/fw)); }
+        else { ah=maxDimension; aw=std::max(1,(int)std::lround((double)fw*maxDimension/fh)); }
+        const bool okAspect=toGray(aw,ah,aspect);
+        ColorImage color;
+        SwsContext* swsC=sws_getContext(fw,fh,pixelFmt,aw,ah,AV_PIX_FMT_BGRA,
+                                        SWS_BILINEAR,nullptr,nullptr,nullptr);
+        if(swsC){
+            color.width=aw; color.height=ah;
+            color.bgra.assign((size_t)aw*(size_t)ah*4,0);
+            std::uint8_t* dst[4]={color.bgra.data(),nullptr,nullptr,nullptr};
+            int dstLine[4]={aw*4,0,0,0};
+            sws_scale(swsC,fr->data,fr->linesize,0,fh,dst,dstLine);
+            sws_freeContext(swsC);
+        }
+        fixedOut=std::move(fixed);
+        if(okAspect) aspectOut=std::move(aspect);
+        if(color.width>0&&color.height>0&&color.bgra.size()==(size_t)color.width*(size_t)color.height*4)
+            colorOut=std::move(color);
+        ok=true;
+    } while(false);
+    if(fr) av_frame_free(&fr);
+    if(pkt) av_packet_free(&pkt);
+    if(cc) avcodec_free_context(&cc);
+    avformat_close_input(&fmt);
+    return ok;
+}
+#endif
 } // namespace
 #ifdef _WIN32
 using Microsoft::WRL::ComPtr;
@@ -565,7 +671,7 @@ bool ImageDecoder::decodeBoth(const std::string& path,int w,int h,int maxDimensi
     if(telAspect) telAspect->totalMs+=aspectBranchMs;
     return ok;
 }
-bool ImageDecoder::decodeTriple(const std::string& path,int w,int h,int maxDimension,GrayImage& fixedOut,GrayImage& aspectOut,ColorImage& colorOut) const {
+bool ImageDecoder::decodeTriple(const std::string& path,int w,int h,int maxDimension,GrayImage& fixedOut,GrayImage& aspectOut,ColorImage& colorOut,bool recover) const {
     if(w<=0||h<=0||maxDimension<=0) return false;
     int need=MultiByteToWideChar(CP_UTF8,0,path.c_str(),-1,nullptr,0); if(!need) return false;
     std::wstring wp(need,L'\0'); MultiByteToWideChar(CP_UTF8,0,path.c_str(),-1,wp.data(),need);
@@ -592,6 +698,18 @@ bool ImageDecoder::decodeTriple(const std::string& path,int w,int h,int maxDimen
         if(okAspect) aspectOut=std::move(a2);
         // No PGM color lane: matches the former standalone color path.
     }
+#ifdef MSF_HAS_FFMPEG
+    if(!okFixed && recover){
+        GrayImage rf; GrayImage ra; ColorImage rc;
+        if(decodeFfmpegRecoveryTriple(path,w,h,maxDimension,rf,ra,rc)){
+            fixedOut=std::move(rf); okFixed=true;
+            if(ra.width>0) aspectOut=std::move(ra);
+            if(rc.width>0) colorOut=std::move(rc);
+        }
+    }
+#else
+    (void)recover;
+#endif
     if(uninit)CoUninitialize();
     return okFixed;
 }
@@ -631,13 +749,18 @@ bool ImageDecoder::decodeBoth(const std::string& path,int w,int h,int maxDimensi
   if(telAspect){ telAspect->pgmFallbackMs+=pgmMs; ++telAspect->pgmFallbacks; if(!ok) ++telAspect->failures; telAspect->totalMs+=pgmMs; }
   return ok;
 }
-bool ImageDecoder::decodeTriple(const std::string& path,int w,int h,int maxDimension,GrayImage& fixedOut,GrayImage& aspectOut,ColorImage& colorOut) const {
+bool ImageDecoder::decodeTriple(const std::string& path,int w,int h,int maxDimension,GrayImage& fixedOut,GrayImage& aspectOut,ColorImage& colorOut,bool recover) const {
   if(w<=0||h<=0||maxDimension<=0) return false;
   // No WIC off Windows, so there is no shared source to build: run the three
   // existing PGM paths. Behaviour stays identical to the three separate calls.
   const bool okF=decodePgm(path,w,h,fixedOut);
   if(okF) decodePgmAspect(path,maxDimension,aspectOut);
   (void)colorOut; // no PGM color lane, matching the standalone color path
+#ifdef MSF_HAS_FFMPEG
+  if(!okF && recover) return decodeFfmpegRecoveryTriple(path,w,h,maxDimension,fixedOut,aspectOut,colorOut);
+#else
+  (void)recover;
+#endif
   return okF;
 }
 bool ImageDecoder::decodeColorAspect(const std::string&,int,ColorImage&) const {

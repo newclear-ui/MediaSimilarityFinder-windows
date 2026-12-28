@@ -74,7 +74,8 @@ public:
                    const QSet<QString>& ignored, bool detailedLog,
                    int cpuMode, int strategy, bool testMode = false,
                    int analyzeMode = 0, bool fastRescan = false,
-                   const msf::VideoPolicy& videoPolicy = msf::VideoPolicy());
+                   const msf::VideoPolicy& videoPolicy = msf::VideoPolicy(),
+                   bool recoverBroken = false);
     // Live policy refresh (P4): monitor applies immediately; the stored
     // engine policy applies to the next scan (worker pool sizing is only
     // safe at scan start). Reports through onPolicyApplied().
@@ -153,6 +154,8 @@ signals:
     void revalidated(int kept, int dropped);
     void revalidateProgress(qulonglong done, qulonglong total);
     void results(QVector<GuiFile> files, QStringList matchRows);
+    // 0.9.4.201: remaining broken files after a completed scan (by media kind).
+    void brokenFilesFound(QStringList images, QStringList videos);
     void telemetryReady(QString json);
     void finished(QString msg);
     void failed(QString msg);

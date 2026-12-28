@@ -91,6 +91,8 @@ struct BackendScanConfig {
     // scratch index directory. The production index/database is never opened
     // for writing by a test scan.
     bool testMode = false;
+    // 0.9.4.201: broken-file recovery scan flag (default false = strict).
+    bool recoverBroken = false;
     // Analyze mode (0.9.4.81): how and when candidate-pair verification runs.
     // Default Sequential (B). Chosen in Settings; the verdict is identical
     // across modes. Logged as scanAnalyzeMode=<B|A|AB>.
@@ -312,6 +314,8 @@ signals:
     // 0.9.4.85: engine-version revalidation progress (pairs checked, total).
     void revalidateProgress(qulonglong done, qulonglong total);
     void results(QVector<BackendFile> files, QStringList matchRows);
+    // 0.9.4.201: remaining broken files after a completed scan (by media kind).
+    void brokenFilesFound(QStringList images, QStringList videos);
     void telemetryReady(QString json);
     void finished(QString msg);
     void failed(QString msg);

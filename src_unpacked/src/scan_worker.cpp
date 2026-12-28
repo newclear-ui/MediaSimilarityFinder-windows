@@ -75,6 +75,7 @@ void ScanWorker::run() {
     control_.scanImages = scanImages_; control_.scanVideos = scanVideos_;
     control_.analyzeMode = analyzeMode_;
     control_.fastRescan = fastRescan_;
+    control_.recoverBroken = recoverBroken_;
     control_.telemetryEnabled = detailedLogEnabled_;
     control_.walkerQueueCapacity = walkerCapOverride_;
     control_.buildVersion = QCoreApplication::applicationVersion().toStdString();
@@ -443,6 +444,18 @@ void ScanWorker::run() {
                   + "\t" + (m.contentIdentical ? "1" : "0")); // 0.9.4.106: identity badge
     emit results(files, matches);
     if (!telemetryJson.isEmpty()) emit telemetryReady(telemetryJson);
+    // 0.9.4.201: surface remaining broken files independently of telemetry so
+    // the GUI can recommend recovery even when detailed logging is off.
+    if (!r.failedImagePaths.empty() || !r.failedVideoPaths.empty()) {
+      QStringList brokenImgs, brokenVids;
+      brokenImgs.reserve((int)r.failedImagePaths.size());
+      brokenVids.reserve((int)r.failedVideoPaths.size());
+      for (const auto& p : r.failedImagePaths) brokenImgs.push_back(QString::fromStdString(p));
+      for (const auto& p : r.failedVideoPaths) brokenVids.push_back(QString::fromStdString(p));
+      msf::backendLogLine(QString("brokenFiles images=%1 videos=%2")
+                              .arg(brokenImgs.size()).arg(brokenVids.size()).toStdString());
+      emit brokenFilesFound(brokenImgs, brokenVids);
+    }
     // Analysis failures are a settled state, not silently dropped files. Surface
     // them in the completion message so a scan that skipped nothing still says so.
     emit finished(QString("Scan complete: %1 files, %2 analyzed, %3 candidates, %4 groups%5")

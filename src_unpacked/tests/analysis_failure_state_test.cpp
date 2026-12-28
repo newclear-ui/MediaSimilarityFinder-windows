@@ -215,6 +215,56 @@ int main() {
     removeTestPath(root);
     removeTestPath(app);
 
+    // ---- 0.9.4.201: broken-image recovery scan (tolerant FFmpeg fallback) ----
+    // A YCbCr LZW TIFF fails the strict scan (WIC cannot decode this layout);
+    // the same file is recovered only when ScanControl::recoverBroken is
+    // enabled (default strict unchanged).
+    const auto rroot = testWorkPath("msf_recovery_root");
+    const auto rapp  = testWorkPath("msf_recovery_app");
+    removeTestPath(rroot);
+    removeTestPath(rapp);
+    std::filesystem::create_directories(rroot);
+    std::filesystem::create_directories(rapp);
+    const std::string tifPath = (rroot / "ycc_lzw.tif").string();
+    const std::string genCmd = "ffmpeg -hide_banner -loglevel error -y -f lavfi "
+        "-i testsrc=size=320x240:rate=1 -frames:v 1 -pix_fmt yuv444p -c:v tiff "
+        "-compression_algo lzw \"" + tifPath + "\"";
+    const bool haveTiffFixture = (runTestCommand(genCmd) == 0) && std::filesystem::exists(tifPath);
+    check(haveTiffFixture, "YCbCr LZW TIFF fixture created");
+    if (haveTiffFixture) {
+        msf::MediaSearchEngine rengine;
+        check(rengine.openIndexForRoot(rroot.string(), rapp.string()),
+              "recovery engine opens index");
+        msf::ScanControl strictControl;
+        strictControl.scanVideos = false;
+        const auto rs1 = rengine.scan(rroot.string(), 8, &strictControl);
+        check(rs1.failed == 1, "strict scan fails the YCbCr LZW TIFF");
+        check(rs1.failedImagePaths.size() == 1, "strict scan reports the failed image path");
+        check(rs1.analyzed == 0, "strict scan stores no fingerprint for the broken image");
+        msf::ScanControl recoverControl;
+        recoverControl.scanVideos = false;
+        recoverControl.recoverBroken = true;
+        const auto rs2 = rengine.scan(rroot.string(), 8, &recoverControl);
+        check(rs2.failed == 0, "recovery scan recovers the broken image");
+        check(rs2.analyzed == 1, "recovery scan analyzes the recovered image");
+        check(rs2.failedImagePaths.empty(), "recovery scan reports no remaining failed image");
+        msf::IndexPaths rpaths;
+        const bool rloc = msf::IndexManager::resolve(rapp.string(), rroot.string(), rpaths);
+        std::uint64_t recFp = 0; bool recFailed = true;
+        check(rloc && readRow(rpaths.database, "ycc_lzw.tif", recFp, recFailed),
+              "recovered image row is readable");
+        check(recFp != 0 && !recFailed, "recovered image has a fingerprint and no failed flag");
+        // Strict behavior is unchanged after the recovery scan.
+        msf::ScanControl strictAgain;
+        strictAgain.scanVideos = false;
+        const auto rs3 = rengine.scan(rroot.string(), 8, &strictAgain);
+        check(rs3.failed == 0 && rs3.unchanged == 1,
+              "recovered image is a normal unchanged row on later strict rescans");
+        rengine.close();
+    }
+    removeTestPath(rroot);
+    removeTestPath(rapp);
+
     std::cout << "analysis_failure_state_selfcheck="
               << (gOk ? "ok" : "FAILED") << " checks=" << gChecks << "\n";
     return gOk ? 0 : 1;

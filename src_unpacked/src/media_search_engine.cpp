@@ -495,6 +495,9 @@ SearchReport MediaSearchEngine::scan(const std::string& root,unsigned maxDistanc
   msf::backendLogLine(std::string("scanAnalyzeMode=") + analyzeModeKey(analyzeMode));
   auto old=db_.all();
   std::unordered_map<std::string,FileState> oldByPath; oldByPath.reserve(old.size()*2+1); for(const auto&x:old) oldByPath.emplace(x.path,x);
+  // 0.9.4.201: recovery mode is per-scan and affects only failed-file retries.
+  const bool recoverBroken = control && control->recoverBroken;
+  videoEngine_.setForceIncomplete(recoverBroken);
   // 0.9.4.197: forced partial-fingerprint paths persisted in index meta. Prune
   // entries whose file rows are gone, so the report never shows stale paths.
   std::set<std::string> forcedPartialVideos=parsePathLines(db_.metaValue(kForcedPartialMetaKey));
@@ -1173,7 +1176,7 @@ SearchReport MediaSearchEngine::scan(const std::string& root,unsigned maxDistanc
      schedHw.gpuRateKnown = gpuR >= 0; schedHw.gpuRate = gpuR >= 0 ? gpuR : 0;
    }
    scheduler_.maybeReevaluate(schedHw, (long long)schedTickMs());
-   auto results=imagePipeline.imageBatch(batch,schedUseGpuNow(),gpuBatch,&gpuActive_,telemetryOn?&telemetry_:nullptr);
+   auto results=imagePipeline.imageBatch(batch,schedUseGpuNow(),gpuBatch,&gpuActive_,telemetryOn?&telemetry_:nullptr,recoverBroken);
    telemetry_.addImageStageMs(std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-bt0).count());
    // B2: attribute completed images to the backend that hashed them.
    // Coarse by design (batch wall includes shared CPU work); video-side
@@ -1208,6 +1211,7 @@ SearchReport MediaSearchEngine::scan(const std::string& root,unsigned maxDistanc
     x.fingerprint=0; x.analysisFailed=true;
     if(!db_.upsert(x)){ return false; }
     ++nFailed;
+    r.failedImagePaths.push_back(x.path);
     if(telemetryOn){
       std::error_code fec;
       const auto fsz=std::filesystem::file_size(path_from_utf8(x.path),fec);
@@ -1374,6 +1378,7 @@ SearchReport MediaSearchEngine::scan(const std::string& root,unsigned maxDistanc
       FileState vf=j.state; vf.fingerprint=0; vf.analysisFailed=true;
       if(!db_.upsert(vf)){ failed=true; return false; }
       ++nFailed;
+      r.failedVideoPaths.push_back(j.state.path);
       if(forcedPartialVideos.erase(j.state.path)) persistForcedPartialVideos();
       if(telemetryOn) telemetry_.addFailedFile(true, j.state.path, "decode/analysis failed", j.buildMs);
     }
@@ -1497,16 +1502,24 @@ SearchReport MediaSearchEngine::scan(const std::string& root,unsigned maxDistanc
    // NOT be retried or it reports `modified` forever). The explicit
    // analysisFailed flag separates them, so the report converges.
    const bool pendingAnalysis=(it!=oldByPath.end() && it->second.fingerprint==0 && !it->second.analysisFailed);
+   // 0.9.4.201: recovery scan re-queues known analysis failures explicitly.
+   const bool retryFailed=(recoverBroken && it!=oldByPath.end() && it->second.analysisFailed);
    // 0.9.4.134 fast-rescan: with fastRescan the walk deliberately skipped the
    // 64 KiB read for (size,mtime)-matching rows, so the quick-hash term is not
    // compared (empty would otherwise read as "changed" for every file). Strict
    // mode keeps the 3-way comparison unchanged.
    const bool changed=(it==oldByPath.end()||it->second.size!=x.size||it->second.modified!=x.modified
-     ||(!fastRescan && it->second.quickHash!=x.quickHash)||pendingAnalysis||(isVid&&videoRegrid));
+     ||(!fastRescan && it->second.quickHash!=x.quickHash)||pendingAnalysis||retryFailed||(isVid&&videoRegrid));
   if(!changed){
    // A known analysis failure on identical content is not "changed": there is
    // nothing to redo. It stays out of added/modified and out of the search set.
-   ++nUnchanged; unchangedCount_.fetch_add(1, std::memory_order_relaxed); seen.insert(x.path); return;
+   ++nUnchanged; unchangedCount_.fetch_add(1, std::memory_order_relaxed); seen.insert(x.path);
+   // 0.9.4.201: report remaining failures to the caller (by kind) so the GUI
+   // can recommend recovery without requiring detailed-log telemetry.
+   if(it!=oldByPath.end() && it->second.analysisFailed){
+     if(isVid) r.failedVideoPaths.push_back(x.path); else r.failedImagePaths.push_back(x.path);
+   }
+   return;
   }
   // added/modified are counted at analysis OUTCOME, not at intent. Counting them
   // here reported a file as successfully indexed before any fingerprint existed.
@@ -1576,6 +1589,7 @@ SearchReport MediaSearchEngine::scan(const std::string& root,unsigned maxDistanc
      const FileState& r=it->second;
      if((std::uint64_t)r.size!=f.size || (std::int64_t)r.modified!=(std::int64_t)f.modified) return false;
      if(r.fingerprint==0 && !r.analysisFailed) return false; // pendingAnalysis retries
+     if(recoverBroken && r.analysisFailed) return false; // recovery retry needs fresh quick hash
      if(kindOf(f.path)==MediaKind::Video && videoRegrid) return false;
      return true;
     };

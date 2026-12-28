@@ -36,7 +36,7 @@ static void parallelFor(std::size_t n, F&& fn){
  for(auto& f:futs) f.get();
 }
 bool MediaPipeline::image(const std::string& path,std::uint64_t& fingerprint, std::uint64_t* mirrorFingerprint) const { ImageDecoder d; GrayImage img; if(!d.decode(path,32,32,img)) return false; const auto h=perceptual_hash_pair(img.pixels,img.width,img.height); fingerprint=h.normal; if(mirrorFingerprint) *mirrorFingerprint=h.mirrored; return true; }
-std::vector<ImageFingerprintResult> MediaPipeline::imageBatch(const std::vector<std::string>& paths,bool preferGpu,std::size_t gpuBatchSize,std::atomic<bool>* activity,TelemetryRecorder* telemetry) const {
+std::vector<ImageFingerprintResult> MediaPipeline::imageBatch(const std::vector<std::string>& paths,bool preferGpu,std::size_t gpuBatchSize,std::atomic<bool>* activity,TelemetryRecorder* telemetry,bool recover) const {
     auto msSince=[](const std::chrono::steady_clock::time_point& t0){
         return std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-t0).count(); };
     struct ActivityGuard { std::atomic<bool>* p; ~ActivityGuard(){ if(p) p->store(false,std::memory_order_relaxed); } } guard{activity};
@@ -51,7 +51,7 @@ std::vector<ImageFingerprintResult> MediaPipeline::imageBatch(const std::vector<
     parallelFor(paths.size(), [&](std::size_t i){
         const auto t0=std::chrono::steady_clock::now();
         ImageDecoder d; GrayImage fixed, aspect; ColorImage color;
-        if(d.decodeTriple(paths[i],32,32,128,fixed,aspect,color)&&fixed.pixels.size()==1024){ dec[i].ok=true; dec[i].img=std::move(fixed); dec[i].aspect=std::move(aspect); dec[i].color=std::move(color); }
+        if(d.decodeTriple(paths[i],32,32,128,fixed,aspect,color,recover)&&fixed.pixels.size()==1024){ dec[i].ok=true; dec[i].img=std::move(fixed); dec[i].aspect=std::move(aspect); dec[i].color=std::move(color); }
         dec[i].decodeMs=msSince(t0);
         std::error_code ec; dec[i].bytes=(unsigned long long)std::filesystem::file_size(path_from_utf8(paths[i]),ec);
     });

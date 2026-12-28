@@ -170,7 +170,12 @@ public:
     // and a color-only failure only drops the thumbnail. PGM fallback covers
     // the gray lanes exactly like decodeBoth; the color lane has no PGM
     // fallback, exactly like the former standalone color path.
-    bool decodeTriple(const std::string& path,int width,int height,int maxDimension,GrayImage& fixedOut, GrayImage& aspectOut, ColorImage& colorOut) const;
+    // 0.9.4.201: recover=true is used only by the broken-file recovery scan.
+    // WIC and PGM stay first; if both fail while recover is true, a tolerant
+    // FFmpeg first-frame decode (when linked) is attempted so partially
+    // damaged images can still receive a truthful fingerprint. Default false
+    // keeps the normal scan path byte-identical.
+    bool decodeTriple(const std::string& path,int width,int height,int maxDimension,GrayImage& fixedOut, GrayImage& aspectOut, ColorImage& colorOut, bool recover=false) const;
     // Display path (previews): color via WIC BGRA. Fingerprint paths stay gray.
     bool decodeColorAspect(const std::string& path,int maxDimension,ColorImage& out) const;
     // Header-only dimensions: PNG IHDR + JPEG SOF parsed from the first bytes,

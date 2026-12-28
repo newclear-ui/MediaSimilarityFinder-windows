@@ -816,6 +816,7 @@ bool VideoFingerprintEngine::build(const std::string&p,VideoFingerprint&o,GpuBac
   finishCacheLoad(); if(stats) stats->cacheLoadMs+=cacheLoadMs;
   VideoDecoder d; VideoInfo i;
   double openMs=0.0;
+  d.setForceIncomplete(forceIncomplete_);
   if(!openDecoderWithDecodePolicy(p,d,i,cancel,&openMs)){
     if(stats) stats->openMs+=openMs;
     return false;
@@ -1081,6 +1082,7 @@ bool VideoFingerprintEngine::buildFull(const std::string&p,VideoFingerprint& bas
   VideoFingerprint b; VideoCropFingerprint c;
   if(loadPersistent(p,sz2,mt2,b,&c)){memoryStore(p,sz2,mt2,b,&c);base=std::move(b);crop=std::move(c);return true;}
   VideoDecoder d; VideoInfo i;
+  d.setForceIncomplete(forceIncomplete_);
   if(!openDecoderWithDecodePolicy(p,d,i,nullptr,nullptr)) return false;
   const int size=std::max(32,std::min(192,decodeSize));
   // 0.9.4.171: buildFull follows the same cohort plan as build() so crop

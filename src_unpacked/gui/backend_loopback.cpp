@@ -32,6 +32,7 @@ LoopbackBackendClient::LoopbackBackendClient(QObject* parent) : BackendClient(pa
     connect(session_.get(), &BackendSession::revalidateProgress, this, &BackendClient::revalidateProgress);
     connect(session_.get(), &BackendSession::revalidated, this, &BackendClient::revalidated);
     connect(session_.get(), &BackendSession::telemetryReady, this, &BackendClient::telemetryReady);
+    connect(session_.get(), &BackendSession::brokenFilesFound, this, &BackendClient::brokenFilesFound);
     connect(session_.get(), &BackendSession::finished, this, &BackendClient::finished);
     connect(session_.get(), &BackendSession::failed, this, &BackendClient::failed);
     connect(session_.get(), &BackendSession::matchesBatch, this,
@@ -109,7 +110,7 @@ void LoopbackBackendClient::startScan(const BackendScanConfig& cfg) {
                         cfg.ignored, cfg.detailedLog,
                         cfg.exec.cpuMode, cfg.exec.strategy, cfg.testMode,
                         static_cast<int>(cfg.analyzeMode), cfg.fastRescan,
-                        cfg.videoPolicy);
+                        cfg.videoPolicy, cfg.recoverBroken);
 }
 
 void LoopbackBackendClient::loadIndex(const QString& root, const QString& appDir) {

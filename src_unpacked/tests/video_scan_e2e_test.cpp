@@ -133,6 +133,49 @@ int main(int argc, char** argv) {
           ptj2.find("partial.mp4") == std::string::npos) return 24;
     }
   }
+  // 0.9.4.201: per-scan recovery flag (no env mutation) + brokenFilesFound.
+  {
+    const fs::path rd = d / "recover";
+    fs::create_directories(rd / "media", ec);
+    fs::create_directories(rd / "appdir", ec);
+    const std::string full = (rd / "full.mp4").string();
+    const std::string part = (rd / "media" / "partial.mp4").string();
+    const std::string cmd = std::string("ffmpeg -hide_banner -loglevel error -y -f lavfi"
+        " -i testsrc=size=160x90:rate=10:duration=8 -c:v mpeg4 -pix_fmt yuv420p"
+        " -movflags +faststart \"") + full + "\"";
+    if (runTestCommand(cmd.c_str()) != 0) return 2;
+    {
+      std::ifstream in(full, std::ios::binary);
+      std::vector<char> bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+      if (bytes.size() < 1024) return 2;
+      std::ofstream out(part, std::ios::binary);
+      out.write(bytes.data(), (std::streamsize)(bytes.size() * 3 / 4));
+    }
+    const std::string rroot = (rd / "media").string(), rad = (rd / "appdir").string();
+    QStringList strictImgs, strictVids;
+    {
+      ScanWorker sw(QString::fromStdString(rroot), QString::fromStdString(rad),
+                    8, 50, 50, false, false, true);
+      QObject::connect(&sw, &ScanWorker::brokenFilesFound,
+                       [&](QStringList i, QStringList v) { strictImgs = i; strictVids = v; });
+      sw.run();
+      if (strictVids.size() != 1 || !strictVids[0].contains("partial.mp4")) return 25;
+      if (sw.scanEngine().telemetryJson().find("\"failedFiles\"") == std::string::npos) return 26;
+    }
+    {
+      ScanWorker rw(QString::fromStdString(rroot), QString::fromStdString(rad),
+                    8, 50, 50, false, false, true);
+      rw.setRecoverBroken(true);
+      QStringList recImgs, recVids;
+      QObject::connect(&rw, &ScanWorker::brokenFilesFound,
+                       [&](QStringList i, QStringList v) { recImgs = i; recVids = v; });
+      rw.run();
+      const std::string rtj = rw.scanEngine().telemetryJson();
+      if (rtj.find("\"forcedPartialFiles\"") == std::string::npos ||
+          rtj.find("partial.mp4") == std::string::npos) return 27;
+      if (!recImgs.isEmpty() || !recVids.isEmpty()) return 28;
+    }
+  }
   removeTestPath(d, ec);
   std::cout << "video_scan_e2e=ok streamed=" << ms.size() << " stored=" << stored.size() << "\n";
   return 0;

@@ -85,6 +85,7 @@ public:
         connect(session_, &BackendSession::revalidated, this, &BackendServer::onRevalidated);
         connect(session_, &BackendSession::revalidateProgress, this, &BackendServer::onRevalidateProgress);
         connect(session_, &BackendSession::results, this, &BackendServer::onResults);
+        connect(session_, &BackendSession::brokenFilesFound, this, &BackendServer::onBrokenFiles);
         connect(session_, &BackendSession::telemetryReady, this, &BackendServer::onTelemetryReady);
         connect(session_, &BackendSession::finished, this, &BackendServer::onFinished);
         connect(session_, &BackendSession::failed, this, &BackendServer::onFailed);
@@ -285,7 +286,8 @@ private:
                             p.value(QStringLiteral("testMode")).toBool(false),
                             p.value(QStringLiteral("analyzeMode")).toInt(0),
                             p.value(QStringLiteral("fastRescan")).toBool(false),
-                            videoPolicyFromJson(p.value(QStringLiteral("video")).toObject()));
+                            videoPolicyFromJson(p.value(QStringLiteral("video")).toObject()),
+                            p.value(QStringLiteral("recoverBroken")).toBool(false));
     }
 
     void updatePolicyFrom(const Message& m) {
@@ -555,6 +557,16 @@ private:
             m.payload[QStringLiteral("matchRows")] = ra;
             send(m);
         }
+    }
+    void onBrokenFiles(const QStringList& images, const QStringList& videos) {
+        Message m;
+        m.type = QString::fromLatin1(msf_ipc::kBrokenFiles);
+        QJsonArray ia, va;
+        for (const auto& p : images) ia.push_back(p);
+        for (const auto& p : videos) va.push_back(p);
+        m.payload[QStringLiteral("images")] = ia;
+        m.payload[QStringLiteral("videos")] = va;
+        send(m);
     }
     void onTelemetryReady(QString json) {
         Message m;

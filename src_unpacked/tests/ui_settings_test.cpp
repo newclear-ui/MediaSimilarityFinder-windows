@@ -861,6 +861,10 @@ int main(int argc, char** argv) {
       "loadDone",
       // 0.9.4.134: fast-rescan setting + forced duplicate re-verification
       "fastRescan", "fastRescanTip",
+      // 0.9.4.201: broken-file recovery recommendation option + dialog
+      "recoverBroken", "recoverBrokenTip", "recoveryTitle", "recoveryBody",
+      "recoveryNote", "recoveryMore", "recoverNow", "recoverySkip",
+      "recoveryScanning", "recoveryDone",
       "reverify", "reverifyTip", "reverifyRunning", "reverifyWait",
       "reverifyWaitTitle", "reverifyDone",
       // 0.9.4.135: Test Mode difference report (Yes/No adoption)

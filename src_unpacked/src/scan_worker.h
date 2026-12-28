@@ -50,6 +50,8 @@ public slots:
   // 0.9.4.134 fast-rescan: trust (size,mtime) for unchanged rows (no 64 KiB
   // quick-hash read in the walk). Default false = strict (current behavior).
   void setFastRescan(bool b) { fastRescan_ = b; }
+  // 0.9.4.201: broken-file recovery scan (default false = strict).
+  void setRecoverBroken(bool b) { recoverBroken_ = b; }
  // 0.9.4.156 (V workstream): video comparison policy (GUI Video tab).
  // Stored before run(); run() forwards it to the engine.
  void setVideoPolicy(const msf::VideoPolicy& p) { videoPolicy_ = p; }
@@ -80,6 +82,9 @@ signals:
   // engine-version gate re-verifies stored pairs, so the UI is not frozen.
   void revalidateProgress(qulonglong,qulonglong);
   void results(QVector<GuiFile> files, QStringList matchRows);
+  // 0.9.4.201: broken files remaining after a completed scan (failed-file
+  // recovery recommendation). Paths split by media kind.
+  void brokenFilesFound(QStringList images, QStringList videos);
   void targetCount(qulonglong);   // pre-walk file total (fixed denominator)
   void finished(QString);
   void failed(QString);
@@ -118,6 +123,7 @@ private:
   msf::ResourceMode resourceMode_=msf::ResourceMode::Custom; // see setResourceMode
   msf::AnalyzeMode analyzeMode_=msf::AnalyzeMode::Sequential; // see setAnalyzeMode
   bool fastRescan_ = false; // see setFastRescan
+  bool recoverBroken_ = false; // see setRecoverBroken
  msf::VideoPolicy videoPolicy_; // see setVideoPolicy
 };
 

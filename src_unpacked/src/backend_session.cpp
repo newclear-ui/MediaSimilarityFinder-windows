@@ -271,7 +271,8 @@ void BackendSession::startScan(const QString& root, const QString& appDir, int d
                               bool scanImages, bool scanVideos,
                               const QSet<QString>& ignored, bool detailedLog,
                               int cpuMode, int strategy, bool testMode, int analyzeMode,
-                              bool fastRescan, const msf::VideoPolicy& videoPolicy) {
+                              bool fastRescan, const msf::VideoPolicy& videoPolicy,
+                              bool recoverBroken) {
     teardownWorker();
     const QString effectiveAppDir = testMode ? testScratchAppDir(appDir, root) : appDir;
     lastAppDir_ = effectiveAppDir;
@@ -297,6 +298,7 @@ void BackendSession::startScan(const QString& root, const QString& appDir, int d
     worker_->setResourceMode(mode);
     worker_->setAnalyzeMode(msf::analyzeModeFromInt(analyzeMode));
     worker_->setFastRescan(fastRescan);
+    worker_->setRecoverBroken(recoverBroken);
     // 0.9.4.156 (V workstream): run snapshot of the video policy.
     worker_->setVideoPolicy(videoPolicy);
     worker_->setIgnored(ignored);
@@ -314,6 +316,7 @@ void BackendSession::startScan(const QString& root, const QString& appDir, int d
     connect(worker_, &ScanWorker::revalidated, this, &BackendSession::revalidated);
     connect(worker_, &ScanWorker::revalidateProgress, this, &BackendSession::revalidateProgress);
     connect(worker_, &ScanWorker::results, this, &BackendSession::onResults);
+    connect(worker_, &ScanWorker::brokenFilesFound, this, &BackendSession::brokenFilesFound);
     connect(worker_, &ScanWorker::telemetryReady, this, &BackendSession::telemetryReady);
     connect(worker_, &ScanWorker::finished, this, &BackendSession::onFinished);
     connect(worker_, &ScanWorker::failed, this, &BackendSession::onFailed);

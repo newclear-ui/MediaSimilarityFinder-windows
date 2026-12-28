@@ -15,6 +15,7 @@
 #include <QMap>
 #include <QSet>
 #include <QPair>
+#include <QPointer>
 #include <atomic>
 #include <memory>
 #include <string>
@@ -198,6 +199,11 @@ public:
   bool testDetailInstalled() const;
   // Detail-form row bound probe: refreshDetail() must not accumulate rows.
   int testDetailRowCount() const;
+  // 0.9.4.201: recovery dialog test hooks (offscreen: build a hidden dialog,
+  // drive its buttons, inspect the recovery target list).
+  void testMaybeRecommendRecovery(const QStringList& images, const QStringList& videos);
+  void testStartRecoveryScan() { recoveryRequested_ = true; startRecoveryScan(); }
+  QStringList testRecoveryTargetImages() const { return recoveryTargetImages_; }
   // Resource-policy test hook (0.9.4.96): GPU acceleration switch state.
   bool testGpuOn() const { return gpuOn_; }
   static void scanLog(const QString& line); // process-wide scan log file
@@ -311,6 +317,10 @@ private:
   // button calls this after the file picker; the acceptance test drives it
   // directly. Returns false (and shows the failure status) when not written.
   bool saveDetailedLogTo(const QString& path, const QString& json);
+  // 0.9.4.201: broken image/video recovery recommendation + scan handoff.
+  void maybeRecommendBrokenRecovery(bool showWindow = true);
+  void showBrokenRecoveryDialog(bool showWindow = true);
+  void startRecoveryScan();
   void refreshSummary(const msf::SearchReport* r=nullptr);
   void updateGpuLabel();
   // 0.9.4.170 (F-2): hardware decode status label (HW:d3d11va / SW).
@@ -388,6 +398,12 @@ private:
   bool backendRestarting_ = false;
   BackendScanConfig lastScanCfg_;
   bool haveLastScanCfg_ = false;
+  // 0.9.4.201: broken image/video recovery recommendation state.
+  QStringList brokenImages_, brokenVideos_;
+  QStringList recoveryTargetImages_, recoveryTargetVideos_;
+  QPointer<QDialog> recoveryDialog_;
+  bool recoveryScan_ = false;
+  bool recoveryRequested_ = false;
   BackendStatus backendStatus_; // pushed snapshot cache (Type C): ticks read this, never the engine
   BackendMonitorStatus backendMonStatus_; // pushed monitor snapshot cache (Type C)
   QVector<DupGroup> groups_;                   // built incrementally from streamed matches

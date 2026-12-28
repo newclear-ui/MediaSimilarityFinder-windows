@@ -50,7 +50,11 @@ struct SearchReport { std::size_t scanned=0, added=0, modified=0, unchanged=0, r
   std::size_t imgPairs=0, vidPairs=0;
   std::size_t imgGroups=0, vidGroups=0;
   std::size_t imgDupFiles=0, vidDupFiles=0;
-  double candidateReductionPercent=0; std::vector<SearchMatch> matches; bool completed=true; std::size_t indexedVideos=0, videoCandidatePairs=0, videoTemporalChecks=0, videoMatches=0; };
+  double candidateReductionPercent=0; std::vector<SearchMatch> matches; bool completed=true; std::size_t indexedVideos=0, videoCandidatePairs=0, videoTemporalChecks=0, videoMatches=0;
+  // 0.9.4.201: files that remain in the analysis-failed state after this scan,
+  // split by kind. Populated whether or not detailed-log telemetry is enabled
+  // so the GUI can recommend broken-file recovery without depending on logs.
+  std::vector<std::string> failedImagePaths, failedVideoPaths; };
 struct ScanControl {
  std::atomic_bool cancel{false};
  std::atomic_bool pause{false};
@@ -111,6 +115,12 @@ struct ScanControl {
   bool forceFullPass = false;
   // Kind selection: set false to skip images or videos entirely (GUI option).
   bool scanImages=true, scanVideos=true;
+  // 0.9.4.201: broken-file recovery scan. Re-attempts settled analysis_failed
+  // rows: videos accept truthful partial fingerprints up to the playable part
+  // (same semantics as MSF_VIDEO_FORCE_INCOMPLETE=1) and images get a tolerant
+  // FFmpeg decode fallback after WIC/PGM. Default false leaves strict scans
+  // and all verdicts unchanged.
+  bool recoverBroken=false;
   // 0.9.4.81: how/when candidate-pair verification runs. Default Sequential (B).
   // The verdict is identical across modes. Logged at scan start as
   // scanAnalyzeMode=<B|A|AB>.

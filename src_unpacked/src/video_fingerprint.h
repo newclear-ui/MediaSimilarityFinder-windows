@@ -201,6 +201,10 @@ public:
   // 0.9.4.156: video comparison policy (GUI Video tab). Stored per engine
   // and applied at build start (run snapshot). Default = Auto recommended.
   void setVideoPolicy(const VideoPolicy& p) const;
+  // 0.9.4.201: broken-file recovery scan. Accepts playable trailing-incomplete
+  // videos as truthful partial fingerprints without touching the environment.
+  // Default false keeps the strict completeness contract unchanged.
+  void setForceIncomplete(bool v) const { forceIncomplete_ = v; }
   // 0.9.4.184: configure AUTO video-decode policy for this scan. Unconfigured
   // engines keep the legacy environment-only behavior (direct tests are
   // unchanged). 0.9.4.185: the profile carries per-type buckets; known usable
@@ -250,6 +254,7 @@ private:
    // 0.9.4.156: policy whose fingerprints this engine currently builds.
    // Set once per scan before parallel analyze; read-only during the scan.
    mutable VideoPolicy videoPolicy_;
+   mutable bool forceIncomplete_ = false; // 0.9.4.201: recovery scan partial-video opt-in
  mutable void* saveStmt_=nullptr;
  mutable std::mutex dbMutex_;
    static constexpr int kCacheFormatVersion=11;

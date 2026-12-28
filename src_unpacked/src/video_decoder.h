@@ -115,6 +115,11 @@ public:
     // 0.9.4.184: per-instance software-only choice used by the adaptive
     // decode probe/policy without mutating the process-wide environment.
     void setForceSoftware(bool force) { hwForcedOff_ = force; }
+    // 0.9.4.201: per-instance broken-file recovery mode. When enabled, a
+    // trailing-incomplete but playable video sweep is accepted as a truthful
+    // partial fingerprint (same semantics as MSF_VIDEO_FORCE_INCOMPLETE=1,
+    // without mutating the process environment).
+    void setForceIncomplete(bool force) { forceIncomplete_ = force; }
     // 0.9.4.185: true when this open instance selected a hardware decode
     // context (prior to any pre-emit software fallback). Lets the adaptive
     // policy avoid reopening an already-software decoder.
@@ -165,6 +170,7 @@ private:
     // D3D12, CUDA, or Vulkan. MSF_VIDEO_HW=off forces software. Anything
     // else tries the default D3D11VA hardware path first.
     bool hwForcedOff_=false;
+    bool forceIncomplete_=false;
     bool forcedIncomplete_=false;
 };
 }

@@ -108,6 +108,7 @@ void BackendSupervisor::startScan(const BackendScanConfig& cfg) {
     p[QStringLiteral("testMode")] = cfg.testMode;
     p[QStringLiteral("analyzeMode")] = static_cast<int>(cfg.analyzeMode);
     p[QStringLiteral("fastRescan")] = cfg.fastRescan;
+    p[QStringLiteral("recoverBroken")] = cfg.recoverBroken;
     // 0.9.4.156 (V workstream): video comparison policy (keys mirror
     // BackendServer::videoPolicyFromJson).
     QJsonObject video;
@@ -615,6 +616,13 @@ void BackendSupervisor::dispatchEvent(const QString& type, const QJsonObject& pa
                              o.value("identical").toBool(false)});
         }
         emit matchesBatch(batch);
+        return;
+    }
+    if (type == QLatin1String(kBrokenFiles)) {
+        QStringList images, videos;
+        for (const auto& v : payload.value("images").toArray()) images << v.toString();
+        for (const auto& v : payload.value("videos").toArray()) videos << v.toString();
+        emit brokenFilesFound(images, videos);
         return;
     }
     if (type == QLatin1String(kTelemetry)) {

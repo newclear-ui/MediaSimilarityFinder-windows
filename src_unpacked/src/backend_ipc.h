@@ -62,6 +62,8 @@ inline const char* kProgress = "PROGRESS";
 inline const char* kListingProgress = "LISTING_PROGRESS";
 inline const char* kFingerprintProgress = "FINGERPRINT_PROGRESS";
 inline const char* kMatchesBatch = "MATCHES_BATCH";
+// 0.9.4.201: remaining broken files after a completed scan.
+inline const char* kBrokenFiles = "BROKEN_FILES";
 inline const char* kTelemetry = "TELEMETRY";
 inline const char* kFinished = "FINISHED";
 inline const char* kFailed = "FAILED";

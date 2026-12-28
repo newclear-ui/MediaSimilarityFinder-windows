@@ -578,7 +578,7 @@ bool VideoDecoder::framesAt(const std::vector<double>& seconds,int w,int h,std::
             if(!(targets[k]<=lastFrameEndT+slack)){ tailOk=false; break; }
         }
         if(!tailOk){
-            if(!forceIncompleteEnabled()){ out.clear(); return false; }
+            if(!forceIncomplete_ && !forceIncompleteEnabled()){ out.clear(); return false; }
             forcedIncomplete_=true;
         }
     }

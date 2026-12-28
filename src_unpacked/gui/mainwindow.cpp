@@ -154,6 +154,17 @@ QString trStr(UiLang lang, const char* key) {
   // current 3-way (size,mtime,quick-hash) change detection.
   if (!std::strcmp(key,"fastRescan")) return S("빠른 재스캔 (크기·수정시각만 비교)","Fast rescan (compare size/mtime only)");
   if (!std::strcmp(key,"fastRescanTip")) return S("켜면 변경되지 않은 파일의 64KiB 해시 읽기를 생략해 재스캔이 빨라집니다. 크기와 수정시각이 같은 내용 변경은 감지하지 못하므로, 중요하면 중복 파일 재검증을 주기적으로 실행하세요.","When on, unchanged files skip the 64 KiB hash read, making rescans much faster. A content change that preserves both size and mtime is then not detected; run the duplicate re-verification periodically if that matters.");
+  // 0.9.4.201: broken image/video recovery recommendation option + dialog.
+  if (!std::strcmp(key,"recoverBroken")) return S("손상된 이미지·동영상 복구 추천","Recommend recovery for broken images/videos");
+  if (!std::strcmp(key,"recoverBrokenTip")) return S("검색 중 디코딩에 실패한 이미지·동영상 파일을 발견하면 복구를 추천합니다. 동영상은 재생 가능한 부분까지 부분 지문으로 복구하고, 이미지는 허용 디코더로 다시 시도합니다.","When a scan finds image/video files that failed to decode, recommend recovery. Videos are fingerprinted up to the playable part; images are retried with a tolerant decoder.");
+  if (!std::strcmp(key,"recoveryTitle")) return S("손상된 파일 복구 추천","Broken files: recovery recommended");
+  if (!std::strcmp(key,"recoveryBody")) return S("%1개의 손상된 파일을 찾았습니다 (이미지 %2 · 동영상 %3).\n지금 복구를 시도할까요?","Found %1 broken file(s) (images %2 · videos %3).\nTry to recover them now?");
+  if (!std::strcmp(key,"recoveryNote")) return S("복구는 실패한 파일만 다시 분석하며 원본 파일을 수정하지 않습니다. 동영상은 재생 가능한 부분의 부분 지문을, 이미지는 허용 디코더의 지문을 생성합니다.","Recovery re-analyzes only the failed files and never modifies the originals. Videos get a truthful partial fingerprint up to the playable part; images get a tolerant-decoder fingerprint.");
+  if (!std::strcmp(key,"recoveryMore")) return S("… 외 %1개","… and %1 more");
+  if (!std::strcmp(key,"recoverNow")) return S("복구","Recover");
+  if (!std::strcmp(key,"recoverySkip")) return S("나중에","Not now");
+  if (!std::strcmp(key,"recoveryScanning")) return S("손상된 파일 복구 중…","Recovering broken files…");
+  if (!std::strcmp(key,"recoveryDone")) return S("복구 완료 — %1개 복구, %2개 여전히 실패","Recovery complete — %1 recovered, %2 still failing");
     // 0.9.4.156 (V workstream): Video settings tab.
   if (!std::strcmp(key,"video")) return S("동영상","Videos");
   if (!std::strcmp(key,"videoModeLabel")) return S("비교 프로파일","Comparison profile");
@@ -833,6 +844,11 @@ MainWindow::MainWindow(QWidget* p, BackendClient* backend) : QMainWindow(p) {
   connect(backend_, &BackendClient::revalidated, this, &MainWindow::onRevalidated);
   connect(backend_, &BackendClient::revalidateProgress, this, &MainWindow::onRevalidateProgress);
   connect(backend_, &BackendClient::results, this, &MainWindow::onResults);
+  connect(backend_, &BackendClient::brokenFilesFound, this,
+          [this](QStringList images, QStringList videos) {
+            brokenImages_ = std::move(images);
+            brokenVideos_ = std::move(videos);
+          });
   connect(backend_, &BackendClient::telemetryReady, this, &MainWindow::onDetailedLog);
   connect(backend_, &BackendClient::finished, this, &MainWindow::scanFinished);
   connect(backend_, &BackendClient::failed, this, &MainWindow::scanFailed);
@@ -864,7 +880,14 @@ MainWindow::MainWindow(QWidget* p, BackendClient* backend) : QMainWindow(p) {
     }
   });
   cpuTimer_->start();
-  tray_ = new QSystemTrayIcon(QApplication::style()->standardIcon(QStyle::SP_ComputerIcon), this);
+  // 0.9.4.201: use the app icon in the notification area too, so Explorer /
+  // Task Manager never show the old generic computer icon for the tray.
+  {
+    QIcon trayIcon(QStringLiteral(":/icons/app.ico"));
+    if (trayIcon.isNull()) trayIcon = QApplication::windowIcon();
+    if (trayIcon.isNull()) trayIcon = QApplication::style()->standardIcon(QStyle::SP_ComputerIcon);
+    tray_ = new QSystemTrayIcon(trayIcon, this);
+  }
   auto* tm = new QMenu(this);
   tm->addAction(trStr(lang(), "monSettings"), this, &MainWindow::configureMonitor);
   tm->addAction(trStr(lang(), "monitor"), this, &MainWindow::toggleMonitor);
@@ -1963,6 +1986,30 @@ void MainWindow::startScan() {
   autoResumeTries_ = 0;
   scanCrashed_ = false;
   backendRestarting_ = false;
+  recoveryRequested_ = false;
+  beginScan(false);
+}
+void MainWindow::maybeRecommendBrokenRecovery(bool showWindow) {
+  if (scanning_ || loading_ || reverify_) return;
+  if (!QSettings().value("ui/recoverBroken", true).toBool()) return;
+  if (brokenImages_.isEmpty() && brokenVideos_.isEmpty()) return;
+  showBrokenRecoveryDialog(showWindow);
+}
+void MainWindow::testMaybeRecommendRecovery(const QStringList& images, const QStringList& videos) {
+  brokenImages_ = images;
+  brokenVideos_ = videos;
+  maybeRecommendBrokenRecovery(false);
+}
+void MainWindow::startRecoveryScan() {
+  if (scanning_) return;
+  if (loading_ || reverify_) {
+    QTimer::singleShot(50, this, &MainWindow::startRecoveryScan);
+    return;
+  }
+  autoResumeTries_ = 0;
+  scanCrashed_ = false;
+  backendRestarting_ = false;
+  recoveryRequested_ = true;
   beginScan(false);
 }
 // 0.9.4.143: user-configurable recent-folder count shown in Favorites.
@@ -2024,8 +2071,10 @@ void MainWindow::beginScan(bool resumeLastConfig) {
   // Signal wiring lives in the constructor (persistent backend object:
   // reconnecting per scan would duplicate every delivery).
   BackendScanConfig cfg;
+  bool wantsRecovery = recoveryRequested_;
   if (resumeLastConfig && haveLastScanCfg_) {
     cfg = lastScanCfg_;
+    wantsRecovery = cfg.recoverBroken;
   } else {
     cfg.root = folder_->text();
     cfg.appDir = appDir;
@@ -2044,14 +2093,21 @@ void MainWindow::beginScan(bool resumeLastConfig) {
     // per scan like the other cfg fields (lastScanCfg_ reuses it verbatim).
     cfg.videoPolicy = videoPolicyFromSettings();
     cfg.exec = currentExecPolicy();
-    lastScanCfg_ = cfg;
-    haveLastScanCfg_ = true;
   }
+  // 0.9.4.201: recovery is only requested by the recommendation dialog and
+  // only when the user kept the option enabled (default ON).
+  cfg.recoverBroken = wantsRecovery && QSettings().value("ui/recoverBroken", true).toBool();
+  recoveryRequested_ = false;
+  recoveryScan_ = cfg.recoverBroken;
+  brokenImages_.clear();
+  brokenVideos_.clear();
+  lastScanCfg_ = cfg;
+  haveLastScanCfg_ = true;
   scanStartMs_ = QDateTime::currentMSecsSinceEpoch();
   pauseStartMs_ = 0; pausedAccumMs_ = 0;
   scanLog(QString("start folder=%1").arg(folder_->text()));
   setRunning(true);
-  statusMsg_->setText(trStr(lang(), "scanning"));
+  statusMsg_->setText(trStr(lang(), recoveryScan_ ? "recoveryScanning" : "scanning"));
   statusProg_->setValue(0);
   backend_->startScan(cfg);
 }
@@ -2395,6 +2451,68 @@ bool MainWindow::saveDetailedLogTo(const QString& path, const QString& json) {
   statusMsg_->setText(trStr(lang(), "detailLogSaveFail"));
   return false;
 }
+// 0.9.4.201: broken image/video recovery recommendation. Shown after a
+// completed scan when failed files remain and the option (default ON) is on.
+// Accepting schedules the recovery scan.
+void MainWindow::showBrokenRecoveryDialog(bool showWindow) {
+  const int imgN = brokenImages_.size();
+  const int vidN = brokenVideos_.size();
+  const int total = imgN + vidN;
+  if (total <= 0 || recoveryDialog_) return;
+  auto* dlg = new QDialog(this);
+  dlg->setObjectName("recoveryDialog");
+  dlg->setWindowTitle(trStr(lang(), "recoveryTitle"));
+  auto* lay = new QVBoxLayout(dlg);
+  auto* body = new QLabel(trStr(lang(), "recoveryBody").arg(total).arg(imgN).arg(vidN), dlg);
+  body->setObjectName("recoveryBodyLabel");
+  body->setWordWrap(true);
+  lay->addWidget(body);
+  auto* note = new QLabel(trStr(lang(), "recoveryNote"), dlg);
+  note->setObjectName("recoveryNoteLabel");
+  note->setWordWrap(true);
+  lay->addWidget(note);
+  auto* list = new QListWidget(dlg);
+  list->setObjectName("recoveryList");
+  const int maxShown = 50;
+  int shown = 0;
+  for (const QString& p : brokenImages_) {
+    if (shown++ >= maxShown) break;
+    list->addItem(QStringLiteral("[Image] ") + p);
+  }
+  for (const QString& p : brokenVideos_) {
+    if (shown++ >= maxShown) break;
+    list->addItem(QStringLiteral("[Video] ") + p);
+  }
+  if (total > maxShown)
+    list->addItem(trStr(lang(), "recoveryMore").arg(total - maxShown));
+  lay->addWidget(list, 1);
+  auto* btns = new QHBoxLayout();
+  btns->addStretch(1);
+  auto* skip = new QPushButton(trStr(lang(), "recoverySkip"), dlg);
+  skip->setObjectName("recoverySkipButton");
+  auto* recover = new QPushButton(trStr(lang(), "recoverNow"), dlg);
+  recover->setObjectName("recoveryNowButton");
+  recover->setDefault(true);
+  btns->addWidget(skip);
+  btns->addWidget(recover);
+  lay->addLayout(btns);
+  connect(skip, &QPushButton::clicked, dlg, &QDialog::reject);
+  connect(recover, &QPushButton::clicked, this, [this, dlg]() {
+    recoveryTargetImages_ = brokenImages_;
+    recoveryTargetVideos_ = brokenVideos_;
+    dlg->accept();
+    QTimer::singleShot(0, this, &MainWindow::startRecoveryScan);
+  });
+  connect(dlg, &QDialog::finished, this, [this, dlg](int) {
+    if (recoveryDialog_ == dlg) recoveryDialog_.clear();
+    dlg->setObjectName(QString());
+    dlg->deleteLater();
+  });
+  recoveryDialog_ = dlg;
+  dlg->resize(640, 420);
+  scanLog(QString("recovery prompt images=%1 videos=%2").arg(imgN).arg(vidN));
+  if (showWindow) dlg->show();
+}
 void MainWindow::scanFinished(QString msg) {
   // Entry/exit trace for hang diagnosis. If a future "stuck popup" report
   // shows "enter" without the matching "exit" in msf_scan.log, the stall is
@@ -2492,6 +2610,39 @@ void MainWindow::scanFinished(QString msg) {
   wait->deleteLater();
   setRunning(false);
   statusProg_->setValue(100);
+  // 0.9.4.201: broken-file recovery handoff. A recovery scan itself never
+  // prompts again; it reports how many targets recovered. Normal scans with
+  // remaining failures schedule the recommendation dialog after scanFinished
+  // returns, so status/reload work stays responsive before the modal prompt.
+  bool promptRecovery = false;
+  if (msg.startsWith(QStringLiteral("CANCELLED"))) {
+    recoveryScan_ = false;
+    recoveryRequested_ = false;
+    recoveryTargetImages_.clear();
+    recoveryTargetVideos_.clear();
+  } else if (recoveryScan_) {
+    recoveryScan_ = false;
+    QSet<QString> remImg, remVid;
+    for (const auto& p : brokenImages_) remImg.insert(p);
+    for (const auto& p : brokenVideos_) remVid.insert(p);
+    int recovered = 0;
+    for (const auto& p : recoveryTargetImages_) if (!remImg.contains(p)) ++recovered;
+    for (const auto& p : recoveryTargetVideos_) if (!remVid.contains(p)) ++recovered;
+    const int remaining = brokenImages_.size() + brokenVideos_.size();
+    recoveryTargetImages_.clear();
+    recoveryTargetVideos_.clear();
+    statusMsg_->setText(trStr(lang(), "recoveryDone").arg(recovered).arg(remaining));
+    scanLog(QString("recovery finished recovered=%1 remaining=%2").arg(recovered).arg(remaining));
+  } else if (QSettings().value("ui/recoverBroken", true).toBool() &&
+             (!brokenImages_.isEmpty() || !brokenVideos_.isEmpty())) {
+    promptRecovery = true;
+  }
+  if (promptRecovery) {
+    scanLog(QStringLiteral("recovery recommendation scheduled"));
+    QTimer::singleShot(0, this, [this]() {
+      maybeRecommendBrokenRecovery();
+    });
+  }
   // 0.9.4.143: a scan that re-analyzed files may have dropped stored pairs.
   // Reload the stored set once (silently) so the view reflects the corrected
   // index; the scan summary/status and the selection/sort are preserved.
@@ -2514,6 +2665,10 @@ void MainWindow::scanFinished(QString msg) {
 }
 void MainWindow::scanFailed(QString msg) {
   scanLog(QString("failed %1").arg(msg));
+  recoveryScan_ = false;
+  recoveryRequested_ = false;
+  recoveryTargetImages_.clear();
+  recoveryTargetVideos_.clear();
   holdViewDuringScan_ = false; // 0.9.4.142: the scan ended abnormally
   // A failed load-only or re-verify request is not a scan failure: clear that
   // state and report it without the scan-failure machinery.
@@ -5458,6 +5613,12 @@ void MainWindow::configureMonitor() {
   fastRescan->setChecked(QSettings().value("ui/fastRescan", false).toBool());
   fastRescan->setToolTip(trStr(lang(), "fastRescanTip"));
   generalLay->addWidget(fastRescan);
+  // 0.9.4.201: broken image/video recovery recommendation (default ON).
+  auto* recoverBroken = new QCheckBox(trStr(lang(), "recoverBroken"), generalTab);
+  recoverBroken->setObjectName("recoverBrokenBox"); // automation hook
+  recoverBroken->setChecked(QSettings().value("ui/recoverBroken", true).toBool());
+  recoverBroken->setToolTip(trStr(lang(), "recoverBrokenTip"));
+  generalLay->addWidget(recoverBroken);
   generalLay->addStretch(1);
   tabs->addTab(generalTab, trStr(lang(), "general"));
   auto* monTab = new QWidget(tabs);
@@ -5676,6 +5837,7 @@ void MainWindow::configureMonitor() {
   if (backend_) backend_->updateResourcePolicy(currentExecPolicy());
   st.setValue("ui/analyzeMode", analyzeModeBox->currentIndex());
   st.setValue("ui/fastRescan", fastRescan->isChecked());
+  st.setValue("ui/recoverBroken", recoverBroken->isChecked());
   // 0.9.4.156 (V workstream): Video tab snapshot. Spin boxes self-clamp to
   // their ranges, so stored values are always valid on the next read.
   st.setValue("video/mode", videoModeBox->currentIndex());
