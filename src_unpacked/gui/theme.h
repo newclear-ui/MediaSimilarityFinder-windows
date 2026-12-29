@@ -506,6 +506,10 @@ inline Palette paletteFor(ColorTheme theme) {
   }
 }
 
+inline bool isDarkPalette(const Palette& p) {
+  return relativeLuminance(p.surface) < 0.4;
+}
+
 inline QString colorThemeId(ColorTheme theme) {
   switch (theme) {
   case ColorTheme::Indigo: return QStringLiteral("indigo");
@@ -588,7 +592,7 @@ QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QAbstractSpinBox:focus { borde
 QLineEdit:disabled, QComboBox:disabled, QSpinBox:disabled { color:@textDisabled; background:@surfaceHover; }
 QComboBox::drop-down { border:none; width:22px; subcontrol-origin:padding; subcontrol-position:center right; }
 QComboBox::down-arrow { image:url(:/icons/chevron-down.png); width:12px; height:12px; }
-QComboBox QAbstractItemView { background:@surface; border:1px solid @border; border-radius:@radiusControl; padding:4px; outline:0; selection-background-color:@accentSoft; selection-color:@selectionInactiveText; }
+QComboBox QAbstractItemView { background:@surface; color:@text; border:1px solid @border; border-radius:@radiusControl; padding:4px; outline:0; selection-background-color:@accentSoft; selection-color:@selectionInactiveText; }
 QCheckBox { color:@textBody; spacing:8px; }
 QCheckBox:focus { color:@accentText; }
 QCheckBox::indicator { width:18px; height:18px; border:1px solid @borderInput; border-radius:5px; background:@surface; }
@@ -598,7 +602,10 @@ QTabWidget::pane { border:none; background:transparent; }
 QTabBar::tab { background:transparent; color:@textMuted; padding:6px 12px; margin-right:3px; border-radius:@radiusControl; font-weight:500; }
 QTabBar::tab:selected { background:@accentSoft; color:@accentText; font-weight:600; }
 QTabBar::tab:hover:!selected { background:@surfaceHover; color:@textBody; }
-QTreeWidget, QListWidget { background:@surface; border:none; outline:0; }
+QTreeWidget, QListWidget, QTreeView, QListView, QTableView, QTableWidget {
+  background:@surface; color:@text; border:none; outline:0;
+}
+QTreeWidget::item, QListWidget::item { color:@text; }
 QTreeWidget::item:hover, QListWidget::item:hover { background:@surfaceMuted; }
 QTreeWidget::item:selected, QListWidget::item:selected { background:@accent; color:@onAccent; }
 QTreeWidget::item:selected:!active, QListWidget::item:selected:!active { background:@selectionInactiveBg; color:@selectionInactiveText; }
@@ -616,7 +623,7 @@ QProgressBar { background:@divider; border:none; border-radius:5px; color:@textB
 QProgressBar::chunk { background:@accent; border-radius:5px; }
 QStatusBar { background:transparent; color:@textMuted; }
 QStatusBar::item { border:none; }
-QMenu { background:@surface; border:1px solid @border; border-radius:@radiusControl; padding:5px; }
+QMenu { background:@surface; color:@text; border:1px solid @border; border-radius:@radiusControl; padding:5px; }
 QMenu::item { padding:6px 20px 6px 10px; border-radius:5px; }
 QMenu::item:selected { background:@accentSoft; color:@selectionInactiveText; }
 QMenu::separator { height:1px; background:@divider; margin:4px 6px; }

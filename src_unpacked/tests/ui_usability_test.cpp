@@ -563,7 +563,7 @@ int main(int argc, char** argv) {
         const int themeCount = int(sizeof(msf::theme::kAllColorThemes) /
                                    sizeof(msf::theme::kAllColorThemes[0]));
         QSet<QString> accents;
-        bool allContrast = true, allCss = true, allIds = true;
+        bool allContrast = true, allCss = true, allIds = true, allViewText = true;
         for (int i = 0; i < themeCount; ++i) {
             const msf::theme::Palette p = msf::theme::paletteFor(themes[i]);
             accents.insert(p.accent.name());
@@ -581,13 +581,26 @@ int main(int argc, char** argv) {
             if (css.contains(QLatin1Char('@')) || !css.contains(p.accent.name()) ||
                 !css.contains(p.checkIconPath()) || css.contains(QLatin1String("#a5b4fc")))
                 allCss = false;
+            // 0.9.4.205: explorer/file item views carry explicit palette text
+            // color so dark themes cannot inherit a stale light-view palette.
+            if (!css.contains(QStringLiteral("QTreeWidget, QListWidget, QTreeView, QListView, QTableView, QTableWidget {\n"
+                                             "  background:%1; color:%2;")
+                                  .arg(p.surface.name(), p.text.name())))
+                allViewText = false;
             if (msf::theme::colorThemeId(themes[i]).isEmpty() ||
                 msf::theme::colorThemeFromString(msf::theme::colorThemeId(themes[i])) != themes[i])
                 allIds = false;
         }
         check(allContrast, "color themes: all 8 themes keep text/selection/button contrast >= 4.5:1");
         check(allCss, "color themes: stylesheets resolve tokens and embed accent + check icon");
+        check(allViewText, "color themes: explorer/file item views set explicit palette text color");
         check(accents.size() == themeCount, "color themes: all 8 themes have distinct accent colors");
+        check(msf::theme::isDarkPalette(msf::theme::paletteFor(msf::theme::ColorTheme::MidnightDark)) &&
+              msf::theme::isDarkPalette(msf::theme::paletteFor(msf::theme::ColorTheme::GitHubDark)) &&
+              !msf::theme::isDarkPalette(msf::theme::paletteFor(msf::theme::ColorTheme::Indigo)) &&
+              !msf::theme::isDarkPalette(msf::theme::paletteFor(msf::theme::ColorTheme::Tangerine)) &&
+              !msf::theme::isDarkPalette(msf::theme::paletteFor(msf::theme::ColorTheme::SystemSync)),
+              "title bar theme: only Midnight/GitHub dark palettes enable the dark frame");
         check(allIds && msf::theme::colorThemeFromString("bogus") == msf::theme::ColorTheme::Indigo,
               "color themes: ids round-trip and unknown ids fall back to Indigo");
         check(msf::theme::paletteFor(msf::theme::ColorTheme::Tangerine).prefersDarkCheck() &&

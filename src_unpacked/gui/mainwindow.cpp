@@ -109,13 +109,54 @@
 #include <exdisp.h>
 #include <thumbcache.h>
 #include <winerror.h>
+#include <dwmapi.h>
 #include <psapi.h> // process CPU%/working set for the live summary
 #ifdef _MSC_VER
 #pragma comment(lib, "shell32.lib")
 #pragma comment(lib, "ole32.lib")
 #pragma comment(lib, "psapi.lib")
 #pragma comment(lib, "uuid.lib")
+#pragma comment(lib, "dwmapi.lib")
 #endif
+#endif
+
+#ifdef _WIN32
+namespace {
+// 0.9.4.205: native window frame (title bar) theming via DWM. Windows 11 uses
+// the caption/text/border color attributes; Windows 10 falls back to the
+// immersive dark-mode flag. Unsupported attributes simply return an error.
+constexpr DWORD kDwmwaUseImmersiveDarkMode = 20;
+constexpr DWORD kDwmwaBorderColor = 34;
+constexpr DWORD kDwmwaCaptionColor = 35;
+constexpr DWORD kDwmwaTextColor = 36;
+constexpr DWORD kDwmColorDefault = 0xFFFFFFFFu;
+inline COLORREF toColorRef(const QColor& c) { return RGB(c.red(), c.green(), c.blue()); }
+void applyNativeWindowFrame(QWidget* widget, bool dark, const QColor& caption,
+                            const QColor& text, const QColor& border) {
+  if (!widget || !widget->isWindow()) return;
+  const HWND hwnd = reinterpret_cast<HWND>(widget->winId());
+  if (!hwnd) return;
+  const BOOL darkMode = dark ? TRUE : FALSE;
+  if (FAILED(DwmSetWindowAttribute(hwnd, kDwmwaUseImmersiveDarkMode, &darkMode,
+                                   sizeof(darkMode))))
+    DwmSetWindowAttribute(hwnd, 19, &darkMode, sizeof(darkMode)); // pre-20H1 builds
+  const COLORREF cap = toColorRef(caption), txt = toColorRef(text), bd = toColorRef(border);
+  DwmSetWindowAttribute(hwnd, kDwmwaCaptionColor, &cap, sizeof(cap));
+  DwmSetWindowAttribute(hwnd, kDwmwaTextColor, &txt, sizeof(txt));
+  DwmSetWindowAttribute(hwnd, kDwmwaBorderColor, &bd, sizeof(bd));
+}
+void resetNativeWindowFrame(QWidget* widget) {
+  if (!widget || !widget->isWindow()) return;
+  const HWND hwnd = reinterpret_cast<HWND>(widget->winId());
+  if (!hwnd) return;
+  const BOOL darkMode = FALSE;
+  DwmSetWindowAttribute(hwnd, kDwmwaUseImmersiveDarkMode, &darkMode, sizeof(darkMode));
+  const DWORD def = kDwmColorDefault;
+  DwmSetWindowAttribute(hwnd, kDwmwaCaptionColor, &def, sizeof(def));
+  DwmSetWindowAttribute(hwnd, kDwmwaTextColor, &def, sizeof(def));
+  DwmSetWindowAttribute(hwnd, kDwmwaBorderColor, &def, sizeof(def));
+}
+}  // namespace
 #endif
 
 // ------------------------------------------------------------ language table
@@ -834,6 +875,10 @@ MainWindow::MainWindow(QWidget* p, BackendClient* backend) : QMainWindow(p) {
   colorTheme_ = msf::theme::colorThemeFromString(
       QSettings().value("ui/colorTheme", "indigo").toString());
   themePalette_ = msf::theme::paletteFor(colorTheme_);
+  // 0.9.4.205: catch QEvent::Show for top-level windows/dialogs to theme their
+  // native title bars with the active palette.
+  if (auto* app = qobject_cast<QApplication*>(QCoreApplication::instance()))
+    app->installEventFilter(this);
   buildUi();
   applyTheme();
   applyStaticTexts();
@@ -1643,6 +1688,25 @@ void MainWindow::applyTheme() {
   themePalette_ = msf::theme::paletteFor(colorTheme_);
   app->setStyleSheet(modernUi_ ? msf::theme::modernThemeStyleSheet(themePalette_) : QString());
   app->setPalette(modernUi_ ? msf::theme::modernThemePalette(classicPalette, themePalette_) : classicPalette);
+#ifdef _WIN32
+  // 0.9.4.205: theme the native title bar (and visible dialogs) with the
+  // active palette. Dark themes use immersive dark mode + dark caption; light
+  // themes use the palette surface/text/border. Classic restores defaults.
+  if (modernUi_) {
+    const bool darkFrame = msf::theme::isDarkPalette(themePalette_);
+    applyNativeWindowFrame(this, darkFrame, themePalette_.surface,
+                           themePalette_.text, themePalette_.border);
+    for (QWidget* tw : QApplication::topLevelWidgets()) {
+      if (tw && tw != this && tw->isVisible() && tw->isWindow())
+        applyNativeWindowFrame(tw, darkFrame, themePalette_.surface,
+                               themePalette_.text, themePalette_.border);
+    }
+  } else {
+    resetNativeWindowFrame(this);
+    for (QWidget* tw : QApplication::topLevelWidgets())
+      if (tw && tw != this && tw->isWindow()) resetNativeWindowFrame(tw);
+  }
+#endif
   if (auto* cw = centralWidget()) {
     if (auto* lay = qobject_cast<QVBoxLayout*>(cw->layout())) {
       const int m = modernUi_ ? 8 : 6;
@@ -2953,6 +3017,20 @@ void MainWindow::clampCpuDigitSelection() {
 }
 
 bool MainWindow::eventFilter(QObject* watched, QEvent* ev) {
+#ifdef _WIN32
+  // 0.9.4.205: apply the active Modern palette (or Classic default reset) to
+  // the native title bar of any top-level window/dialog when it is shown.
+  if (ev && ev->type() == QEvent::Show && watched && watched->isWidgetType()) {
+    auto* shown = static_cast<QWidget*>(watched);
+    if (shown->isWindow()) {
+      if (modernUi_)
+        applyNativeWindowFrame(shown, msf::theme::isDarkPalette(themePalette_),
+                               themePalette_.surface, themePalette_.text, themePalette_.border);
+      else
+        resetNativeWindowFrame(shown);
+    }
+  }
+#endif
   // Ctrl+A inside the CPU box selects the digits only, never prefix/suffix.
   if (cpu_ && watched == cpu_->findChild<QLineEdit*>() && ev->type() == QEvent::KeyPress) {    const auto* k = static_cast<QKeyEvent*>(ev);
     if (k->matches(QKeySequence::SelectAll)) {
