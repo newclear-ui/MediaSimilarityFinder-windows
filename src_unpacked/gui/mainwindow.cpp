@@ -12,6 +12,7 @@
 #include <QAbstractItemView>
 #include <QActionGroup>
 #include <QApplication>
+#include <QByteArray>
 #include <QMetaType>
 #include <QCheckBox>
 #include <QClipboard>
@@ -209,6 +210,17 @@ QString trStr(UiLang lang, const char* key) {
   if (!std::strcmp(key,"themeModern")) return S("모던 (새 디자인)","Modern (new design)");
   if (!std::strcmp(key,"themeClassic")) return S("클래식 (기존 UI)","Classic (original UI)");
   if (!std::strcmp(key,"uiThemeTip")) return S("새 모던 UI와 기존 클래식 UI를 전환합니다. 클래식은 기존 화면과 배치를 그대로 유지합니다.","Switch between the new Modern UI and the original Classic UI. Classic keeps the previous layout and styling.");
+  // 0.9.4.204: Modern color themes (Classic ignores the selection).
+  if (!std::strcmp(key,"uiColorTheme")) return S("색상 테마","Color theme");
+  if (!std::strcmp(key,"uiColorThemeTip")) return S("Modern UI의 색상 테마를 선택합니다. '시스템 연동'은 Windows 강조색을 따라갑니다. Classic UI에는 적용되지 않습니다.","Choose the Modern UI color theme. 'System Sync' follows the Windows accent color. Classic UI is not affected.");
+  if (!std::strcmp(key,"themeNameIndigo")) return S("Indigo (기본값)","Indigo (default)");
+  if (!std::strcmp(key,"themeNameSystem")) return S("시스템 연동 (Windows 강조색)","System Sync (Windows accent)");
+  if (!std::strcmp(key,"themeNameMidnight")) return S("미드나이트 다크","Midnight Dark");
+  if (!std::strcmp(key,"themeNameTangerine")) return S("탠저린","Tangerine");
+  if (!std::strcmp(key,"themeNameEmerald")) return S("에메랄드","Emerald");
+  if (!std::strcmp(key,"themeNameChili")) return S("칠리","Chili");
+  if (!std::strcmp(key,"themeNameGithub")) return S("GitHub 다크","GitHub Dark");
+  if (!std::strcmp(key,"themeNameVsPurple")) return S("VS 퍼플","VS Purple");
   if (!std::strcmp(key,"explorer")) return S("탐색기","Explorer");
   if (!std::strcmp(key,"favorites")) return S("즐겨찾기","Favorites");
   if (!std::strcmp(key,"desktop")) return S("바탕 화면","Desktop");
@@ -818,6 +830,10 @@ MainWindow::MainWindow(QWidget* p, BackendClient* backend) : QMainWindow(p) {
   // 0.9.4.186: Modern is the new default appearance; Classic preserves the
   // previous native look and remains selectable in Settings > General.
   modernUi_ = QSettings().value("ui/theme", "modern").toString() != "classic";
+  // 0.9.4.204: Modern color theme (Classic ignores it; its look is unchanged).
+  colorTheme_ = msf::theme::colorThemeFromString(
+      QSettings().value("ui/colorTheme", "indigo").toString());
+  themePalette_ = msf::theme::paletteFor(colorTheme_);
   buildUi();
   applyTheme();
   applyStaticTexts();
@@ -1583,6 +1599,28 @@ void MainWindow::buildRight(QWidget* w) {
   lay->addWidget(detailTabs_, 2);
 }
 
+// 0.9.4.204: System Sync tracks the live Windows accent. WM_SETTINGCHANGE is
+// broadcast when the user changes accent/theme settings; re-read the accent
+// and re-apply only when it actually changed (other settings changes are
+// ignored). The re-apply is queued so the native message returns immediately.
+bool MainWindow::nativeEvent(const QByteArray& eventType, void* message, qintptr* result) {
+#ifdef _WIN32
+  if (message && (eventType == "windows_generic_MSG" || eventType == "windows_dispatcher_MSG")) {
+    const MSG* msg = static_cast<const MSG*>(message);
+    if (msg->message == WM_SETTINGCHANGE && modernUi_ &&
+        colorTheme_ == msf::theme::ColorTheme::SystemSync) {
+      const QColor now = msf::theme::windowsSystemAccent();
+      if (now.isValid() && now.name() != themePalette_.accent.name()) {
+        QTimer::singleShot(0, this, [this]() {
+          if (modernUi_ && colorTheme_ == msf::theme::ColorTheme::SystemSync) applyTheme();
+        });
+      }
+    }
+  }
+#endif
+  return QMainWindow::nativeEvent(eventType, message, result);
+}
+
 // 0.9.4.186: apply the selected appearance. Modern adds a palette + app style
 // sheet card layout; Classic restores the exact previous native styles,
 // margins, selection colors and splitter handle width. The same widgets and
@@ -1600,8 +1638,11 @@ void MainWindow::applyTheme() {
   // restores the original captured application font unchanged. Set the font
   // before the stylesheet so a fresh style polish captures the tnum font.
   app->setFont(withTabularNumerals(classicFont, modernUi_));
-  app->setStyleSheet(modernUi_ ? modernThemeStyleSheet() : QString());
-  app->setPalette(modernUi_ ? modernThemePalette(classicPalette) : classicPalette);
+  // 0.9.4.204: resolve the Modern color palette on every apply so System Sync
+  // picks up the live Windows accent.
+  themePalette_ = msf::theme::paletteFor(colorTheme_);
+  app->setStyleSheet(modernUi_ ? msf::theme::modernThemeStyleSheet(themePalette_) : QString());
+  app->setPalette(modernUi_ ? msf::theme::modernThemePalette(classicPalette, themePalette_) : classicPalette);
   if (auto* cw = centralWidget()) {
     if (auto* lay = qobject_cast<QVBoxLayout*>(cw->layout())) {
       const int m = modernUi_ ? 8 : 6;
@@ -1620,31 +1661,33 @@ void MainWindow::applyTheme() {
       pane->layout()->setSpacing(modernUi_ ? 6 : 6);
     }
   }
-  auto setLabelStyle = [&](const char* name, const char* modernCss, const char* classicCss) {
+  auto setLabelStyle = [&](const char* name, const QString& modernCss, const char* classicCss) {
     if (auto* lb = findChild<QLabel*>(QString::fromLatin1(name)))
-      lb->setStyleSheet(QString::fromLatin1(modernUi_ ? modernCss : classicCss));
+      lb->setStyleSheet(modernUi_ ? modernCss : QString::fromLatin1(classicCss));
   };
-  setLabelStyle("leftTitle", "color:#1e293b;font-size:15px;font-weight:600;", "font-weight:bold;");
-  setLabelStyle("sumTitle", "color:#64748b;font-size:11px;font-weight:600;padding-top:6px;", "font-weight:bold;");
+  const QString titleStyle = QStringLiteral("color:%1;font-size:15px;font-weight:600;").arg(themePalette_.textHeading.name());
+  setLabelStyle("leftTitle", titleStyle, "font-weight:bold;");
+  setLabelStyle("sumTitle", QStringLiteral("color:%1;font-size:11px;font-weight:600;padding-top:6px;").arg(themePalette_.textMuted.name()), "font-weight:bold;");
   if (groupTitle_) groupTitle_->setStyleSheet(modernUi_
-      ? QStringLiteral("color:#1e293b;font-size:14px;font-weight:600;")
+      ? QStringLiteral("color:%1;font-size:14px;font-weight:600;").arg(themePalette_.textHeading.name())
       : QStringLiteral("font-weight:bold;"));
   if (detailTitle_) detailTitle_->setStyleSheet(modernUi_
-      ? QStringLiteral("color:#0f172a;font-size:15px;font-weight:600;")
+      ? QStringLiteral("color:%1;font-size:15px;font-weight:600;").arg(themePalette_.textStrong.name())
       : QStringLiteral("font-weight:bold;font-size:14px;"));
   if (detailSim_) detailSim_->setStyleSheet(modernUi_
-      ? QStringLiteral("color:#4f46e5;font-weight:600;")
+      ? QStringLiteral("color:%1;font-weight:600;").arg(themePalette_.accentText.name())
       : QStringLiteral("color:#2f855a;font-weight:bold;"));
   if (preview_) preview_->setStyleSheet(modernUi_
-      ? QStringLiteral("border:1px solid #dfe5ee;border-radius:10px;background:#f8fafc;")
+      ? QStringLiteral("border:1px solid %1;border-radius:10px;background:%2;")
+            .arg(themePalette_.border.name(), themePalette_.surfaceMuted.name())
       : QStringLiteral("border:1px solid #ccc;border-radius:6px;background:#f5f5f5;"));
   if (toolBar_) toolBar_->setStyleSheet(modernUi_ ? QString()
       : QStringLiteral("QToolBar::separator { background-color: #8c8c8c; width: 2px; margin-top: 6px; margin-bottom: 6px; }"));
   if (fileBar_) fileBar_->setStyleSheet(modernUi_ ? QString()
       : QStringLiteral("QToolBar::separator { background-color: #8c8c8c; width: 1px; margin-top: 6px; margin-bottom: 6px; }"));
-  applySelectionStyle(imgTree_, modernUi_); applySelectionStyle(imgGrid_, modernUi_);
-  applySelectionStyle(vidTree_, modernUi_); applySelectionStyle(vidGrid_, modernUi_);
-  applySelectionStyle(grid_, modernUi_); applySelectionStyle(list_, modernUi_);
+  msf::theme::applySelectionStyle(imgTree_, modernUi_, themePalette_); msf::theme::applySelectionStyle(imgGrid_, modernUi_, themePalette_);
+  msf::theme::applySelectionStyle(vidTree_, modernUi_, themePalette_); msf::theme::applySelectionStyle(vidGrid_, modernUi_, themePalette_);
+  msf::theme::applySelectionStyle(grid_, modernUi_, themePalette_); msf::theme::applySelectionStyle(list_, modernUi_, themePalette_);
   applyToolbarPresentation();
   updateGpuLabel();
   updateHwLabel();
@@ -1657,11 +1700,10 @@ void MainWindow::applyTheme() {
 void MainWindow::applyToolbarPresentation() {
   if (!scan_ || !pause_ || !cancel_ || !monBtn_ || !logBtn_ || !testBtn_ || !utilBtn_) return;
   const UiLang l = lang();
-  const QColor white(0xff, 0xff, 0xff);
-  const QColor body = msf::theme::color(msf::theme::kTextBody);
-  const QColor accentText = msf::theme::color(msf::theme::kAccentText);
-  const QColor muted = msf::theme::color(msf::theme::kTextMuted);
-  const QColor error = msf::theme::color(msf::theme::kError);
+  const QColor body = themePalette_.textBody;
+  const QColor accentText = themePalette_.accentText;
+  const QColor muted = themePalette_.textMuted;
+  const QColor error = themePalette_.error;
   auto setIcon = [](QAbstractButton* b, msf::icons::Kind k, const QColor& c, int px = 16) {
     if (!b) return;
     b->setIcon(msf::icons::make(k, c));
@@ -1671,7 +1713,7 @@ void MainWindow::applyToolbarPresentation() {
 
   if (modernUi_) {
     scan_->setText(trStr(l, "start"));
-    setIcon(scan_, msf::icons::Kind::Play, white);
+    setIcon(scan_, msf::icons::Kind::Play, themePalette_.onAccent);
     pause_->setText(scanPaused_ ? trStr(l, "resume") : trStr(l, "pause"));
     setIcon(pause_, scanPaused_ ? msf::icons::Kind::Play : msf::icons::Kind::Pause,
             scanPaused_ ? accentText : body);
@@ -3018,7 +3060,7 @@ void MainWindow::retextLoadSplit(UiLang l) {
   if (modernUi_) {
     loadSplitLoadAct_->setText(trStr(l, "load"));
     loadSplitReverifyAct_->setText(trStr(l, "reverify"));
-    const QColor c = msf::theme::color(msf::theme::kTextBody);
+    const QColor c = themePalette_.textBody;
     loadSplitLoadAct_->setIcon(msf::icons::make(msf::icons::Kind::FolderOpen, c));
     loadSplitReverifyAct_->setIcon(msf::icons::make(msf::icons::Kind::ShieldCheck, c));
   } else {
@@ -4450,8 +4492,8 @@ void MainWindow::setViewMode(int i) {
   zoom_->setEnabled(i == 0);
   // 0.9.4.200: reflect the checked toggle in the Modern icon colour.
   if (modernUi_ && viewGrid_ && viewList_) {
-    const QColor accentText = msf::theme::color(msf::theme::kAccentText);
-    const QColor muted = msf::theme::color(msf::theme::kTextMuted);
+    const QColor accentText = themePalette_.accentText;
+    const QColor muted = themePalette_.textMuted;
     viewGrid_->setIcon(msf::icons::make(msf::icons::Kind::Grid, viewGrid_->isChecked() ? accentText : muted));
     viewList_->setIcon(msf::icons::make(msf::icons::Kind::List, viewList_->isChecked() ? accentText : muted));
     viewGrid_->setIconSize(QSize(16, 16));
@@ -5484,7 +5526,8 @@ void MainWindow::updateGpuLabel() {  if (!gpuLbl_) return;
   else txt = trStr(l, "gpuOff");
   gpuLbl_->setText(modernUi_ ? txt : QStringLiteral("⚡ ") + txt);
   gpuLbl_->setStyleSheet(modernUi_
-      ? (gpuOn_ && avail ? QStringLiteral("color:#059669;font-weight:600;") : QStringLiteral("color:#64748b;"))
+      ? (gpuOn_ && avail ? QStringLiteral("color:%1;font-weight:600;").arg(themePalette_.success.name())
+                         : QStringLiteral("color:%1;").arg(themePalette_.textMuted.name()))
       : (gpuOn_ && avail ? QStringLiteral("color:#2e7d32;") : QStringLiteral("color:#999;")));
 }
 // 0.9.4.170 (F-2): hardware decode status for the status bar. Shows the
@@ -5504,7 +5547,8 @@ void MainWindow::updateHwLabel() {
   else txt = trStr(l, "hwOff");
   hwLbl_->setText(modernUi_ ? txt : QString::fromUtf8("\xf0\x9f\x8e\xac ") + txt);
   hwLbl_->setStyleSheet(modernUi_
-      ? (n > 0 ? QStringLiteral("color:#059669;font-weight:600;") : QStringLiteral("color:#64748b;"))
+      ? (n > 0 ? QStringLiteral("color:%1;font-weight:600;").arg(themePalette_.success.name())
+               : QStringLiteral("color:%1;").arg(themePalette_.textMuted.name()))
       : (n > 0 ? QStringLiteral("color:#2e7d32;") : QStringLiteral("color:#999;")));
 }
   void MainWindow::showHelp() {
@@ -5544,6 +5588,30 @@ void MainWindow::configureMonitor() {
   themeBox->setToolTip(trStr(lang(), "uiThemeTip"));
   themeRow->addWidget(themeLabel); themeRow->addWidget(themeBox); themeRow->addStretch(1);
   generalLay->addLayout(themeRow);
+  // 0.9.4.204: Modern color theme selector. Classic ignores the choice (its
+  // native look is unchanged), so the combo is disabled while Classic is selected.
+  auto* colorThemeRow = new QHBoxLayout;
+  auto* colorThemeLabel = new QLabel(trStr(lang(), "uiColorTheme"), generalTab);
+  auto* colorThemeBox = new QComboBox(generalTab);
+  colorThemeBox->setObjectName("colorThemeBox");
+  const struct { const char* id; const char* key; } colorThemeItems[] = {
+      {"indigo", "themeNameIndigo"}, {"system", "themeNameSystem"},
+      {"midnight", "themeNameMidnight"}, {"tangerine", "themeNameTangerine"},
+      {"emerald", "themeNameEmerald"}, {"chili", "themeNameChili"},
+      {"github", "themeNameGithub"}, {"vs-purple", "themeNameVsPurple"}};
+  for (const auto& item : colorThemeItems)
+    colorThemeBox->addItem(trStr(lang(), item.key), QString::fromLatin1(item.id));
+  {
+    const QString saved = QSettings().value("ui/colorTheme", "indigo").toString();
+    const int idx = colorThemeBox->findData(saved);
+    colorThemeBox->setCurrentIndex(idx >= 0 ? idx : 0);
+  }
+  colorThemeBox->setToolTip(trStr(lang(), "uiColorThemeTip"));
+  colorThemeBox->setEnabled(themeBox->currentIndex() == 0);
+  connect(themeBox, &QComboBox::currentIndexChanged, colorThemeBox,
+          [colorThemeBox](int i) { colorThemeBox->setEnabled(i == 0); });
+  colorThemeRow->addWidget(colorThemeLabel); colorThemeRow->addWidget(colorThemeBox); colorThemeRow->addStretch(1);
+  generalLay->addLayout(colorThemeRow);
   // Show Detailed Logs checkbox (0.9.4.63+): toolbar checkbox visibility only,
   // telemetry wiring untouched. Stored in portable QSettings like the rest.
   auto* showLog = new QCheckBox(trStr(lang(), "showDetailLog"), generalTab);
@@ -5860,7 +5928,10 @@ void MainWindow::configureMonitor() {
   applyDetailLogVisibility();
   st.setValue("ui/language", langSel->currentData().toString());
   st.setValue("ui/theme", themeBox->currentIndex() == 1 ? "classic" : "modern");
+  const QString colorId = colorThemeBox->currentData().toString();
+  st.setValue("ui/colorTheme", colorId);
   modernUi_ = (themeBox->currentIndex() == 0);
+  colorTheme_ = msf::theme::colorThemeFromString(colorId);
   setLanguage(langSel->currentIndex());
   applyTheme();
   statusMsg_->setText(QString("%1 — %2 / %3").arg(trStr(lang(), "monSaved")).arg(watches.size()).arg(compares.size()));
@@ -5898,9 +5969,9 @@ void MainWindow::paintTestButton() {
   const bool on = testBtn_->isChecked();
   if (modernUi_) {
     testBtn_->setIcon(msf::icons::make(msf::icons::Kind::Flask,
-        on ? QColor(0xff, 0xff, 0xff) : msf::theme::color(msf::theme::kTextBody)));
+        on ? themePalette_.onAccent : themePalette_.textBody));
     testBtn_->setIconSize(QSize(16, 16));
-    testBtn_->setStyleSheet(msf::theme::modernToggleButtonStyle(on, false));
+    testBtn_->setStyleSheet(msf::theme::modernToggleButtonStyle(on, false, themePalette_));
   } else {
     testBtn_->setIcon(QIcon());
     // Classic keeps the original checked highlight and plain label.
@@ -5913,9 +5984,9 @@ void MainWindow::paintMonitorButton() {
   const bool on = monBtn_->isChecked();
   if (modernUi_) {
     monBtn_->setIcon(msf::icons::make(msf::icons::Kind::Eye,
-        on ? QColor(0xff, 0xff, 0xff) : msf::theme::color(msf::theme::kTextBody)));
+        on ? themePalette_.onSuccess : themePalette_.textBody));
     monBtn_->setIconSize(QSize(16, 16));
-    monBtn_->setStyleSheet(msf::theme::modernToggleButtonStyle(on, true));
+    monBtn_->setStyleSheet(msf::theme::modernToggleButtonStyle(on, true, themePalette_));
   } else {
     monBtn_->setIcon(QIcon());
     monBtn_->setStyleSheet(on ? QStringLiteral("background:#2e7d32; color:white; font-weight:bold;") : QString());
@@ -5926,9 +5997,9 @@ void MainWindow::paintLogButton(bool ready) {
   if (!logBtn_) return;
   if (modernUi_) {
     logBtn_->setIcon(msf::icons::make(msf::icons::Kind::FileText,
-        msf::theme::color(ready ? msf::theme::kAccentText : msf::theme::kTextDisabled)));
+        ready ? themePalette_.accentText : themePalette_.textDisabled));
     logBtn_->setIconSize(QSize(16, 16));
-    logBtn_->setStyleSheet(ready ? msf::theme::modernLogReadyStyle() : QString());
+    logBtn_->setStyleSheet(ready ? msf::theme::modernLogReadyStyle(themePalette_) : QString());
     return;
   }
   logBtn_->setIcon(QIcon());

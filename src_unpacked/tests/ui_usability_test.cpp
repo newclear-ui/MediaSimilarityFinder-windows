@@ -28,6 +28,7 @@
 #include <QProgressBar>
 #include <QRect>
 #include <QSettings>
+#include <QSet>
 #include <QSlider>
 #include <QSplitter>
 #include <QThread>
@@ -150,6 +151,29 @@ void driveThemeChoice(MainWindow& w, int index, bool* sawBox, int* fires) {
         ++n;
         if (auto* dlg = w.findChild<QDialog*>("settingsDlg")) {
             if (auto* box = dlg->findChild<QComboBox*>("themeBox")) {
+                if (sawBox) *sawBox = true;
+                box->setCurrentIndex(index);
+                dlg->accept();
+            }
+        }
+        if (n > 200) QApplication::quit();
+    });
+    poll.start();
+    if (auto* act = w.findChild<QAction*>("settingsAct")) act->trigger();
+    poll.stop();
+    if (fires) *fires = n;
+    QApplication::processEvents();
+}
+
+// 0.9.4.204: drives the settings dialog's Modern color-theme selector.
+void driveColorThemeChoice(MainWindow& w, int index, bool* sawBox, int* fires = nullptr) {
+    QTimer poll;
+    poll.setInterval(100);
+    int n = 0;
+    QObject::connect(&poll, &QTimer::timeout, [&]() {
+        ++n;
+        if (auto* dlg = w.findChild<QDialog*>("settingsDlg")) {
+            if (auto* box = dlg->findChild<QComboBox*>("colorThemeBox")) {
                 if (sawBox) *sawBox = true;
                 box->setCurrentIndex(index);
                 dlg->accept();
@@ -405,7 +429,7 @@ int main(int argc, char** argv) {
     check(qApp->styleSheet().contains("QToolButton:focus { border:2px solid #3730a3; padding:3px 7px; }"),
           "Modern tool-button focus rule changes border only");
     const QString monitorOn = msf::theme::modernToggleButtonStyle(true, true);
-    check(monitorOn.contains("#059669") && monitorOn.contains("QPushButton:hover") &&
+    check(monitorOn.contains("#047857") && monitorOn.contains("QPushButton:hover") &&
           monitorOn.contains("QPushButton:focus") && monitorOn.contains("color:#ffffff"),
           "Modern Monitor ON keeps green fill across hover/focus");
     check(msf::theme::modernToggleButtonStyle(false, true).isEmpty(),
@@ -532,6 +556,87 @@ int main(int argc, char** argv) {
           !viewGrid->icon().isNull() && viewGrid->text().isEmpty() &&
           !utilBtn->icon().isNull() && utilBtn->text().isEmpty(),
           "Modern icons/labels reapplied at runtime");
+
+    // ---- 0.9.4.204: Modern color themes (8 themes, System Sync, persistence) ----
+    {
+        const auto& themes = msf::theme::kAllColorThemes;
+        const int themeCount = int(sizeof(msf::theme::kAllColorThemes) /
+                                   sizeof(msf::theme::kAllColorThemes[0]));
+        QSet<QString> accents;
+        bool allContrast = true, allCss = true, allIds = true;
+        for (int i = 0; i < themeCount; ++i) {
+            const msf::theme::Palette p = msf::theme::paletteFor(themes[i]);
+            accents.insert(p.accent.name());
+            const auto pass = [](const QColor& fg, const QColor& bg) {
+                return msf::theme::contrastRatio(fg, bg) >= 4.5;
+            };
+            if (!(pass(p.text, p.surface) && pass(p.textBody, p.surface) &&
+                  pass(p.textMuted, p.surface) && pass(p.text, p.surfaceMuted) &&
+                  pass(p.onAccent, p.accent) && pass(p.onAccent, p.accentHover) &&
+                  pass(p.onAccent, p.accentPressed) && pass(p.accentText, p.accentSoft) &&
+                  pass(p.selectionInactiveText, p.selectionInactiveBg) &&
+                  pass(p.onSuccess, p.success) && pass(p.error, p.errorSoft)))
+                allContrast = false;
+            const QString css = msf::theme::modernThemeStyleSheet(p);
+            if (css.contains(QLatin1Char('@')) || !css.contains(p.accent.name()) ||
+                !css.contains(p.checkIconPath()) || css.contains(QLatin1String("#a5b4fc")))
+                allCss = false;
+            if (msf::theme::colorThemeId(themes[i]).isEmpty() ||
+                msf::theme::colorThemeFromString(msf::theme::colorThemeId(themes[i])) != themes[i])
+                allIds = false;
+        }
+        check(allContrast, "color themes: all 8 themes keep text/selection/button contrast >= 4.5:1");
+        check(allCss, "color themes: stylesheets resolve tokens and embed accent + check icon");
+        check(accents.size() == themeCount, "color themes: all 8 themes have distinct accent colors");
+        check(allIds && msf::theme::colorThemeFromString("bogus") == msf::theme::ColorTheme::Indigo,
+              "color themes: ids round-trip and unknown ids fall back to Indigo");
+        check(msf::theme::paletteFor(msf::theme::ColorTheme::Tangerine).prefersDarkCheck() &&
+              msf::theme::paletteFor(msf::theme::ColorTheme::MidnightDark).prefersDarkCheck() &&
+              !msf::theme::paletteFor(msf::theme::ColorTheme::Indigo).prefersDarkCheck(),
+              "color themes: bright accents switch the checkbox tick to dark");
+        const msf::theme::Palette sysBlue = msf::theme::systemSyncPalette(QColor("#0078d4"));
+        const msf::theme::Palette sysYellow = msf::theme::systemSyncPalette(QColor("#ffd600"));
+        check(sysBlue.accent.name() == QLatin1String("#0078d4") && !sysBlue.prefersDarkCheck() &&
+              msf::theme::contrastRatio(sysBlue.onAccent, sysBlue.accent) >= 4.5 &&
+              msf::theme::contrastRatio(sysBlue.accentText, sysBlue.accentSoft) >= 4.5,
+              "System Sync: #0078D4 derives white-on-accent and readable soft text");
+        check(sysYellow.prefersDarkCheck() &&
+              msf::theme::contrastRatio(sysYellow.onAccent, sysYellow.accent) >= 4.5 &&
+              msf::theme::contrastRatio(sysYellow.accentText, sysYellow.accentSoft) >= 4.5,
+              "System Sync: light accent switches to dark text/check with AA contrast");
+        check(msf::theme::windowsSystemAccent().isValid(),
+              "System Sync: live Windows accent color resolves");
+
+        bool sawColorBox = false;
+        driveColorThemeChoice(w, 6, &sawColorBox); // GitHub Dark
+        check(sawColorBox, "settings dialog exposes Modern color theme selector");
+        const msf::theme::Palette gh = msf::theme::paletteFor(msf::theme::ColorTheme::GitHubDark);
+        check(QSettings().value("ui/colorTheme").toString() == "github",
+              "color theme choice persists to QSettings");
+        check(qApp->styleSheet().contains(gh.accent.name()) &&
+              qApp->styleSheet().contains(gh.canvas.name()) &&
+              qApp->palette().color(QPalette::Window).name() == gh.canvas.name() &&
+              imgTree->styleSheet().contains(gh.accent.name()),
+              "Modern color theme applies stylesheet, palette and selection at runtime");
+        driveColorThemeChoice(w, 1, &sawColorBox); // System Sync
+        const msf::theme::Palette sysP =
+            msf::theme::paletteFor(msf::theme::ColorTheme::SystemSync);
+        check(QSettings().value("ui/colorTheme").toString() == "system" &&
+              qApp->styleSheet().contains(sysP.accent.name()) &&
+              !qApp->styleSheet().contains(QLatin1Char('@')),
+              "System Sync applies the live Windows accent stylesheet at runtime");
+        driveColorThemeChoice(w, 3, &sawColorBox); // Tangerine
+        const msf::theme::Palette tan = msf::theme::paletteFor(msf::theme::ColorTheme::Tangerine);
+        check(QSettings().value("ui/colorTheme").toString() == "tangerine" &&
+              qApp->styleSheet().contains(QStringLiteral(":/icons/check-dark.png")) &&
+              qApp->styleSheet().contains(tan.accent.name()),
+              "Tangerine theme uses the dark tick check icon and orange accent");
+        driveColorThemeChoice(w, 0, &sawColorBox); // back to default Indigo
+        check(QSettings().value("ui/colorTheme").toString() == "indigo" &&
+              qApp->styleSheet().contains(QStringLiteral("#4f46e5")) &&
+              qApp->styleSheet().contains(QStringLiteral(":/icons/check.png")),
+              "Indigo restores the default Modern accent and white check icon");
+    }
 
     // ---- 0.9.4.201: broken-file recovery dialog + handoff ----
     {

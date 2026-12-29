@@ -24,6 +24,7 @@
 #include "../src/database.h"
 #include "../src/resource_policy.h"
 #include "backend_client.h"
+#include "theme.h"
 
 // GUI execution resource strategy (user's real-search resource choice, exactly
 // one selected). This is intentionally NOT the CLI benchmark comparison mode:
@@ -287,6 +288,8 @@ private:
   // non-selectable: clamps selection and cursor into the digit range.
   void clampCpuDigitSelection();
   bool eventFilter(QObject* watched, QEvent* ev) override;
+  // 0.9.4.204: re-apply System Sync when Windows broadcasts a settings change.
+  bool nativeEvent(const QByteArray& eventType, void* message, qintptr* result) override;
   // Single gate for the scan/execution enable state. A scan in progress
   // disables starting another run, and Pause stays a scan-only control
   // (the detailed-log path has no Pause).
@@ -298,6 +301,9 @@ private:
   void paintMonitorButton(); // checked-state highlight for the Monitor toggle
   void paintLogButton(bool ready); // detailed-log button style (ready record)
   bool modernUi_ = true; // selected appearance; classic keeps the pre-.186 UI
+  // 0.9.4.204: Modern color theme (Classic ignores both; its look is unchanged).
+  msf::theme::ColorTheme colorTheme_ = msf::theme::ColorTheme::Indigo;
+  msf::theme::Palette themePalette_ = msf::theme::paletteFor(msf::theme::ColorTheme::Indigo);
   int classicSplitHandleWidth_ = 4; // restored when switching back to Classic
   void setRunning(bool);
   void updateSortEnabled(); // group-sort combo enabled only when idle on a group tab

@@ -6,7 +6,7 @@
 
 <!-- BEGIN GENERATED VERSION INDEX -->
 
-## 전체 버전 인덱스 (0.9.4.0 – 0.9.4.203)
+## 전체 버전 인덱스 (0.9.4.0 – 0.9.4.204)
 
 > `docs/build-history/` 의 각 버전 파일 제목에서 자동 생성한다. 직접 편집하지 않는다.
 > 재생성: `pwsh -NoProfile -File scripts/gen_version_index.ps1` (검사만: `-Check`).
@@ -218,6 +218,7 @@
 | [0.9.4.201](build-history/0.9.4.201.ko.md) | 깨진 이미지·동영상 복구 옵션과 추천 창, 앱 아이콘 트레이 교체, 아이콘 콘셉트 검토 |
 | [0.9.4.202](build-history/0.9.4.202.ko.md) | 작업 관리자·탐색기·창·트레이의 앱/백엔드 아이콘 통일 |
 | [0.9.4.203](build-history/0.9.4.203.ko.md) | 이미지·동영상 중복 검색용 크기 적응형 하이브리드 앱/백엔드 아이콘 |
+| [0.9.4.204](build-history/0.9.4.204.ko.md) | Modern UI 색상 테마 (Windows 강조색 System Sync·다크 포함 8종) |
 
 <!-- END GENERATED VERSION INDEX -->
 

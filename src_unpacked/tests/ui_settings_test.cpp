@@ -896,6 +896,10 @@ int main(int argc, char** argv) {
       "hwOn", "hwOff", "hwLive", "hwDecode", "hwDecodeTip",
       // 0.9.4.186: Modern/Classic appearance selector.
       "uiTheme", "themeModern", "themeClassic", "uiThemeTip",
+      // 0.9.4.204: Modern color theme selector + 8 theme names.
+      "uiColorTheme", "uiColorThemeTip",
+      "themeNameIndigo", "themeNameSystem", "themeNameMidnight", "themeNameTangerine",
+      "themeNameEmerald", "themeNameChili", "themeNameGithub", "themeNameVsPurple",
     };
     int missing = 0;
     for (const char* k : kKeys) {

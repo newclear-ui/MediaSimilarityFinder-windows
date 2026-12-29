@@ -3,6 +3,7 @@
   <qresource prefix="/icons">
     <file alias="app.ico">app.ico</file>
     <file alias="check.png">check.png</file>
+    <file alias="check-dark.png">check-dark.png</file>
     <file alias="chevron-down.png">chevron-down.png</file>
   </qresource>
 </RCC>
