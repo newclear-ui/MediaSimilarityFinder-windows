@@ -1,3 +1,5 @@
 // 0.9.4.139: Explorer / Task Manager icon for MediaSimilarityFinder.exe.
 // The bitmap is a multi-size .ico (16/24/32/48/64/128/256, PNG-compressed).
+// 0.9.4.203: size-adaptive hybrid art (16/24/32 split photo|video film frame,
+// 48+ overlapping photo + film cards with match badge).
 IDI_APPICON ICON "app.ico"

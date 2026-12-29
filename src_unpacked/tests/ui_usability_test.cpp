@@ -18,6 +18,7 @@
 #include <QFile>
 #include <QFont>
 #include <QIcon>
+#include <QImage>
 #include <QLabel>
 #include <QLayout>
 #include <QLineEdit>
@@ -433,6 +434,35 @@ int main(int argc, char** argv) {
               "app.ico/backend.ico are byte-identical (unified Explorer/Task Manager icon)");
         check(!appPngBytes.isEmpty() && appPngBytes == backendPngBytes,
               "app/backend 256px PNG icons are byte-identical");
+        // 0.9.4.203: size-adaptive hybrid ICO (7 PNG frames, exact size set).
+        const auto u16 = [&appIcoBytes](int off) -> quint16 {
+            return static_cast<quint16>(static_cast<quint8>(appIcoBytes[off])) |
+                   (static_cast<quint16>(static_cast<quint8>(appIcoBytes[off + 1])) << 8);
+        };
+        const auto u32 = [&appIcoBytes](int off) -> quint32 {
+            return static_cast<quint32>(static_cast<quint8>(appIcoBytes[off])) |
+                   (static_cast<quint32>(static_cast<quint8>(appIcoBytes[off + 1])) << 8) |
+                   (static_cast<quint32>(static_cast<quint8>(appIcoBytes[off + 2])) << 16) |
+                   (static_cast<quint32>(static_cast<quint8>(appIcoBytes[off + 3])) << 24);
+        };
+        bool icoValid = appIcoBytes.size() >= 6 && u16(0) == 0 && u16(2) == 1 && u16(4) == 7;
+        QList<int> icoSizes;
+        if (icoValid) {
+            for (int i = 0; i < 7; ++i) {
+                const int off = 6 + 16 * i;
+                const int frameDim = static_cast<quint8>(appIcoBytes[off]);
+                icoSizes.append(frameDim == 0 ? 256 : frameDim);
+                const quint32 len = u32(off + 8);
+                const quint32 dataOff = u32(off + 12);
+                if (len < 8 || dataOff + len > static_cast<quint32>(appIcoBytes.size()) ||
+                    appIcoBytes.mid(static_cast<int>(dataOff), 4) != QByteArray("\x89PNG", 4)) {
+                    icoValid = false;
+                }
+            }
+        }
+        check(icoValid, "app.ico is a 7-frame PNG-compressed icon");
+        check(icoSizes == QList<int>({16, 24, 32, 48, 64, 128, 256}),
+              "app.ico carries the exact 16/24/32/48/64/128/256 hybrid size set");
     }
     if (toolBar && scanBtn && pauseBtn && cancelBtn) {
         auto rectIn = [&](QWidget* c) -> QRect {
