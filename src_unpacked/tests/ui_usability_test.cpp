@@ -15,6 +15,7 @@
 #include <QDialogButtonBox>
 #include <QElapsedTimer>
 #include <QEventLoop>
+#include <QFile>
 #include <QFont>
 #include <QIcon>
 #include <QLabel>
@@ -418,6 +419,21 @@ int main(int argc, char** argv) {
     const QIcon appIcon(QStringLiteral(":/icons/app.ico"));
     check(!appIcon.isNull() && !appIcon.pixmap(256, 256).isNull(),
           "modern app icon resource is embedded");
+    // 0.9.4.202: app and backend executable/asset icons are unified.
+    {
+        const auto readAll = [](const char* name) {
+            QFile f(QString::fromUtf8(MSF_RESOURCE_DIR "/") + QString::fromLatin1(name));
+            return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
+        };
+        const QByteArray appIcoBytes = readAll("app.ico");
+        const QByteArray backendIcoBytes = readAll("backend.ico");
+        const QByteArray appPngBytes = readAll("app-icon-256.png");
+        const QByteArray backendPngBytes = readAll("backend-icon-256.png");
+        check(!appIcoBytes.isEmpty() && appIcoBytes == backendIcoBytes,
+              "app.ico/backend.ico are byte-identical (unified Explorer/Task Manager icon)");
+        check(!appPngBytes.isEmpty() && appPngBytes == backendPngBytes,
+              "app/backend 256px PNG icons are byte-identical");
+    }
     if (toolBar && scanBtn && pauseBtn && cancelBtn) {
         auto rectIn = [&](QWidget* c) -> QRect {
             return c ? QRect(c->mapTo(toolBar, QPoint(0, 0)), c->size()) : QRect();

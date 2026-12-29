@@ -1,5 +1,5 @@
 ﻿cmake_minimum_required(VERSION 3.20)
-project(MediaSimilarityFinder VERSION 0.9.4.201 LANGUAGES CXX)
+project(MediaSimilarityFinder VERSION 0.9.4.202 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
@@ -911,6 +911,8 @@ if(MSF_BUILD_GUI)
       set_target_properties(msf_ui_usability_test PROPERTIES AUTORCC ON)
       target_link_libraries(msf_ui_usability_test PRIVATE msf_core Qt6::Widgets)
       target_include_directories(msf_ui_usability_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/gui)
+      # 0.9.4.202: app/backend icon unification check reads the shared asset files.
+      target_compile_definitions(msf_ui_usability_test PRIVATE MSF_RESOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/resources")
       add_test(NAME ui_usability_test COMMAND msf_ui_usability_test)
       # 0.9.4.62 crash diagnostics: Qt message file sink plus scan-worker
       # catch-all (non-standard exceptions become failed(), not terminate).
