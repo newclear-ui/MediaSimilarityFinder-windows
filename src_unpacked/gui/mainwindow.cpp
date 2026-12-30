@@ -316,10 +316,11 @@ QString trStr(UiLang lang, const char* key) {
   if (!std::strcmp(key,"scanHere")) return S("이 폴더로 검색","Scan this folder");
   if (!std::strcmp(key,"browse")) return S("찾아보기…","Browse…");
   if (!std::strcmp(key,"ignoredHint")) return S("무시된 파일은 검색 결과에서 제외됩니다 (다음 검색부터 적용).","Ignored files are excluded from results (applies from next scan).");
-  if (!std::strcmp(key,"viewXL")) return S("아주 큰 아이콘","Extra large icons");
-  if (!std::strcmp(key,"viewL")) return S("큰 아이콘","Large icons");
-  if (!std::strcmp(key,"viewM")) return S("보통 아이콘","Medium icons");
-  if (!std::strcmp(key,"viewS")) return S("작은 아이콘","Small icons");
+  // 0.9.4.206: three photo view sizes (보통/크게/아주 크게). The old small (32px)
+  // level was dropped: its text-pinned cells gave the same columns as medium.
+  if (!std::strcmp(key,"viewXL")) return S("아주 크게 보기","Extra large view");
+  if (!std::strcmp(key,"viewL")) return S("크게 보기","Large view");
+  if (!std::strcmp(key,"viewM")) return S("보통 보기","Medium view");
   // viewGrid pairs with viewList: the two QToolButton toggles above the file
   // view (the check-mark glyph and the rows glyph). viewList was already
   // defined, viewGrid was not, so the toggle's tooltip showed the raw key.
@@ -1405,6 +1406,23 @@ public:
   }
 };
 
+// 0.9.4.206: read the saved middle-pane view and migrate the legacy 7-entry
+// indices once (old 3 Small -> 2 Medium; 4 List -> 3; 5 Details -> 4;
+// 6 Tiles -> 5). New schema stores ui/groupViewSchema=2.
+static int readGroupViewSetting() {
+  QSettings st;
+  int v = st.value("ui/groupView", 0).toInt();
+  if (st.value("ui/groupViewSchema", 1).toInt() < 2) {
+    if (v == 3) v = 2;
+    else if (v == 4) v = 3;
+    else if (v == 5) v = 4;
+    else if (v == 6) v = 5;
+    st.setValue("ui/groupView", v);
+    st.setValue("ui/groupViewSchema", 2);
+  }
+  return std::clamp(v, 0, 5);
+}
+
 void MainWindow::buildMiddle(QWidget* w) {
   auto* lay = new QVBoxLayout(w); lay->setContentsMargins(0, 0, 0, 0);
   groupTitle_ = new QLabel(w); groupTitle_->setStyleSheet("font-weight:bold;");
@@ -1424,8 +1442,10 @@ void MainWindow::buildMiddle(QWidget* w) {
   viewBox_->setObjectName("viewBox"); // automation hook, see folder_
   viewBox_->setMinimumHeight(30);
   {
-    const char* vkeys[7] = {"viewXL", "viewL", "viewM", "viewS", "viewList", "viewDetails", "viewTiles"};
-    for (int i = 0; i < 7; ++i) viewBox_->addItem(trStr(lang(), vkeys[i]));
+    // 0.9.4.206: three photo-size levels (extra large 200 / large 128 / medium 64)
+    // followed by the non-photo views. Old saved indices migrate via readGroupViewSetting().
+    const char* vkeys[6] = {"viewXL", "viewL", "viewM", "viewList", "viewDetails", "viewTiles"};
+    for (int i = 0; i < 6; ++i) viewBox_->addItem(trStr(lang(), vkeys[i]));
   }
   connect(viewBox_, qOverload<int>(&QComboBox::currentIndexChanged), this, [this](int i) { groupViewChanged(i); });
   groupSearch_ = new QLineEdit(w); groupSearch_->setClearButtonEnabled(true);
@@ -1512,7 +1532,7 @@ void MainWindow::buildMiddle(QWidget* w) {
   foot->addWidget(groupFoot_, 1);
   lay->addLayout(foot);
   updateIgnoreTab();
-  groupViewChanged(QSettings().value("ui/groupView", 0).toInt());
+  groupViewChanged(readGroupViewSetting());
   onMidTabChanged(0);
 }
 
@@ -1905,11 +1925,11 @@ void MainWindow::applyStaticTexts() {
   }
   groupSearch_->setPlaceholderText(trStr(l, "searchGroups"));
   {
-    const char* vkeys[7] = {"viewXL", "viewL", "viewM", "viewS", "viewList", "viewDetails", "viewTiles"};
+    const char* vkeys[6] = {"viewXL", "viewL", "viewM", "viewList", "viewDetails", "viewTiles"};
     const int vcur = viewBox_ ? viewBox_->currentIndex() : 0;
     viewBox_->blockSignals(true);
     viewBox_->clear();
-    for (int i = 0; i < 7; ++i) viewBox_->addItem(trStr(l, vkeys[i]));
+    for (int i = 0; i < 6; ++i) viewBox_->addItem(trStr(l, vkeys[i]));
     viewBox_->setCurrentIndex(vcur < 0 ? 0 : vcur);
     viewBox_->blockSignals(false);
   }
@@ -3848,31 +3868,39 @@ void MainWindow::updateKindSelection() {
 }
 void MainWindow::groupViewChanged(int idx) {
   if (idx < 0) idx = 0;
-  if (idx > 6) idx = 5;
-  QSettings().setValue("ui/groupView", idx);
+  if (idx > 5) idx = 5;
+  {
+    QSettings st;
+    st.setValue("ui/groupView", idx);
+    st.setValue("ui/groupViewSchema", 2);
+  }
   if (viewBox_ && viewBox_->currentIndex() != idx) {
     viewBox_->blockSignals(true); viewBox_->setCurrentIndex(idx); viewBox_->blockSignals(false);
   }
   QTreeWidget* tree = (midTabs_ && midTabs_->currentIndex() == 1) ? vidTree_ : imgTree_;
   QListWidget* grid = (midTabs_ && midTabs_->currentIndex() == 1) ? vidGrid_ : imgGrid_;
   groupsView_ = tree; groupsList_ = grid;
-  if (idx <= 4 || idx == 6) {
-    // Grid modes: 0-3 large-to-small icons, 4 list, 6 Explorer-style tiles
-    // (large icon left, label right). A previously saved 6 (removed preview
-    // toggle) now lands on tiles instead of crashing.
+  if (idx <= 3 || idx == 5) {
+    // 0.9.4.206: photo sizes 0-2 (200/128/64), 3 list, 5 Explorer-style tiles
+    // (large icon left, label right). The old small (32px) level was removed;
+    // readGroupViewSetting() migrates a legacy 3 to medium (2).
     tree->setVisible(false); grid->setVisible(true);
-    const bool tiles = (idx == 6);
+    const bool tiles = (idx == 5);
     grid->setItemDelegate(tiles ? tileDelegate_ : defaultDelegate_);
     if (tiles) {
       grid->setViewMode(QListView::IconMode);
       grid->setIconSize(QSize(TileDelegate::kIconSide, TileDelegate::kIconSide));
       grid->setGridSize(QSize(TileDelegate::kTileW, TileDelegate::kTileH));
     } else {
-      grid->setViewMode(idx == 4 ? QListView::ListMode : QListView::IconMode);
-      static const int sizes[5] = {256, 128, 64, 32, 32};
-      grid->setIconSize(QSize(sizes[idx], sizes[idx]));
+      grid->setViewMode(idx == 3 ? QListView::ListMode : QListView::IconMode);
+      static const int sizes[3] = {200, 128, 64};
+      const int side = (idx >= 0 && idx <= 2) ? sizes[idx] : 32;
+      grid->setIconSize(QSize(side, side));
       grid->setGridSize(QSize()); // back to automatic per-item layout
     }
+    // Re-fit labels to the new width/mode before the layout pass (full text is
+    // restored for list/tiles; icon modes fit each line to the icon width).
+    refreshGroupGridText(grid);
     for (int r = 0; r < grid->count(); ++r)
       if (grid->item(r)->data(Qt::UserRole).toInt() == currentGroup_) { grid->setCurrentRow(r); break; }
     // (0.9.4.66) Delegate/size swaps must take effect immediately: force the
@@ -3946,6 +3974,59 @@ QString MainWindow::groupSig(const DupGroup& g) const {
   // the file count and best similarity capture everything the row shows.
   return QString::number(g.paths.size()) + ':' + QString::number(g.best, 'f', 1);
 }
+// 0.9.4.206: one label builder for the group tree and the middle photo grid.
+// In IconMode every line is fitted to the icon width (same contract as
+// fileGridItemText, 0.9.4.138), so the cell width follows the selected photo
+// size instead of being pinned by the widest description line. List and Tiles
+// keep the full three-line label.
+QString MainWindow::groupItemText(const QListWidget* grid, int i) {
+  if (i < 0 || i >= groups_.size()) return QString();
+  const auto& g = groups_[i];
+  const UiLang l = lang();
+  qulonglong bytes = 0;
+  for (const auto& p : g.paths) bytes += fileSizeCached(p);
+  const qulonglong pairs = (qulonglong)g.paths.size() * ((qulonglong)g.paths.size() - 1) / 2;
+  const QString full = QString("%1 %2\n%3 %4 · %5 %6 · %7%\n%8")
+      .arg(trStr(l, "group")).arg(i + 1)
+      .arg(g.paths.size()).arg(trStr(l, "files"))
+      .arg(pairs).arg(trStr(l, "pairs")).arg(g.best, 0, 'f', 1)
+      .arg(fmtSize(bytes));
+  if (!grid) return full;
+  const bool compact = grid->viewMode() != QListView::ListMode && grid->itemDelegate() != tileDelegate_;
+  if (!compact) return full;
+  const int textW = std::max(48, grid->iconSize().width());
+  const QFontMetrics fm(grid->font());
+  const auto fits = [&](const QString& s) { return !s.isEmpty() && fm.horizontalAdvance(s) <= textW; };
+  const auto elide = [&](const QString& s, Qt::TextElideMode m) { return fm.elidedText(s, m, textW); };
+  QString title = QString("%1 %2").arg(trStr(l, "group")).arg(i + 1);
+  if (!fits(title)) title = elide(title, Qt::ElideMiddle);
+  QString detail = QString("%1 %2 · %3 %4 · %5%")
+      .arg(g.paths.size()).arg(trStr(l, "files"))
+      .arg(pairs).arg(trStr(l, "pairs")).arg(g.best, 0, 'f', 1);
+  if (!fits(detail)) {
+    const QString compactFiles = QString("%1 %2 · %3%")
+        .arg(g.paths.size()).arg(trStr(l, "files")).arg(g.best, 0, 'f', 1);
+    if (fits(compactFiles)) detail = compactFiles;
+    else {
+      const QString pct = QString("%1%").arg(g.best, 0, 'f', 1);
+      detail = fits(pct) ? pct : elide(pct, Qt::ElideMiddle);
+    }
+  }
+  QString size = fmtSize(bytes);
+  if (!fits(size)) size = elide(size, Qt::ElideMiddle);
+  return title + "\n" + detail + "\n" + size;
+}
+void MainWindow::refreshGroupGridText(QListWidget* grid) {
+  if (!grid) return;
+  for (int r = 0; r < grid->count(); ++r) {
+    QListWidgetItem* item = grid->item(r);
+    if (!item) continue;
+    const int gi = item->data(Qt::UserRole).toInt();
+    if (gi < 0 || gi >= groups_.size()) continue;
+    const QString text = groupItemText(grid, gi);
+    if (item->text() != text) item->setText(text);
+  }
+}
 void MainWindow::addGroupItems(QTreeWidget* tree, QListWidget* grid, int i, int wantKind, bool syncSel) {
   (void)wantKind; // kept in the signature for the existing fill call sites
   // 0.9.4.105 (D): every row added here is part of a bulk fill; its icon is
@@ -3972,11 +4053,7 @@ void MainWindow::addGroupItems(QTreeWidget* tree, QListWidget* grid, int i, int 
   if (syncSel && i == currentGroup_) tree->setCurrentItem(it);
   const QString rep = g.paths.isEmpty() ? QString() : g.paths[0];
   auto* li = new QListWidgetItem(fileThumb(rep, grid->iconSize()),
-                                 QString("%1 %2\n%3 %4 · %5 %6 · %7%\n%8")
-                                     .arg(trStr(lang(), "group")).arg(i + 1)
-                                     .arg(g.paths.size()).arg(trStr(lang(), "files"))
-                                     .arg(pairs).arg(trStr(lang(), "pairs")).arg(g.best, 0, 'f', 1)
-                                     .arg(fmtSize(bytes)));
+                                 groupItemText(grid, i));
   li->setFlags(li->flags() | Qt::ItemIsUserCheckable);
   li->setCheckState(groupMarkState(i));
   li->setData(Qt::UserRole, i);
@@ -4256,7 +4333,7 @@ void MainWindow::activateTab(int idx) {
     groupsView_ = (idx == 1) ? vidTree_ : imgTree_;
     groupsList_ = (idx == 1) ? vidGrid_ : imgGrid_;
     refreshGroupList();
-    groupViewChanged(QSettings().value("ui/groupView", 0).toInt());
+    groupViewChanged(readGroupViewSetting());
   } else if (idx == 2) {
     updateIgnoreTab();
   }

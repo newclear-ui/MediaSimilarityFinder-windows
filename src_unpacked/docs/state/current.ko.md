@@ -3,16 +3,16 @@
 > 새 세션이 **가장 먼저** 읽는 1페이지 요약이다. 80줄 이내를 유지한다.
 > 이 문서는 요약/인덱스이며, 판정과 수치의 **원본은 아래 링크된 문서**다.
 
-- 갱신: 2026-12-29
-- 버전: **0.9.4.205**
+- 갱신: 2026-12-30
+- 버전: **0.9.4.206**
 - engine **1.5.2** / cache format **11** (출처: `BUILD_STATUS.md`)
 - DB **1.0.6** / benchmark schema **9** (출처: `src/database.h`, `docs/llms.txt`)
 - CPU CTest **146/146**, GPU CTest **147/147**
-- CI(GitHub Actions): CPU/CUDA 워크플로는 `workflow_dispatch` 전용, 마지막 실행은 0.9.4.174(각 145개, green). 현재 0.9.4.205은 로컬 CPU/GPU CTest로 검증(근거: `BUILD_STATUS.md`, `docs/build-history/0.9.4.174.ko.md` §7)
+- CI(GitHub Actions): CPU/CUDA 워크플로는 `workflow_dispatch` 전용, 마지막 실행은 0.9.4.174(각 145개, green). 현재 0.9.4.206은 로컬 CPU/GPU CTest로 검증(근거: `BUILD_STATUS.md`, `docs/build-history/0.9.4.174.ko.md` §7)
 
 ## 지금 하는 일
 
-- **0.9.4.205**: 테마별 탐색기/파일 목록 텍스트 가독성 + 네이티브 제목 표시줄 테마 — Modern QSS의 항목 뷰(`QTreeWidget/QListWidget/QTreeView/QListView/QTableView/QTableWidget`), `::item`, `QComboBox QAbstractItemView`, `QMenu`에 `color:@text` 명시(밝은/다크 테마 모두 가독); DWM `applyNativeWindowFrame()`/`resetNativeWindowFrame()`으로 제목 표시줄 캡션/텍스트/테두리와 다크 모드 적용(메인 창·대화상자·`QEvent::Show` 최상위 창), Classic은 기본값 복원. `ui_usability_test` 105 → 107 checks. engine/DB/schema/cache/판정/기본 strict 정책 불변; 속도 향상 주장 없음. 상세 `docs/build-history/0.9.4.205.ko.md`
+- **0.9.4.206**: 사진 보기 크기 3단계(보통 64 / 크게 128 / 아주 크게 200)와 아이콘 폭을 따르는 그룹 설명 — 가운데 보기 combo를 6항목(아주 크게 보기 200 / 크게 보기 128 / 보통 보기 64 / 리스트 / 자세히 / 타일)으로 정리하고 작은 아이콘(32) 제거; 아주 크게는 256→200(-21.9%)으로 QHD 150%에서 한 줄 3개(셀 226x239), `groupItemText`가 3줄 라벨을 아이콘 폭에 맞춰 축약해 128/64는 약 5/8열; 옛 `ui/groupView` 인덱스는 `ui/groupViewSchema=2`로 1회 마이그레이션. `view_mode_probe` 326→333 checks, `ui_settings_test --tr-keys` 168→167. engine/DB/schema/cache/판정/기본 strict 정책 불변; 속도 향상 주장 없음. 상세 `docs/build-history/0.9.4.206.ko.md` (`.205` 테마 텍스트/제목 표시줄 유지)
 - **0.9.4.204**: Modern UI 색상 테마 8종(Classic 불변) — `gui/theme.h`에 `ColorTheme`/`Palette`/`paletteFor()` 추가: Indigo(기본), System Sync(Windows 강조색 `HKCU\Control Panel\Colors\Hilight` 실시간 연동, `WM_SETTINGCHANGE` 갱신, AA 안전 파생 팔레트), Midnight Dark(Material 3 Dark), Tangerine(Apple systemOrange #FF9500), Emerald(Material Green 800 #2E7D32), Chili(#B91C1C), GitHub Dark(GitHub Primer Dark), VS Purple(#68217A); `onAccent`/`onSuccess` 토큰, `check-dark.png`, 팔레트 QSS/선택/토글/로그 헬퍼, Settings > General `colorThemeBox`(`ui/colorTheme`, Classic 시 비활성). `ui_usability_test` 91 → 105 checks, `ui_settings_test --tr-keys` 168 keys; `portable-release/` 갱신(Index/설정 보존). engine/DB/schema/cache/판정/기본 strict 정책 불변; 속도 향상 주장 없음. 상세 `docs/build-history/0.9.4.204.ko.md`
 - **0.9.4.203**: 이미지·동영상 중복 검색용 크기 적응형 하이브리드 아이콘 — `resources/app.ico`/`backend.ico`를 7프레임 PNG-compressed 하이브리드 ICO(16/24/32/48/64/128/256)로 교체(16/24/32px: 사진|영상 분할 필름 프레임 A3, 48px 이상: 같은 장면 사진+필름 카드+에메랄드 `=` 배지 A2); `app.ico`=`backend.ico`, 256px PNG 쌍 바이트 동일 유지; RC 주석 갱신; `ui_usability_test`에 ICO 구조 검사 추가(89 → 91 checks); `portable-release/` `.203` 스테이지로 갱신(Index/설정 보존). engine/DB/schema/cache/판정/기본 strict 정책 불변; 속도 향상 주장 없음. 상세 `docs/build-history/0.9.4.203.ko.md`
 - **0.9.4.202**: 앱/백엔드 아이콘 통일 — `resources/backend.ico`와 `resources/backend-icon-256.png`를 `app.ico`/`app-icon-256.png`와 바이트 단위로 동일하게 변경(`backend.ico`/PNG SHA-256 동일); 기존 `IDI_APPICON`/`IDI_BACKENDICON` RC 연결 유지로 GUI/Backend Release 실행 파일이 탐색기·작업 관리자에서 같은 아이콘을 포함하고 창/작업 표시줄(`:/icons/app.ico`)·트레이 아이콘과 일치; `ui_usability_test`에 ICO/PNG 쌍 바이트 동등성 검사 추가(87 → 89 checks); `portable-release/` `.202` 스테이지로 갱신(Index/설정 보존). 새 아트 없음(`.201` 콘셉트 검토 유지); engine/DB/schema/cache/판정/기본 strict 정책 불변; 속도 향상 주장 없음. 상세 `docs/build-history/0.9.4.202.ko.md`

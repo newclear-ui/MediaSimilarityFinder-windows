@@ -10,18 +10,18 @@
 - [문서 목적](#문서-목적) — L29
 - [세션 시작 필수 진입점](#세션-시작-필수-진입점) — L35
 - [현재 작업 우선순위 / Active Build Queue](#현재-작업-우선순위--active-build-queue) — L45
-- [완료된 주요 이정표](#완료된-주요-이정표) — L102
-- [현재 상태](#현재-상태) — L120
-- [개발 순서 상태](#개발-순서-상태) — L143
-- [Node B/C/D 상세 설계 상태](#node-bcd-상세-설계-상태) — L173
-- [Node A — Foundation / Terminology / Instrumentation](#node-a--foundation--terminology--instrumentation) — L186
-- [Recovery branch 기록](#recovery-branch-기록) — L218
-- [버전 진행 규칙](#버전-진행-규칙) — L317
-- [Roadmap / Progress / Build History](#roadmap--progress--build-history) — L329
-- [OpenCode 작업 원칙](#opencode-작업-원칙) — L345
-- [다음 상태 갱신](#다음-상태-갱신) — L361
-- [성능 실험 장기 기록 체계 (0.9.4.27 D1 이후)](#성능-실험-장기-기록-체계-09427-d1-이후) — L376
-- [상세 기록 (이관)](#상세-기록-이관) — L422
+- [완료된 주요 이정표](#완료된-주요-이정표) — L103
+- [현재 상태](#현재-상태) — L121
+- [개발 순서 상태](#개발-순서-상태) — L144
+- [Node B/C/D 상세 설계 상태](#node-bcd-상세-설계-상태) — L174
+- [Node A — Foundation / Terminology / Instrumentation](#node-a--foundation--terminology--instrumentation) — L187
+- [Recovery branch 기록](#recovery-branch-기록) — L219
+- [버전 진행 규칙](#버전-진행-규칙) — L318
+- [Roadmap / Progress / Build History](#roadmap--progress--build-history) — L330
+- [OpenCode 작업 원칙](#opencode-작업-원칙) — L346
+- [다음 상태 갱신](#다음-상태-갱신) — L362
+- [성능 실험 장기 기록 체계 (0.9.4.27 D1 이후)](#성능-실험-장기-기록-체계-09427-d1-이후) — L377
+- [상세 기록 (이관)](#상세-기록-이관) — L423
 
 <!-- END TOC -->
 
@@ -44,7 +44,7 @@ Roadmap은 개발 방향의 뼈대이고, Progress는 실제 위치, 문제, 회
 
 ## 현재 작업 우선순위 / Active Build Queue
 
-> 기준 버전 **0.9.4.205**. 현재 큐는 이 표가 기준이며, 버전별 변경 이력은 `docs/version-index.md` · `docs/build-history/`에 있다.
+> 기준 버전 **0.9.4.206**. 현재 큐는 이 표가 기준이며, 버전별 변경 이력은 `docs/version-index.md` · `docs/build-history/`에 있다.
 > 0.9.4.169–.197은 V/TemporalAnchor·GPU 파이프라인·스캔 단계 계측·병렬 fingerprint/디스패치·sparse 후보 검증·적응형/타입별 영상 디코드 계열·Modern UI 테마(클래식 유지)와 theme.h 헬퍼 분리·G2 4K exact sparse 패리티/fallback 증명·검증/규칙/문서 정합성 보강·스크립트/빌드 신뢰성 정리·테스트 하네스 captureSilent/경계 검증 보강·가드된 테스트 작업 루트/정리 정책·MSVC /W4 무경고 정리·`.194` VFR 꼬리 완전성 복구·`.195` 타임라인/컨테이너 복구·`.196` 디코드 원점/강제 부분 복구·`.197` 상세 로그 강제 복구 파일 목록 표시·`.198` 그룹 그리드 보기 전환 겹침 수정·`.199` Modern UI 1단계 접근성 개선(의미 토큰, 읽기 쉬운 선택, 포커스 상태, 접근성 이름, 표 형식 숫자)·`.200` Modern UI 2차(플랫 벡터 아이콘 세트, 앱/백엔드 아이콘 갱신, 툴바 간격/그룹화, 테두리 전용 포커스, 명확한 Monitor/Test ON 상태, 테두리형 Search Log; Classic 유지)·`.201` 깨진 이미지·동영상 복구 옵션(기본 ON)+추천 창, 트레이 아이콘 교체, 아이콘 콘셉트 검토·`.202` 작업 관리자·탐색기·창·트레이의 앱/백엔드 아이콘 통일(`backend.ico`=`app.ico` 바이트 동일)·`.203` 이미지·동영상 중복 검색용 크기 적응형 하이브리드 아이콘(16/24/32 분할 프레임, 48 이상 같은 장면 사진+필름 카드+매치 배지; `ui_usability_test` 91 checks)·`.204` Modern UI 색상 테마 8종(Indigo 기본, Windows 강조색 실시간 System Sync, Midnight Dark, Tangerine, Emerald, Chili, GitHub Dark, VS Purple; Classic 불변; `ui_usability_test` 105 checks)·`.205` 테마별 탐색기/파일 목록 텍스트 색 및 DWM 네이티브 제목 표시줄 테마(`ui_usability_test` 107 checks)이고 실험/성능 개선은 기본값 LegacyV3이다. Gate PASS 선언은 없다.
 
 | 우선순위 | 작업 | 상태 |
@@ -57,6 +57,7 @@ Roadmap은 개발 방향의 뼈대이고, Progress는 실제 위치, 문제, 회
 - **G2 Gate/정책 검토 완료(post-0.9.4.193, 승격 없음)**: HEVC/AV1 gate, opt-in 전용 H.264 후보 검증, 기본 `ExactnessPolicy::RefuseAll`/sequential 유지; 5회 cold 통계는 `docs/build-history/G2-exact-sparse-gate-review.ko.md`에 기록.
 - **2026-12-28 acceptance 재확인 증거**: acceptance CTest 부분집합 30/30 PASS; 기준선 읽기 전용 DB 교차 확인 파일 280,460(이미지 182,885 + 동영상 97,575), 매치 15,294, 그룹 9,169, 매치 고유 파일 20,677, 실패 0, 강제 메타 18개 경로; 실제 `.198` GUI 로드/미리보기/선택/Test Mode/Tiles/List/Large/XL 겹침 0(`D:\Temp\OpenCodeWork\accept_198\acceptance_198_summary.txt`). 남은 것: `.197` 상세 로그 다이얼로그 포함 사용자 수동 육안 확인. 판정 불변(승격 선언 없음).
 - **2026-12-28 S5 전체 280k-tree 계획 증거**: `G:\Downloads\ss_twit`(280,511 미디어 파일: IMG 182,936 / VID 97,575; 지문 `d7f0623f...`; `.198` GPU Release, Balanced 55%)에서 `S5-FULL-198` 실행, committed case 6개 후 실제 콘솔 취소(`CTRL_BREAK_EVENT`): summary `runFinished=true`, `runCancelled=true`, SUCCESS 6 + CANCELLED 1, anomalies 0; 컨트롤러 wall 21,382.19 s(사전 지문/discovery 약 45.7분, runner 18,640.67 s). cold warming case 제외 5 measurement cases ModeElapsed median/min/max/range ms: AUTO 331,374/319,738/354,316/34,578; CPU 328,583/316,069/351,452/35,383; GPU-MAX 324,874/322,191/330,718/8,527; 단일 실행, 속도 향상 주장 없음, 임계값 미정. S6 읽기 전용 진단 exit 0/IDENTICAL이나 mining이 해당 run을 `cancelled-run`으로 제외(accepted=0, excluded=1); 취소 run은 S6 baseline이 될 수 없음. 실제 취소 경로는 24파일 샘플(`S5-CANCEL-PY-198`)에서도 검증. 근거 `D:\Temp\OpenCodeWork\bench-s5-full-198`; 상세 `.198` §9, `S5-verification` §15.
+- **0.9.4.206 사진 보기 크기 3단계 + 그룹 라벨 폭 적응**: 가운데 보기 combo 6항목(아주 크게 보기 200 / 크게 보기 128 / 보통 보기 64 / 리스트 / 자세히 / 타일, 작은 아이콘 32 제거), 아주 크게 256→200(-21.9%), `groupItemText`가 IconMode 라벨을 아이콘 폭에 맞춰 축약해 셀 폭이 아이콘 크기를 따름(view_mode_probe: 200→226x239 stride 234로 QHD 150% 3개, 128→154x167, 64→90x103); legacy `ui/groupView` 1회 마이그레이션(`ui/groupViewSchema=2`); `view_mode_probe` 326→333 checks, `ui_settings_test --tr-keys` 168→167; engine/DB/schema/cache/판정 불변. 상세 `docs/build-history/0.9.4.206.ko.md`
 - **0.9.4.205 탐색기 텍스트 가독성 + 제목 표시줄 테마**: Modern QSS 항목 뷰(`QTreeWidget/QListWidget/QTreeView/QListView/QTableView/QTableWidget`), `::item`, `QComboBox QAbstractItemView`, `QMenu`에 `color:@text` 명시(밝은/다크 테마 가독); `dwmapi` 기반 `applyNativeWindowFrame()`/`resetNativeWindowFrame()`로 캡션/텍스트/테두리 색 + 다크 모드 플래그를 메인 창·대화상자·`QEvent::Show` 최상위 창에 적용(`isDarkPalette()`: Midnight Dark/GitHub Dark), Classic은 기본값 복원. `ui_usability_test` 105 → 107 checks; engine/DB/schema/cache/판정/기본 strict 정책 불변; 속도 향상 주장 없음. 상세 `docs/build-history/0.9.4.205.ko.md`.
 - **0.9.4.204 Modern UI 색상 테마 8종(Classic 불변)**: `gui/theme.h`에 `ColorTheme`/`Palette`/`paletteFor()` 추가 — Indigo(기본), System Sync(Windows 강조색 `HKCU\Control Panel\Colors\Hilight` + DWM fallback, AA 안전 파생, `WM_SETTINGCHANGE` 실시간 갱신), Midnight Dark(Material 3 Dark + Apple dark systemGreen), Tangerine(Apple systemOrange #FF9500 + 어두운 글자), Emerald(Material Green 800 #2E7D32, Monitor ON Teal 700 #0F766E), Chili(#B91C1C), GitHub Dark(GitHub Primer Dark), VS Purple(#68217A); `onAccent`/`onSuccess` 토큰, `check-dark.png`, 팔레트 QSS/선택/토글/로그 헬퍼, Settings > General `colorThemeBox`(`ui/colorTheme`, Classic 선택 시 비활성), 팔레트 기반 라벨/툴바 아이콘/상태 색. 라이트 성공 초록 `#047857`로 AA 충족. `ui_usability_test` 91 → 105 checks, `ui_settings_test --tr-keys` 10키 추가(168); engine/DB/schema/cache/판정/기본 strict 정책 불변; 속도 향상 주장 없음. 상세 `docs/build-history/0.9.4.204.ko.md`.
 - **0.9.4.203 이미지·동영상 중복 검색용 하이브리드 아이콘**: `resources/app.ico`·`backend.ico`를 7프레임 PNG-compressed 하이브리드 ICO(16/24/32/48/64/128/256)로 교체; 16/24/32px은 A3 단일 분할 필름 프레임(사진|영상 + 하단 에메랄드 `=` 배지), 48/64/128/256px은 A2 카드 겹침(같은 장면의 사진 카드 + 네이비 필름 카드 + 재생 삼각형 + 에메랄드 `=` 배지); `app.ico`=`backend.ico`, 256px PNG 쌍(`app-icon-256.png`=`backend-icon-256.png`) 바이트 동일; RC 주석 갱신, 리소스 이름/연결 불변; `ui_usability_test`에 ICO 구조 검사(유효 헤더, 7 PNG 프레임, 정확한 크기 집합) 추가(89 → 91 checks); `portable-release/` 갱신(Index/설정 보존). engine/DB/schema/cache/판정/기본 strict 정책 불변; 속도 향상 주장 없음. 상세 `docs/build-history/0.9.4.203.ko.md`.

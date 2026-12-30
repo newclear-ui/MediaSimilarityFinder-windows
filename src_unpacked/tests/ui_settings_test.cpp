@@ -816,7 +816,7 @@ int main(int argc, char** argv) {
       // group tree headers
       "group", "files", "pairs",
       // view-mode combo entries
-      "viewXL", "viewL", "viewM", "viewS", "viewDetails", "viewTiles",
+      "viewXL", "viewL", "viewM", "viewDetails", "viewTiles",
       // S4 detailed logging + execution strategy (renamed off the bench* keys;
       // a missing entry would render the raw key in the toolbar/dialog)
       "detailLogToggle", "detailLogTip", "detailLogTitle", "detailLogSaved",

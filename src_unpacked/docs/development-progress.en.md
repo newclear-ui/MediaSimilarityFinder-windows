@@ -10,18 +10,18 @@
 - [Purpose](#purpose) — L29
 - [Mandatory Session-Start Entry Point](#mandatory-session-start-entry-point) — L35
 - [Active Build Queue / Current Work Priority](#active-build-queue--current-work-priority) — L45
-- [Completed Major Milestones](#completed-major-milestones) — L102
-- [Current Status](#current-status) — L120
-- [Development flow status](#development-flow-status) — L143
-- [Node B/C/D detailed-design state](#node-bcd-detailed-design-state) — L173
-- [Node A — Foundation / Terminology / Instrumentation](#node-a--foundation--terminology--instrumentation) — L189
-- [Recovery branch recording](#recovery-branch-recording) — L221
-- [Version progression policy](#version-progression-policy) — L322
-- [Roadmap / Progress / Build History](#roadmap--progress--build-history) — L334
-- [OpenCode working rule](#opencode-working-rule) — L350
-- [Updating the next state](#updating-the-next-state) — L366
-- [Long-term record system for performance experiments (after 0.9.4.27 D1)](#long-term-record-system-for-performance-experiments-after-09427-d1) — L381
-- [Detailed Record (moved)](#detailed-record-moved) — L433
+- [Completed Major Milestones](#completed-major-milestones) — L103
+- [Current Status](#current-status) — L121
+- [Development flow status](#development-flow-status) — L144
+- [Node B/C/D detailed-design state](#node-bcd-detailed-design-state) — L174
+- [Node A — Foundation / Terminology / Instrumentation](#node-a--foundation--terminology--instrumentation) — L190
+- [Recovery branch recording](#recovery-branch-recording) — L222
+- [Version progression policy](#version-progression-policy) — L323
+- [Roadmap / Progress / Build History](#roadmap--progress--build-history) — L335
+- [OpenCode working rule](#opencode-working-rule) — L351
+- [Updating the next state](#updating-the-next-state) — L367
+- [Long-term record system for performance experiments (after 0.9.4.27 D1)](#long-term-record-system-for-performance-experiments-after-09427-d1) — L382
+- [Detailed Record (moved)](#detailed-record-moved) — L434
 
 <!-- END TOC -->
 
@@ -44,7 +44,7 @@ Completed per-version detail is split into [`docs/development-progress-detail.en
 
 ## Active Build Queue / Current Work Priority
 
-> Baseline version **0.9.4.205**. This table is the current queue; per-version change history lives in `docs/version-index.md` and `docs/build-history/`.
+> Baseline version **0.9.4.206**. This table is the current queue; per-version change history lives in `docs/version-index.md` and `docs/build-history/`.
 > 0.9.4.169–.194 cover the V/TemporalAnchor, GPU pipeline, scan-stage instrumentation, parallel fingerprint/dispatch, sparse-candidate validation, adaptive/per-type video-decode line, the Modern UI theme (Classic UI preserved) and its theme.h helper extraction, the G2 4K exact sparse parity/fallback proof, verification/rule/documentation hardening, script/build-reliability cleanup, test-harness captureSilent/edge-check hardening, guarded test work-root/cleanup policy, MSVC /W4 zero-warning cleanup, and `.194` VFR tail completeness recovery, `.195` timeline/container recovery, and `.196` decoded-origin/forced partial recovery, `.197` detailed-log forced-partial list, `.198` group-grid view-switch overlap fix, `.199` Modern UI Phase 1 accessibility pass (semantic tokens, readable selection, focus states, accessible names, tabular numerals), and `.200` Modern UI round 2 (flat vector icon set, refreshed app/backend icons, toolbar spacing/groups, border-only focus, clear Monitor/Test ON states, outlined Search Log; Classic retained), and `.201` broken image/video recovery option (default ON) + recommendation dialog, tray icon replacement, and icon concept review, and `.202` unified app/backend icon across Task Manager, Explorer, window and tray (`backend.ico`=`app.ico`), and `.203` size-adaptive hybrid icon for image/video duplicate search (16/24/32 split photo|video film frame, 48+ same-scene photo + film cards + match badge; `ui_usability_test` 91 checks), and `.204` 8 Modern-only color themes (Indigo default, live Windows-accent System Sync, Midnight Dark, Tangerine, Emerald, Chili, GitHub Dark, VS Purple; Classic unchanged; `ui_usability_test` 105 checks), and `.205` theme-readable explorer/file-view text colors + DWM native title-bar theming (`ui_usability_test` 107 checks); experimental/performance changes keep LegacyV3 default. No gate PASS was declared.
 
 | Priority | Work item | Status |
@@ -57,6 +57,7 @@ Completed per-version detail is split into [`docs/development-progress-detail.en
 - **G2 Gate/policy review complete (post-0.9.4.193, no promotion)**: HEVC/AV1 gates, opt-in-only H.264 candidate validation, and default `ExactnessPolicy::RefuseAll`/sequential retained; 5-run cold stats recorded in `docs/build-history/G2-exact-sparse-gate-review.en.md`.
 - **2026-12-28 acceptance re-confirmation evidence**: 30/30 acceptance CTest subset PASS; baseline read-only DB cross-check files 280,460 (182,885 images + 97,575 videos), matches 15,294, groups 9,169, unique matched files 20,677, failed 0, forced meta 18 paths; actual `.198` GUI load/preview/selection/Test Mode/Tiles/List/Large/XL overlap 0 (`D:\Temp\OpenCodeWork\accept_198\acceptance_198_summary.txt`). Remaining: user manual visual sign-off including the `.197` detailed-log dialog. Verdict unchanged (no promotion declared).
 - **2026-12-28 S5 full 280k-tree plan evidence**: `S5-FULL-198` on `G:\Downloads\ss_twit` (280,511 media files: IMG 182,936 / VID 97,575; fingerprint `d7f0623f...`; `.198` GPU Release, Balanced 55%) ran 6 committed cases then live console cancel (`CTRL_BREAK_EVENT`): summary `runFinished=true`, `runCancelled=true`, 6 SUCCESS + 1 CANCELLED, anomalies 0; controller wall 21,382.19 s (pre-run fingerprint/discovery ~45.7 min, runner 18,640.67 s). Excluding the cold warming case, 5 measurement cases ModeElapsed median/min/max/range ms: AUTO 331,374/319,738/354,316/34,578; CPU 328,583/316,069/351,452/35,383; GPU-MAX 324,874/322,191/330,718/8,527; single run, no speedup claim, thresholds undefined. S6 read-only diagnostics exit 0/IDENTICAL but mining excludes the run as `cancelled-run` (accepted=0, excluded=1); cancelled runs cannot feed S6 baselines. Live cancel path also verified on a 24-file sample (`S5-CANCEL-PY-198`). Evidence `D:\Temp\OpenCodeWork\bench-s5-full-198`; details `.198` §9, `S5-verification` §15.
+- **0.9.4.206 three photo view sizes + icon-width-fitted group captions**: middle view combo has 6 entries (Extra large view 200 / Large view 128 / Medium view 64 / List / Details / Tiles; Small 32 removed), Extra large 256→200 (-21.9%), `groupItemText` fits IconMode captions to the icon width so cell width follows the icon size (view_mode_probe: 200→226x239 stride 234 = 3 per row at QHD 150%, 128→154x167, 64→90x103); legacy `ui/groupView` migrates once (`ui/groupViewSchema=2`); `view_mode_probe` 326→333 checks, `ui_settings_test --tr-keys` 168→167; engine/DB/schema/cache/verdict unchanged. See `docs/build-history/0.9.4.206.en.md`
 - **0.9.4.205 theme-readable explorer text + native title-bar theme**: Modern QSS sets `color:@text` on item views (`QTreeWidget/QListWidget/QTreeView/QListView/QTableView/QTableWidget`), `::item`, `QComboBox QAbstractItemView`, `QMenu` (light/dark readable); `dwmapi` `applyNativeWindowFrame()`/`resetNativeWindowFrame()` applies caption/text/border colors + dark-mode flag to the main window, dialogs and top-level windows on `QEvent::Show` (`isDarkPalette()`: Midnight Dark/GitHub Dark), Classic restores defaults. `ui_usability_test` 105 → 107 checks; engine/DB/schema/cache/verdicts/default strict policy unchanged; no speedup claim. Details `docs/build-history/0.9.4.205.en.md`.
 - **0.9.4.204 8 Modern UI color themes (Classic unchanged)**: `gui/theme.h` gains `ColorTheme`/`Palette`/`paletteFor()` — Indigo (default), System Sync (Windows accent `HKCU\Control Panel\Colors\Hilight` + DWM fallback, AA-safe derivation, `WM_SETTINGCHANGE` live refresh), Midnight Dark (Material 3 Dark + Apple dark systemGreen), Tangerine (Apple systemOrange #FF9500 + dark ink), Emerald (Material Green 800 #2E7D32, Monitor ON Teal 700 #0F766E), Chili (#B91C1C), GitHub Dark (GitHub Primer Dark), VS Purple (#68217A); `onAccent`/`onSuccess` tokens, `check-dark.png`, palette-aware QSS/selection/toggle/log helpers, Settings > General `colorThemeBox` (`ui/colorTheme`, disabled under Classic), palette-driven labels/toolbar icons/status colors. Light success green deepened to `#047857` for AA. `ui_usability_test` 91 → 105 checks, `ui_settings_test --tr-keys` +10 keys (168); engine/DB/schema/cache/verdicts/default strict policy unchanged; no speedup claim. Details `docs/build-history/0.9.4.204.en.md`.
 - **0.9.4.203 size-adaptive hybrid icon for image/video duplicate search**: `resources/app.ico`/`backend.ico` replaced with a 7-frame PNG-compressed hybrid ICO (16/24/32/48/64/128/256); 16/24/32px use A3 single split film frame (photo|video halves + emerald `=` badge at the seam), 48/64/128/256px use A2 overlapping cards (same-scene photo card + navy film card + play triangle + emerald `=` badge); `app.ico`=`backend.ico` and 256px PNG pair (`app-icon-256.png`=`backend-icon-256.png`) are byte-identical; RC comments updated, resource names/wiring unchanged; `ui_usability_test` adds ICO structure checks (valid header, 7 PNG frames, exact size set; 89 -> 91 checks); `portable-release/` refreshed (Index/settings preserved). Engine/DB/schema/cache/verdicts/default strict policy unchanged; no speedup claim. Details `docs/build-history/0.9.4.203.en.md`.

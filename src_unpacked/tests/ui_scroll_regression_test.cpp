@@ -359,7 +359,7 @@ int main(int argc, char** argv) {
     }
 
     // Phase 5: tree view — same stability contract as the grid.
-    viewBox->setCurrentIndex(5); // tree/details mode
+    viewBox->setCurrentIndex(4); // tree/details mode (0.9.4.206 index)
     QApplication::processEvents();
     const qulonglong f2 = w.testFullRebuildCount();
     tree->scrollToBottom();
@@ -696,7 +696,7 @@ int main(int argc, char** argv) {
         auto* mtree = w.findChild<QTreeWidget*>("imgTree");
         auto* rlist = w.findChild<QTreeWidget*>("fileList");
         if (phase14ViewBox && mtree && rlist && mtree->topLevelItemCount() > 0) {
-            phase14ViewBox->setCurrentIndex(5); // tree/details mode
+            phase14ViewBox->setCurrentIndex(4); // tree/details mode (0.9.4.206 index)
             QApplication::processEvents();
             if (auto* t0 = mtree->topLevelItem(0)) mtree->setCurrentItem(t0);
             QApplication::processEvents();
@@ -962,15 +962,15 @@ int main(int argc, char** argv) {
                 }
             };
             // Warm both sizes through the real async arrival path.
-            QMetaObject::invokeMethod(&w, "groupViewChanged", Q_ARG(int, 0)); // XL 256
+            QMetaObject::invokeMethod(&w, "groupViewChanged", Q_ARG(int, 0)); // XL 200
             pump(8);
             QMetaObject::invokeMethod(&w, "groupViewChanged", Q_ARG(int, 1)); // L 128
             pump(8);
             const QString rep = phase21Grid->item(0)->toolTip();
-            const QIcon want256 = w.testCachedThumb(rep, QSize(256, 256));
+            const QIcon wantXL = w.testCachedThumb(rep, QSize(200, 200));
             const QIcon want128 = w.testCachedThumb(rep, QSize(128, 128));
-            check(!want256.isNull() && !want128.isNull(), "both sizes cached after the warm visits");
-            // Back to XL: the 256px pixmap must come from the warm cache even
+            check(!wantXL.isNull() && !want128.isNull(), "both sizes cached after the warm visits");
+            // Back to XL: the 200px pixmap must come from the warm cache even
             // though no backend request follows a cache hit.
             QMetaObject::invokeMethod(&w, "groupViewChanged", Q_ARG(int, 0));
             pump(3);
@@ -978,9 +978,9 @@ int main(int argc, char** argv) {
             phase21Grid->doItemsLayout();
             QApplication::processEvents();
             pump(2);
-            const bool xl = !want256.isNull() && phase21Grid->item(0)->icon().cacheKey() == want256.cacheKey();
+            const bool xl = !wantXL.isNull() && phase21Grid->item(0)->icon().cacheKey() == wantXL.cacheKey();
             std::cout << "  [info] warm-cache XL icon restored=" << xl << "\n";
-            check(xl, "warm-cache switch back to XL restores the cached 256px icon");
+            check(xl, "warm-cache switch back to XL restores the cached 200px icon");
             // And back to L restores the 128px pixmap the same way.
             QMetaObject::invokeMethod(&w, "groupViewChanged", Q_ARG(int, 1));
             pump(3);
@@ -1005,10 +1005,10 @@ int main(int argc, char** argv) {
         auto* phase22Grid = w.findChild<QListWidget*>("imgGrid");
         check(phase22Grid != nullptr && phase22Grid->count() > 0, "group grid ready for the wheel-step phase");
         if (phase22Grid && phase22Grid->count() > 0) {
-            QMetaObject::invokeMethod(&w, "groupViewChanged", Q_ARG(int, 0)); // XL 256
+            QMetaObject::invokeMethod(&w, "groupViewChanged", Q_ARG(int, 0)); // XL 200
             QApplication::processEvents();
             const int xlStep = phase22Grid->verticalScrollBar()->singleStep();
-            QMetaObject::invokeMethod(&w, "groupViewChanged", Q_ARG(int, 4)); // List
+            QMetaObject::invokeMethod(&w, "groupViewChanged", Q_ARG(int, 3)); // List
             QApplication::processEvents();
             const int listStep = phase22Grid->verticalScrollBar()->singleStep();
             QMetaObject::invokeMethod(&w, "groupViewChanged", Q_ARG(int, 0)); // XL back

@@ -610,6 +610,11 @@ private:
   void fillPair(QTreeWidget* tree, QListWidget* grid, int wantKind, bool syncSel, bool append);
   void addGroupItems(QTreeWidget* tree, QListWidget* grid, int i, int wantKind, bool syncSel);
   QString groupSig(const DupGroup& g) const; // (size,best) signature for append-change detection
+  // 0.9.4.206: icon-grid text fitted to the chosen photo size (3 levels; columns
+  // now follow the icon size instead of the widest description line). List and
+  // Tiles keep the full label.
+  QString groupItemText(const QListWidget* grid, int i);
+  void refreshGroupGridText(QListWidget* grid);
   void activateTab(int idx);
   void onMidTabChanged(int idx);
   void updateIgnoreTab();

@@ -223,6 +223,7 @@ int main(int argc, char** argv) {
   auto* viewBox = w.findChild<QComboBox*>("viewBox");
   auto* scan = w.findChild<QPushButton*>("scan");
   if (!grid || !viewBox || !scan) { std::cerr << "no grid/viewBox/scan\n"; return 16; }
+  check(viewBox->count() == 6, "viewBox offers three photo sizes plus list/details/tiles");
   // End-of-scan benchmark summary dialog is modal: close it like the other
   // GUI tests do. Scoped to the scan phase only (never around dialog
   // driving; see the 0.9.4.64 closer race).
@@ -301,13 +302,13 @@ int main(int argc, char** argv) {
   }
 
   const std::vector<std::pair<std::string, std::vector<int>>> scenarios = {
-      {"256->list->256", {0, 4, 0}},
-      {"256->list->128->list->256", {0, 4, 1, 4, 0}},
-      {"256->128->256", {0, 1, 0}},
-      {"256->64->256", {0, 2, 0}},
-      {"256->tiles->256", {0, 6, 0}},
-      {"256->list->tiles->256", {0, 4, 6, 0}},
-      {"256->details->256", {0, 5, 0}},
+      {"200->list->200", {0, 3, 0}},
+      {"200->list->128->list->200", {0, 3, 1, 3, 0}},
+      {"200->128->200", {0, 1, 0}},
+      {"200->64->200", {0, 2, 0}},
+      {"200->tiles->200", {0, 5, 0}},
+      {"200->list->tiles->200", {0, 3, 5, 0}},
+      {"200->details->200", {0, 4, 0}},
   };
   // mode: 0 = settle between steps (patient user), 1 = rapid switching with
   // a single event pump between steps (fast clicking while Batched layout is
@@ -444,11 +445,34 @@ int main(int argc, char** argv) {
   }
   }
 
+  // 0.9.4.206: three photo sizes (200/128/64) must each change the grid cell
+  // width so smaller levels fit more columns, and extra-large must allow 3
+  // tiles per row on a QHD display (2560x1440 @150% -> ~860 logical px pane).
+  {
+    Snap cells[3];
+    for (int i = 0; i < 3; ++i) {
+      viewBox->setCurrentIndex(i);
+      if (!settle(grid, "photo size")) { /* recorded via checks below */ }
+      cells[i] = snapshot(grid);
+      printSnap(("photo size idx=" + std::to_string(i)).c_str(), cells[i]);
+    }
+    check(cells[0].iconSize.width() == 200 && cells[1].iconSize.width() == 128 &&
+          cells[2].iconSize.width() == 64, "three photo sizes map to 200/128/64");
+    check(cells[0].minW > cells[1].minW && cells[1].minW > cells[2].minW,
+          "group cell width follows photo size (smaller sizes fit more columns)");
+    const int xlStride = cells[0].minW + 2 * cells[0].spacing;
+    check(3 * xlStride <= 862, "extra-large cells fit 3 tiles per row at QHD (150% scaling)");
+    check(cells[0].overlapPairs == 0 && cells[1].overlapPairs == 0 && cells[2].overlapPairs == 0,
+          "photo sizes have no overlap");
+    viewBox->setCurrentIndex(0);
+    settle(grid, "photo size restore");
+  }
+
   // 0.9.4.198: mixed-size / null icons must not shrink uniform cells. This is
-  // the real failure state: visible rows already hold 128/256px art while the
+  // the real failure state: visible rows already hold 128/200px art while the
   // sampled last row still holds a 32px list thumbnail or a null placeholder.
   {
-    viewBox->setCurrentIndex(4);
+    viewBox->setCurrentIndex(3);
     QApplication::processEvents();
     viewBox->setCurrentIndex(0);
     if (!settle(grid, "mixed-icon setup")) { /* recorded below via checks */ }
@@ -504,6 +528,21 @@ int main(int argc, char** argv) {
       zoomSlider->setValue(128);
       QApplication::processEvents();
     }
+  }
+
+  // 0.9.4.206: a legacy saved group view (old index 6 = Tiles) migrates once
+  // to the new index 5 and the schema marker prevents a second remap.
+  {
+    QSettings().setValue("ui/groupView", 6);
+    QSettings().setValue("ui/groupViewSchema", 1);
+    QSettings().sync();
+    MainWindow w2;
+    auto* vb2 = w2.findChild<QComboBox*>("viewBox");
+    check(vb2 && vb2->currentIndex() == 5, "legacy tiles view migrates to index 5");
+    check(QSettings().value("ui/groupView", -1).toInt() == 5 &&
+          QSettings().value("ui/groupViewSchema", 0).toInt() == 2,
+          "legacy group view setting rewritten with schema 2");
+    QSettings().setValue("ui/groupView", 0);
   }
 
   removeTestPath(d, ec);
